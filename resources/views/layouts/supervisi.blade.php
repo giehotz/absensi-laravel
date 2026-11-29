@@ -91,6 +91,7 @@
                             ['route' => 'supervisi.admin.jadwal.index', 'match' => 'supervisi.admin.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
                             ['route' => 'supervisi.admin.coaching.index', 'match' => 'supervisi.admin.coaching.*', 'icon' => '💬', 'label' => 'Coaching TIRTA'],
                             ['route' => 'supervisi.admin.laporan.index', 'match' => 'supervisi.admin.laporan.*', 'icon' => '📁', 'label' => 'Hasil & Laporan'],
+                            ['route' => 'supervisi.analisis.index', 'match' => 'supervisi.analisis.*', 'icon' => '📈', 'label' => 'Analisis Hasil'],
                         ];
                     @endphp
                     @foreach($adminMenus as $m)
@@ -122,6 +123,7 @@
                             ['route' => 'supervisi.kepala.performance', 'match' => 'supervisi.kepala.performance', 'icon' => '📈', 'label' => 'Performa Guru'],
                             ['route' => 'supervisi.kepala.jadwal.index', 'match' => 'supervisi.kepala.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
                             ['route' => 'supervisi.kepala.hasil.index', 'match' => 'supervisi.kepala.hasil.*', 'icon' => '✍️', 'label' => 'Hasil & Pengesahan'],
+                            ['route' => 'supervisi.analisis.index', 'match' => 'supervisi.analisis.*', 'icon' => '📈', 'label' => 'Analisis Hasil'],
                         ];
                     @endphp
                     @foreach($kepMenus as $m)

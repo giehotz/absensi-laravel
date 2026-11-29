@@ -31,4 +31,23 @@
             @endforeach
         </tbody>
     </table>
+
+    @php
+        $kotaMadrasah = $setting?->region_district ?: 'Tanggamus';
+        $namaKepala = $setting?->headmasterTeacher?->user?->name ?? $setting?->headmaster_name ?? 'Kepala Madrasah';
+        $nipKepala = $setting?->headmasterTeacher?->nip ?? $setting?->headmaster_nip ?? '-';
+    @endphp
+
+    <table style="width: 100%; border-collapse: collapse; margin-top: 18px; page-break-inside: avoid; font-size: 9pt;">
+        <tr>
+            <td style="width: 65%;"></td>
+            <td style="width: 35%; text-align: center;">
+                {{ $kotaMadrasah }}, <span class="js-print-date">{{ now()->locale('id')->isoFormat('D MMMM Y') }}</span><br>
+                <strong>Kepala Madrasah</strong>
+                <div style="height: 55px;"></div>
+                <div style="font-weight: bold; text-decoration: underline;">{{ $namaKepala }}</div>
+                <div style="font-size: 8pt; color: #475569;">NIP. {{ $nipKepala }}</div>
+            </td>
+        </tr>
+    </table>
 </x-print-preview-layout>

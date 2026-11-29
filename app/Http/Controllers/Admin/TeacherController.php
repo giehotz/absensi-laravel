@@ -633,6 +633,8 @@ class TeacherController extends Controller
             $groupedByClasses[$signature]['subject_names'][] = $subjectNames[$subId];
         }
 
+        $miConfig = $this->resolveMiHomeroomConfig();
+
         return response()->json([
             'teacher' => [
                 'id' => $teacher->id,
@@ -644,9 +646,57 @@ class TeacherController extends Controller
                 'homeroom_class_ids' => $teacher->homeroomClasses->pluck('id')->all(),
                 'homeroom_class_id' => $teacher->homeroomClasses->first()?->id,
             ],
+            'is_mi_level' => $miConfig['is_mi_level'],
+            'mi_homeroom_subject_ids' => $miConfig['subject_ids'],
             'has_restrictions' => $teacher->assignments->isNotEmpty(),
             'assignments' => array_values($groupedByClasses),
         ]);
+    }
+
+    /**
+     * Resolusi konfigurasi 5 mapel wajib wali kelas khusus tingkat MI.
+     *
+     * @return array{is_mi_level: bool, subject_ids: array<int, int>}
+     */
+    private function resolveMiHomeroomConfig(): array
+    {
+        $level = strtoupper(trim((string) (AttendanceSetting::first()?->level ?? '')));
+        if ($level !== 'MI') {
+            return [
+                'is_mi_level' => false,
+                'subject_ids' => [],
+            ];
+        }
+
+        $targetKeywords = [
+            'bahasa indonesia',
+            'ilmu pengetahuan alam dan sosial',
+            'matematika',
+            'pendidikan pancasila',
+            'seni dan budaya',
+        ];
+
+        $subjectIds = Subject::query()
+            ->get(['id', 'name'])
+            ->filter(function (Subject $subject) use ($targetKeywords): bool {
+                $name = strtolower(trim($subject->name));
+                foreach ($targetKeywords as $keyword) {
+                    if (str_contains($name, $keyword)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        return [
+            'is_mi_level' => true,
+            'subject_ids' => $subjectIds,
+        ];
     }
 
     /**

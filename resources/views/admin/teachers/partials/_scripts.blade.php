@@ -157,6 +157,8 @@
     let currentTeacherHomeroomClassIds = [];
     let currentActiveTeacherId = null;
     let currentActiveTeacherName = '';
+    let currentIsMiLevel = false;
+    let currentMiHomeroomSubjectIds = [];
 
     // Kelompokkan rombel berdasarkan tingkat/jenjang (Tingkat 1..6, atau Lainnya)
     function groupClassesByLevel(classes) {
@@ -572,6 +574,35 @@
         }
     }
 
+    function applyMiHomeroomSubjectsIfEmpty(idx) {
+        if (!currentIsMiLevel || !currentMiHomeroomSubjectIds || currentMiHomeroomSubjectIds.length === 0) {
+            return false;
+        }
+
+        // Jangan mengubah mata pelajaran jika di modal sudah ada mapel yang disetting/dicentang
+        const anyCheckedSubjects = document.querySelectorAll('#assignment_rows input[name*="[subject_ids]"]:checked').length;
+        if (anyCheckedSubjects > 0) {
+            return false;
+        }
+
+        const card = document.getElementById(`assignment_row_${idx}`);
+        if (!card) return false;
+
+        currentMiHomeroomSubjectIds.forEach(subId => {
+            const cb = card.querySelector(`.subject-checkbox-${idx}[value="${subId}"]`);
+            if (cb) {
+                cb.checked = true;
+            }
+        });
+
+        updateSubjectRowSummary(idx);
+
+        const miNotice = document.getElementById('assignment_mi_auto_notice');
+        if (miNotice) miNotice.classList.remove('hidden');
+
+        return true;
+    }
+
     function applyHomeroomToCard(idx) {
         if (!currentTeacherHomeroomClassIds || currentTeacherHomeroomClassIds.length === 0) {
             alert('Guru ini belum ditugaskan sebagai wali kelas di rombel manapun.');
@@ -592,6 +623,7 @@
         });
 
         updateRowSummary(idx);
+        applyMiHomeroomSubjectsIfEmpty(idx);
         updateLiveSummary();
 
         // Sorot kartu penugasan
@@ -706,6 +738,10 @@
         assignmentRowIndex = 0;
         currentTeacherHadRestrictions = false;
         currentTeacherHomeroomClassIds = homeroomClassIds || [];
+        currentIsMiLevel = false;
+        currentMiHomeroomSubjectIds = [];
+        const miNotice = document.getElementById('assignment_mi_auto_notice');
+        if (miNotice) miNotice.classList.add('hidden');
 
         // Set info dan dropdown penetapan wali kelas jika data awal tersedia dari baris tabel
         const select = document.getElementById('teacher_homeroom_class_select');
@@ -764,6 +800,8 @@
                 }
 
                 currentTeacherHadRestrictions = data.has_restrictions;
+                currentIsMiLevel = Boolean(data.is_mi_level);
+                currentMiHomeroomSubjectIds = (data.mi_homeroom_subject_ids || []).map(id => parseInt(id));
 
                 if (data.has_restrictions && data.assignments && data.assignments.length > 0) {
                     document.getElementById('mode_restricted').checked = true;
@@ -772,6 +810,16 @@
                     data.assignments.forEach(item => {
                         addAssignmentRow(item);
                     });
+                } else if (currentIsMiLevel && data.teacher && data.teacher.is_homeroom && currentTeacherHomeroomClassIds.length > 0 && currentMiHomeroomSubjectIds.length > 0) {
+                    document.getElementById('mode_restricted').checked = true;
+                    toggleAssignmentMode();
+                    document.getElementById('assignment_rows').innerHTML = '';
+                    addAssignmentRow({
+                        subject_ids: currentMiHomeroomSubjectIds,
+                        class_ids: currentTeacherHomeroomClassIds,
+                    });
+                    const miNotice = document.getElementById('assignment_mi_auto_notice');
+                    if (miNotice) miNotice.classList.remove('hidden');
                 } else {
                     document.getElementById('mode_unrestricted').checked = true;
                     toggleAssignmentMode();

@@ -20,6 +20,7 @@ class SupervisiPrintService
         private readonly QrCodeService $qrCodeService,
         private readonly SupervisiSignatureService $signatureService,
         private readonly SupervisiScoringService $scoringService,
+        private readonly SupervisiAnalisisGlobalService $analisisService,
     ) {}
 
     /**
@@ -448,11 +449,33 @@ class SupervisiPrintService
      *
      * @return array<string, mixed>
      */
-    public function buildBab3cReportPayload(string $selectedYearId, string $backUrl, bool $isPolos = false): array
-    {
-        $academicYear = ($selectedYearId !== 'all' && $selectedYearId !== '')
+    public function buildBab3cReportPayload(
+        string $selectedYearId,
+        string $backUrl,
+        bool $isPolos = false,
+        string $orientation = 'portrait'
+    ): array {
+        $orientation = $orientation === 'landscape' ? 'landscape' : 'portrait';
+        $selectedYearId = $selectedYearId !== '' ? $selectedYearId : 'all';
+
+        $academicYears = AcademicYear::query()
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($selectedYearId !== 'all') {
+            $requestedYear = ctype_digit($selectedYearId)
+                ? AcademicYear::find((int) $selectedYearId)
+                : null;
+
+            if (! $requestedYear) {
+                $selectedYearId = 'all';
+            }
+        }
+
+        $academicYear = $selectedYearId !== 'all'
             ? AcademicYear::find((int) $selectedYearId)
-            : (AcademicYear::activeSemester() ?? AcademicYear::query()->orderByDesc('start_date')->first());
+            : (AcademicYear::activeSemester() ?? $academicYears->first());
 
         $jadwals = SupervisiJadwal::with([
             'academicYear',
@@ -463,35 +486,175 @@ class SupervisiPrintService
             'subject',
             'tindakLanjut',
             'coachingTirtas',
-            'fotoBuktis',
-            'signatures',
         ])
-            ->when($selectedYearId !== 'all' && $selectedYearId !== '', fn ($q) => $q->where('academic_year_id', (int) $selectedYearId))
+            ->withCount(['fotoBuktis', 'signatures'])
+            ->when($selectedYearId !== 'all', fn ($q) => $q->where('academic_year_id', (int) $selectedYearId))
             ->where('status', '!=', SupervisiStatus::Batal->value)
             ->orderBy('tanggal')
-            ->get();
-
-        $supervisors = SupervisiSupervisor::with('teacher.user')
-            ->active()
+            ->orderBy('jam_mulai')
             ->orderBy('id')
             ->get();
 
         $setting = AttendanceSetting::query()->with('headmasterTeacher.user')->first();
+
+        $instrumen = SupervisiJenisPenilaian::query()
+            ->active()
+            ->orderBy('kategori_supervisi')
+            ->orderBy('kode')
+            ->get();
+
+        $analysis = null;
+        $supervisors = collect();
+
+        if ($academicYear) {
+            $globalAnalysis = $this->analisisService->buildGlobalAnalysis($academicYear, 'semester', 'all');
+            $supervisors = $globalAnalysis['supervisors'];
+
+            $analysisJadwals = $selectedYearId === 'all'
+                ? $jadwals->where('academic_year_id', $academicYear->id)
+                : $jadwals;
+
+            $scheduledTeacherIds = $analysisJadwals
+                ->pluck('teacher_id')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $teacherRows = collect($globalAnalysis['teacher_matrix'])
+                ->whereIn('teacher_id', $scheduledTeacherIds)
+                ->values();
+
+            $clusters = collect($globalAnalysis['clusters'])
+                ->map(fn (array $items): array => collect($items)
+                    ->whereIn('teacher_id', $scheduledTeacherIds)
+                    ->values()
+                    ->all())
+                ->all();
+
+            $distributionCounts = [
+                'Baik Sekali' => 0,
+                'Baik' => 0,
+                'Cukup' => 0,
+                'Kurang' => 0,
+                'Belum Dinilai' => 0,
+            ];
+
+            foreach ($teacherRows as $row) {
+                $predikat = (string) ($row['predikat'] ?? 'Belum Dinilai');
+                if (! array_key_exists($predikat, $distributionCounts)) {
+                    $predikat = 'Belum Dinilai';
+                }
+                $distributionCounts[$predikat]++;
+            }
+
+            $totalTeachers = $teacherRows->count();
+            $scoredRows = $teacherRows->filter(fn (array $row): bool => $row['nilai_akhir'] !== null);
+            $supervisedCount = $scoredRows->count();
+            $avgScore = $supervisedCount > 0 ? round((float) $scoredRows->avg('nilai_akhir'), 2) : 0.0;
+            $avgPredikat = $supervisedCount > 0 ? $this->scoringService->predikat($avgScore) : 'Belum Dinilai';
+            $goodOrBetterCount = $distributionCounts['Baik Sekali'] + $distributionCounts['Baik'];
+
+            $distribution = [];
+            foreach ($distributionCounts as $label => $count) {
+                $distribution[$label] = [
+                    'label' => $label,
+                    'count' => $count,
+                    'percent' => $totalTeachers > 0 ? round(($count / $totalTeachers) * 100, 1) : 0.0,
+                ];
+            }
+
+            $analysis = [
+                'period_label' => $globalAnalysis['period_label'],
+                'scope' => $globalAnalysis['scope'],
+                'kategori' => $globalAnalysis['kategori'],
+                'kpi' => [
+                    'total_teachers' => $totalTeachers,
+                    'supervised_teachers' => $supervisedCount,
+                    'completion_rate' => $totalTeachers > 0 ? round(($supervisedCount / $totalTeachers) * 100, 1) : 0.0,
+                    'avg_score' => $avgScore,
+                    'avg_predikat' => $avgPredikat,
+                    'good_or_better_count' => $goodOrBetterCount,
+                    'good_or_better_rate' => $supervisedCount > 0 ? round(($goodOrBetterCount / $supervisedCount) * 100, 1) : 0.0,
+                    'coaching_done_count' => $teacherRows->where('coaching_done', true)->count(),
+                    'signature_complete_count' => $teacherRows->where('signature_complete', true)->count(),
+                    'date_range_label' => $globalAnalysis['kpi']['date_range_label'],
+                    'dominant_teknik' => $globalAnalysis['kpi']['dominant_teknik'],
+                ],
+                'distribution' => $distribution,
+                'aspect_analysis' => $globalAnalysis['aspect_analysis'],
+                'teacher_matrix' => $teacherRows->all(),
+                'clusters' => $clusters,
+                'default_conclusion' => $this->analisisService->buildDefaultConclusion(
+                    $supervisedCount,
+                    $totalTeachers,
+                    $avgScore,
+                    $avgPredikat,
+                    $globalAnalysis['aspect_analysis']['top_weakest'],
+                    count($clusters['pembinaan_khusus'] ?? [])
+                ),
+                'supervisors' => $supervisors,
+            ];
+        } else {
+            $supervisors = SupervisiSupervisor::with('teacher.user')
+                ->active()
+                ->orderBy('id')
+                ->get();
+        }
+
         $scoredJadwals = $jadwals->whereNotNull('nilai_akhir');
+        $koordinator = $supervisors->first(
+            fn (SupervisiSupervisor $supervisor): bool => str_contains(
+                mb_strtolower((string) $supervisor->jabatan),
+                'koordinator'
+            )
+        ) ?? $supervisors->first();
+
+        $statusCounts = $jadwals
+            ->groupBy(fn (SupervisiJadwal $jadwal): string => $jadwal->statusEnum()->label())
+            ->map(fn (Collection $items): int => $items->count())
+            ->all();
+
+        $teknikCounts = $jadwals
+            ->groupBy(fn (SupervisiJadwal $jadwal): string => (string) ($jadwal->teknik_supervisi ?? 'lainnya'))
+            ->map(fn (Collection $items): int => $items->count())
+            ->all();
+
+        $pendekatanCounts = $jadwals
+            ->groupBy(fn (SupervisiJadwal $jadwal): string => (string) ($jadwal->pendekatan ?? 'lainnya'))
+            ->map(fn (Collection $items): int => $items->count())
+            ->all();
 
         return [
+            'title' => 'Program Perencanaan & Laporan Pelaksanaan Supervisi Pembelajaran (Bab III C)',
             'academicYear' => $academicYear,
+            'academicYears' => $academicYears,
+            'selectedYearId' => $selectedYearId,
+            'isAllYears' => $selectedYearId === 'all',
             'jadwals' => $jadwals,
             'supervisors' => $supervisors,
+            'instrumen' => $instrumen,
             'setting' => $setting,
             'backUrl' => $backUrl,
             'isPolos' => $isPolos,
+            'orientation' => $orientation,
+            'analysis' => $analysis,
             'stats' => [
                 'total_jadwal' => $jadwals->count(),
+                'total_guru' => $jadwals->pluck('teacher_id')->unique()->count(),
+                'total_supervisor' => $supervisors->count(),
                 'selesai' => $jadwals->where('status', SupervisiStatus::Selesai->value)->count(),
+                'belum_selesai' => $jadwals->whereNotIn('status', [SupervisiStatus::Selesai->value, SupervisiStatus::Batal->value])->count(),
                 'rata_nilai' => $scoredJadwals->isNotEmpty() ? round((float) $scoredJadwals->avg('nilai_akhir'), 2) : 0.0,
-                'coaching_count' => $jadwals->filter(fn (SupervisiJadwal $j): bool => $j->coachingTirtas->isNotEmpty())->count(),
+                'coaching_count' => $jadwals->filter(fn (SupervisiJadwal $jadwal): bool => $jadwal->coachingTirtas->isNotEmpty())->count(),
+                'foto_count' => (int) $jadwals->sum('foto_buktis_count'),
+                'signature_count' => (int) $jadwals->sum('signatures_count'),
+                'status_counts' => $statusCounts,
+                'teknik_counts' => $teknikCounts,
+                'pendekatan_counts' => $pendekatanCounts,
             ],
+            'pendekatanOptions' => SupervisiJadwal::PENDEKATAN_OPTIONS,
+            'teknikOptions' => SupervisiJadwal::TEKNIK_OPTIONS,
             'kotaMadrasah' => $setting?->school_district ?: ($setting?->school_city ?: 'Madrasah'),
             'namaKepala' => $setting?->headmasterTeacher?->user?->name
                 ?? $setting?->card_principal_name
@@ -499,6 +662,8 @@ class SupervisiPrintService
             'nipKepala' => $setting?->headmasterTeacher?->nip
                 ?? $setting?->card_principal_nip
                 ?? '-',
+            'namaKoordinator' => $koordinator?->teacher?->user?->name ?? 'Koordinator Tim Supervisi',
+            'nipKoordinator' => $koordinator?->teacher?->nip ?: '-',
         ];
     }
 }

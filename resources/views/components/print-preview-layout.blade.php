@@ -180,12 +180,42 @@
                 </div>
 
                 {{-- Action Print Button --}}
-                <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-[#20C997] hover:bg-emerald-400 text-black border-2 border-black rounded-lg text-xs font-black flex items-center gap-1.5 shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                <button type="button" onclick="openPrintDateModal()" class="px-3.5 py-1.5 bg-[#20C997] hover:bg-emerald-400 text-black border-2 border-black rounded-lg text-xs font-black flex items-center gap-1.5 shadow-[2px_2px_0px_0px_#000] cursor-pointer">
                     <span>🖨️</span>
                     <span>Cetak PDF</span>
                 </button>
             </div>
         </header>
+
+        {{-- Popup Ubah Tanggal Cetak --}}
+        <dialog id="printDateDialog" class="print-ui-hide m-auto rounded-xl border-4 border-black bg-white p-0 shadow-[6px_6px_0px_0px_#000] w-[92vw] max-w-sm backdrop:bg-black/50">
+            <div class="border-b-2 border-black bg-[#FFD43B] px-4 py-3 flex items-center justify-between">
+                <h2 class="font-heading font-black text-sm text-black">📅 Atur Tanggal Cetak / Tanda Tangan</h2>
+                <button type="button" onclick="document.getElementById('printDateDialog').close()" class="text-black font-black text-base cursor-pointer px-1">✕</button>
+            </div>
+            <form onsubmit="return confirmAndPrint(event)" class="p-4 space-y-4">
+                <div>
+                    <label for="printDateInput" class="block text-xs font-black text-black mb-1.5">Pilih Tanggal Dokumen:</label>
+                    <input type="date"
+                           id="printDateInput"
+                           value="{{ now()->toDateString() }}"
+                           required
+                           oninput="updatePrintDatePreview()"
+                           class="w-full px-3 py-2 text-sm font-bold border-2 border-black rounded-lg bg-slate-50">
+                    <p class="mt-1.5 text-[11px] font-semibold text-slate-600">
+                        Tampilan di dokumen: <strong id="printDateFormattedPreview" class="text-black">-</strong>
+                    </p>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t-2 border-slate-200">
+                    <button type="button" onclick="applyPrintDateOnly()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-black text-xs font-bold rounded-lg border-2 border-black cursor-pointer">
+                        Terapkan Saja
+                    </button>
+                    <button type="submit" class="px-4 py-1.5 bg-[#20C997] hover:bg-emerald-400 text-black text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                        🖨️ Cetak PDF
+                    </button>
+                </div>
+            </form>
+        </dialog>
 
         {{-- Paper Preview Wrapper --}}
         <main class="w-full flex justify-center overflow-x-auto pb-12">
@@ -235,7 +265,65 @@
                 if (window.innerWidth < naturalWidth + 40) {
                     window.fitToWidth();
                 }
+                updatePrintDatePreview();
             });
+
+            const bulanId = [
+                'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            ];
+
+            function formatIndoDate(isoDate) {
+                if (!isoDate) return '';
+                const parts = isoDate.split('-');
+                if (parts.length !== 3) return isoDate;
+                const year = parts[0];
+                const monthIdx = parseInt(parts[1], 10) - 1;
+                const day = parseInt(parts[2], 10);
+                return `${day} ${bulanId[monthIdx] || parts[1]} ${year}`;
+            }
+
+            window.updatePrintDatePreview = function () {
+                const input = document.getElementById('printDateInput');
+                const preview = document.getElementById('printDateFormattedPreview');
+                if (input && preview) {
+                    preview.textContent = formatIndoDate(input.value) || '-';
+                }
+            };
+
+            function applyDateToSheet() {
+                const input = document.getElementById('printDateInput');
+                if (!input || !input.value) return;
+                const formatted = formatIndoDate(input.value);
+                document.querySelectorAll('.js-print-date').forEach(el => {
+                    el.textContent = formatted;
+                });
+            }
+
+            window.openPrintDateModal = function () {
+                const dialog = document.getElementById('printDateDialog');
+                if (dialog && typeof dialog.showModal === 'function') {
+                    updatePrintDatePreview();
+                    dialog.showModal();
+                } else {
+                    window.print();
+                }
+            };
+
+            window.applyPrintDateOnly = function () {
+                applyDateToSheet();
+                const dialog = document.getElementById('printDateDialog');
+                if (dialog) dialog.close();
+            };
+
+            window.confirmAndPrint = function (e) {
+                e.preventDefault();
+                applyDateToSheet();
+                const dialog = document.getElementById('printDateDialog');
+                if (dialog) dialog.close();
+                window.print();
+                return false;
+            };
         })();
     </script>
 </body>

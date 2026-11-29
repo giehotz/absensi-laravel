@@ -401,6 +401,15 @@
                         </div>
                     </div>
 
+                    <!-- Banner Info Auto-Select 5 Mapel Wajib Wali Kelas MI -->
+                    <div id="assignment_mi_auto_notice" class="hidden rounded-xl border-2 border-black bg-[#FFF9DB] p-3 text-xs font-semibold text-amber-950 shadow-[2px_2px_0px_0px_#000] flex items-start gap-2.5">
+                        <span class="text-base leading-none shrink-0">✨</span>
+                        <div>
+                            <span class="font-black text-black">Draft Otomatis Wali Kelas Tingkat MI:</span>
+                            5 mata pelajaran pokok (Bahasa Indonesia, IPAS, Matematika, Pendidikan Pancasila, Seni dan Budaya) beserta rombel perwalian telah dicentang otomatis karena guru belum memiliki penugasan. Klik <strong>Simpan Penugasan</strong> untuk menyimpan.
+                        </div>
+                    </div>
+
                     <!-- Mode Selector -->
                     <div class="space-y-2">
                         <label class="block text-xs font-extrabold uppercase tracking-wide text-black">Aturan Pembatasan Mengajar</label>

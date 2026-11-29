@@ -7,6 +7,7 @@ use App\Http\Controllers\Supervisi\Admin\JadwalController as AdminJadwalControll
 use App\Http\Controllers\Supervisi\Admin\LaporanController as AdminLaporanController;
 use App\Http\Controllers\Supervisi\Admin\PenilaianController as AdminPenilaianController;
 use App\Http\Controllers\Supervisi\Admin\SupervisorController as AdminSupervisorController;
+use App\Http\Controllers\Supervisi\AnalisisHasilController;
 use App\Http\Controllers\Supervisi\CetakController;
 use App\Http\Controllers\Supervisi\DashboardController;
 use App\Http\Controllers\Supervisi\Guru\DashboardController as GuruDashboardController;
@@ -48,6 +49,16 @@ Route::middleware(['web', 'auth', 'supervisi.role:admin,kepala,supervisor,guru']
         Route::get('/cetak/{jadwal}/{type?}', [CetakController::class, 'show'])->name('cetak');
         Route::get('/cetak/{jadwal}/instrumen/{jenis}', [CetakController::class, 'showInstrument'])->name('cetak.instrumen');
         Route::get('/cetak-portofolio/{teacher}', [CetakController::class, 'portfolio'])->name('cetak.portofolio');
+
+        // Analisis Hasil Supervisi Global (Shared Admin & Kepala Madrasah)
+        Route::middleware('supervisi.role:admin,kepala')
+            ->prefix('analisis')
+            ->name('analisis.')
+            ->group(function (): void {
+                Route::get('/', [AnalisisHasilController::class, 'index'])->name('index');
+                Route::get('/cetak', [AnalisisHasilController::class, 'print'])->name('print');
+                Route::get('/export-excel', [AnalisisHasilController::class, 'export'])->name('export');
+            });
 
         // Panel Admin Supervisi
         Route::middleware('supervisi.role:admin')
