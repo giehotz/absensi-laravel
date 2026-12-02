@@ -15,6 +15,8 @@ class QuestionMediaService
 {
     public const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
+    public const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+
     /**
      * @var array<int, string>
      */
@@ -67,6 +69,7 @@ class QuestionMediaService
         }
 
         $this->extractBase64Images($root, $dom, $bankId, $questionType, $questionNumber);
+        $this->extractBase64Audio($root, $bankId, $questionType, $questionNumber);
         $this->sanitizeNode($root);
 
         return trim($this->innerHtml($dom, $root));
@@ -304,6 +307,57 @@ class QuestionMediaService
             }
 
             $image->setAttribute('src', Storage::disk('public')->url($path));
+        }
+    }
+
+    private function extractBase64Audio(DOMElement $root, int $bankId, int $questionType, int $questionNumber): void
+    {
+        foreach ($root->getElementsByTagName('audio') as $audio) {
+            $src = trim($audio->getAttribute('src'));
+
+            if (! preg_match('#^data:audio/([a-z0-9.+-]+);base64,(.+)$#is', $src, $matches)) {
+                continue;
+            }
+
+            $extension = match (Str::lower($matches[1])) {
+                'mpeg', 'mp3' => 'mp3',
+                'ogg', 'oga' => 'ogg',
+                'wav', 'wave', 'x-wav' => 'wav',
+                'webm' => 'webm',
+                'mp4', 'm4a', 'x-m4a' => 'm4a',
+                default => null,
+            };
+
+            if ($extension === null) {
+                $audio->removeAttribute('src');
+
+                continue;
+            }
+
+            $binary = base64_decode(preg_replace('/\s+/', '', $matches[2]), true);
+
+            if ($binary === false || $binary === '' || strlen($binary) > self::MAX_AUDIO_BYTES) {
+                $audio->removeAttribute('src');
+
+                continue;
+            }
+
+            $filename = "aud_{$questionType}_{$questionNumber}_".Str::lower(Str::random(10)).".{$extension}";
+            $path = "cbt/bank_soal/{$bankId}/{$filename}";
+
+            try {
+                $stored = Storage::disk('public')->put($path, $binary);
+            } catch (Throwable) {
+                $stored = false;
+            }
+
+            if (! $stored) {
+                $audio->removeAttribute('src');
+
+                continue;
+            }
+
+            $audio->setAttribute('src', Storage::disk('public')->url($path));
         }
     }
 

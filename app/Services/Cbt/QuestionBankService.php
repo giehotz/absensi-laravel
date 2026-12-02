@@ -5,8 +5,10 @@ namespace App\Services\Cbt;
 use App\Models\AcademicYear;
 use App\Models\Cbt\CbtQuestion;
 use App\Models\Cbt\CbtQuestionBank;
+use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\Ujian\UjianJenis;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -59,19 +61,21 @@ class QuestionBankService
 
         $teacher = $this->resolveTeacher($data, $user);
         $subject = Subject::findOrFail((int) $data['subject_id']);
+        $ujianJenis = UjianJenis::findOrFail((int) $data['ujian_jenis_id']);
+        $targetClassIds = collect($data['target_class_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();
 
         $optionCount = (int) ($data['option_count'] ?? $this->defaultOptionCount((string) $data['level']));
         $optionCount = max(2, min(5, $optionCount));
 
-        return DB::transaction(function () use ($data, $academicYear, $teacher, $subject, $optionCount): CbtQuestionBank {
+        return DB::transaction(function () use ($data, $academicYear, $teacher, $subject, $ujianJenis, $targetClassIds, $optionCount): CbtQuestionBank {
             $bank = CbtQuestionBank::create([
                 'academic_year_id' => $academicYear->id,
-                'ujian_jenis_id' => (int) $data['ujian_jenis_id'],
+                'ujian_jenis_id' => $ujianJenis->id,
                 'subject_id' => $subject->id,
                 'teacher_id' => $teacher->id,
-                'bank_code' => $this->generateBankCode($academicYear, $subject, $teacher),
+                'bank_code' => $this->generateBankCode($subject, $ujianJenis, (string) $data['level'], $targetClassIds),
                 'level' => (string) $data['level'],
-                'target_class_ids' => collect($data['target_class_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all(),
+                'target_class_ids' => $targetClassIds,
                 'option_count' => $optionCount,
                 'religion_filter' => $data['religion_filter'] ?? '-',
                 'kkm' => $data['kkm'] ?? 75,
@@ -352,19 +356,111 @@ class QuestionBankService
         return $payload;
     }
 
-    private function generateBankCode(AcademicYear $academicYear, Subject $subject, Teacher $teacher): string
+    /**
+     * @param  array<int, int>  $targetClassIds
+     */
+    private function generateBankCode(Subject $subject, UjianJenis $ujianJenis, string $level, array $targetClassIds = []): string
     {
-        do {
-            $code = Str::upper(sprintf(
-                'BS-%d-%d-%d-%s',
-                $academicYear->id,
-                $subject->id,
-                $teacher->id,
-                Str::random(5)
-            ));
-        } while (CbtQuestionBank::withTrashed()->where('bank_code', $code)->exists());
+        $baseCode = sprintf(
+            '%s-%s-%s',
+            $this->resolveSubjectShortCode($subject),
+            $this->resolveJenisShortCode($ujianJenis),
+            $this->resolveLevelShortCode($level, $targetClassIds),
+        );
 
-        return $code;
+        $candidate = $baseCode;
+        $suffix = 2;
+
+        while (CbtQuestionBank::withTrashed()->where('bank_code', $candidate)->exists()) {
+            $candidate = "{$baseCode}-{$suffix}";
+            $suffix++;
+        }
+
+        return $candidate;
+    }
+
+    private function resolveSubjectShortCode(Subject $subject): string
+    {
+        $rawCode = preg_replace('/[^A-Z0-9]/', '', Str::upper((string) $subject->code)) ?? '';
+
+        if ($rawCode !== '') {
+            return Str::substr($rawCode, 0, 6);
+        }
+
+        $words = preg_split('/\s+/', trim((string) $subject->name)) ?: [];
+        $words = array_values(array_filter($words, fn (string $word): bool => preg_replace('/[^A-Za-z0-9]/', '', $word) !== ''));
+
+        if (count($words) >= 2) {
+            $initials = collect($words)
+                ->map(fn (string $word): string => Str::upper(Str::substr(preg_replace('/[^A-Za-z0-9]/', '', $word) ?? '', 0, 1)))
+                ->implode('');
+
+            return Str::substr($initials, 0, 6) ?: 'MP';
+        }
+
+        $single = preg_replace('/[^A-Z0-9]/', '', Str::upper((string) $subject->name)) ?? '';
+
+        return Str::substr($single, 0, 3) ?: 'MP';
+    }
+
+    private function resolveJenisShortCode(UjianJenis $ujianJenis): string
+    {
+        $raw = preg_replace('/[^A-Z0-9]/', '', Str::upper((string) $ujianJenis->kode_jenis)) ?? '';
+
+        if ($raw !== '') {
+            $short = match (true) {
+                (bool) preg_match('/^SAS(\d+)$/', $raw, $m) => 'S'.$m[1],
+                (bool) preg_match('/^STS(\d+)$/', $raw, $m) => 'T'.$m[1],
+                (bool) preg_match('/^PAS(\d+)$/', $raw, $m) => 'P'.$m[1],
+                (bool) preg_match('/^PTS(\d+)$/', $raw, $m) => 'PT'.$m[1],
+                default => Str::substr($raw, 0, 4),
+            };
+
+            return $short;
+        }
+
+        $words = preg_split('/\s+/', trim((string) $ujianJenis->nama_jenis)) ?: [];
+        $initials = collect($words)
+            ->map(fn (string $word): string => Str::upper(Str::substr(preg_replace('/[^A-Za-z0-9]/', '', $word) ?? '', 0, 1)))
+            ->filter()
+            ->implode('');
+
+        return Str::substr($initials, 0, 4) ?: 'UJ';
+    }
+
+    /**
+     * @param  array<int, int>  $targetClassIds
+     */
+    private function resolveLevelShortCode(string $level, array $targetClassIds = []): string
+    {
+        if ($targetClassIds !== []) {
+            $grades = SchoolClass::query()
+                ->whereIn('id', $targetClassIds)
+                ->ordered()
+                ->pluck('name')
+                ->map(function (string $name): ?string {
+                    if (preg_match('/\b(\d{1,2})\b/', $name, $matches) || preg_match('/^(\d{1,2})/', trim($name), $matches)) {
+                        return $matches[1];
+                    }
+
+                    return null;
+                })
+                ->filter()
+                ->unique()
+                ->values();
+
+            if ($grades->isNotEmpty()) {
+                return $grades->implode('');
+            }
+        }
+
+        if (preg_match('/(\d+)/', $level, $matches)) {
+            return $matches[1];
+        }
+
+        $clean = preg_replace('/[^A-Z0-9]/', '', Str::upper($level)) ?? '';
+
+        return Str::substr($clean, 0, 4) ?: '0';
     }
 
     /**

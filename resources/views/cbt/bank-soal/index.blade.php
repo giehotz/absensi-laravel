@@ -75,7 +75,15 @@
                             </td>
                             <td class="px-4 py-3">
                                 <span class="neo-badge bg-[#D0EBFF] text-blue-950">{{ $bank->level }}</span>
-                                <div class="text-xs font-semibold text-slate-600 mt-1">{{ count($bank->target_class_ids ?? []) }} kelas tujuan</div>
+                                <div class="flex flex-wrap gap-1 mt-1.5">
+                                    @forelse($bank->target_class_ids ?? [] as $classId)
+                                        @if(isset($classMap[$classId]))
+                                            <span class="px-1.5 py-0.5 border border-black rounded bg-slate-100 text-slate-900 text-[11px] font-bold">{{ $classMap[$classId] }}</span>
+                                        @endif
+                                    @empty
+                                        <span class="text-xs font-semibold text-slate-500">Belum ada kelas</span>
+                                    @endforelse
+                                </div>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="text-xs font-bold text-slate-700">{{ $bank->ujianJenis?->nama_jenis ?? '-' }}</div>

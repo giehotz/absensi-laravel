@@ -39,7 +39,7 @@ class StoreQuestionRequest extends FormRequest
 
         $rules = [
             'question_type' => ['required', 'integer', Rule::in(array_keys($this->typeLabels()))],
-            'question_html' => ['required', 'string', 'max:500000'],
+            'question_html' => ['required', 'string', 'max:5000000'],
             'difficulty' => ['required', 'integer', 'between:1,10'],
             'timer_enabled' => ['boolean'],
             'timer_minutes' => [
@@ -62,13 +62,13 @@ class StoreQuestionRequest extends FormRequest
         return array_merge($rules, match ($type) {
             CbtQuestion::TYPE_PG => [
                 'options' => ['required', 'array'],
-                'options.*' => ['required', 'string', 'max:100000'],
+                'options.*' => ['required', 'string', 'max:1000000'],
                 'answer_key' => ['required', 'array'],
                 'answer_key.correct' => ['required', 'string', Rule::in(array_merge($allowedOptions, array_map('strtoupper', $allowedOptions)))],
             ],
             CbtQuestion::TYPE_PG_KOMPLEKS => [
                 'options' => ['required', 'array', 'min:2', 'max:26'],
-                'options.*' => ['required', 'string', 'max:100000'],
+                'options.*' => ['required', 'string', 'max:1000000'],
                 'answer_key' => ['required', 'array'],
                 'answer_key.correct' => ['required', 'array', 'min:1'],
                 'answer_key.correct.*' => ['string', 'distinct', Rule::in(array_map('chr', range(97, 122)))],
@@ -79,10 +79,10 @@ class StoreQuestionRequest extends FormRequest
                 'options.type' => ['required', Rule::in(['1', '2'])],
                 'options.rows' => ['required', 'array', 'min:2', 'max:26'],
                 'options.rows.*.key' => ['required', 'string', 'max:20', 'distinct'],
-                'options.rows.*.html' => ['required', 'string', 'max:100000'],
+                'options.rows.*.html' => ['required', 'string', 'max:500000'],
                 'options.cols' => ['required', 'array', 'min:2', 'max:26'],
                 'options.cols.*.key' => ['required', 'string', 'max:20', 'distinct'],
-                'options.cols.*.html' => ['required', 'string', 'max:100000'],
+                'options.cols.*.html' => ['required', 'string', 'max:500000'],
                 'answer_key' => ['required', 'array'],
                 'answer_key.pairs' => ['required', 'array', 'min:1'],
                 'answer_key.pairs.*' => ['array'],
@@ -98,7 +98,7 @@ class StoreQuestionRequest extends FormRequest
             CbtQuestion::TYPE_ESAI => [
                 'options' => ['nullable'],
                 'answer_key' => ['required', 'array'],
-                'answer_key.rubric_html' => ['nullable', 'string', 'max:200000'],
+                'answer_key.rubric_html' => ['nullable', 'string', 'max:1000000'],
             ],
             default => [],
         });

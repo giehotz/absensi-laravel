@@ -66,7 +66,7 @@ class ExamEligibilityService
 
         $eligibleSchedules = $schedules->filter(function (CbtSchedule $schedule) use ($student, $pesertaByPeriode): bool {
             $bank = $schedule->questionBank;
-            if (! $bank || ! $bank->is_active) {
+            if (! $bank || ! $bank->is_active || ! $bank->is_questions_ready) {
                 return false;
             }
 
@@ -86,10 +86,10 @@ class ExamEligibilityService
             }
 
             // 3. Filter agama (soal_agama / religion_filter)
-            $religionFilter = trim((string) ($bank->religion_filter ?? ''));
-            if ($religionFilter !== '' && $religionFilter !== '-' && $religionFilter !== '0') {
+            $religionFilter = mb_strtolower(trim((string) ($bank->religion_filter ?? '')));
+            if (! in_array($religionFilter, ['', '-', '0', 'umum', 'semua'], true)) {
                 $studentReligion = mb_strtolower(trim((string) ($student->religion ?? '')));
-                if ($studentReligion === '' || $studentReligion !== mb_strtolower($religionFilter)) {
+                if ($studentReligion === '' || $studentReligion !== $religionFilter) {
                     return false;
                 }
             }

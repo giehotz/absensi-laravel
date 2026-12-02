@@ -17,11 +17,17 @@
         <p class="text-sm font-medium text-slate-600 mt-1">{{ $bank->bank_code }} · {{ $bank->subject?->name }} · {{ $bank->level }} — soal akan ditambahkan ke bank ini.</p>
     </div>
 
-    <section class="bg-[#FFF9DB] border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="text-xs font-semibold text-amber-950">
-            Gunakan template resmi agar urutan kolom sesuai. Kolom: <strong>No, Jenis (1-5), Soal, Opsi A-E, Kunci, Kesulitan, Tampilkan</strong>.
+    <section class="bg-[#FFF9DB] border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="text-xs font-semibold text-amber-950 space-y-1">
+            <div>Gunakan template resmi agar urutan kolom sesuai:</div>
+            <div>&bull; <strong>Excel:</strong> No, Jenis (1-5), Soal, Opsi A-E, Kunci, Kesulitan, Tampilkan.</div>
+            <div>&bull; <strong>Word (.docx):</strong> Tabel standar GarudaCBT (5 Tipe Soal atau Klasik PG &amp; Esai).</div>
         </div>
-        <a href="{{ route('cbt.manage.bank-soal.template', $bank) }}" class="neo-btn bg-white px-4 py-2 text-xs shrink-0">Unduh Template Excel</a>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="{{ route('cbt.manage.bank-soal.template', $bank) }}" class="neo-btn bg-white px-3.5 py-2 text-xs">Unduh Template Excel</a>
+            <a href="{{ route('cbt.manage.bank-soal.template-word', [$bank, 'variant' => 'lengkap']) }}" class="neo-btn bg-[#FFD43B] text-black px-3.5 py-2 text-xs">Unduh Template Word (5 Tipe Soal)</a>
+            <a href="{{ route('cbt.manage.bank-soal.template-word', [$bank, 'variant' => 'klasik']) }}" class="neo-btn bg-white px-3.5 py-2 text-xs">Unduh Template Word (PG &amp; Esai)</a>
+        </div>
     </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -182,7 +188,10 @@
 
         try {
             const arrayBuffer = await file.arrayBuffer();
-            const result = await window.mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+            const result = await window.mammoth.convertToHtml(
+                { arrayBuffer: arrayBuffer },
+                { styleMap: ['u => u', 'strike => del'] }
+            );
             documentHtml.value = result.value || '';
             form.submit();
         } catch (error) {

@@ -85,7 +85,7 @@ class StoreBankSoalRequest extends FormRequest
                 }
 
                 foreach ($classes as $class) {
-                    if (Str::upper((string) $class->level) !== $level) {
+                    if (! $this->isClassOnLevel($class, $level)) {
                         $validator->errors()->add('target_class_ids', "Kelas {$class->name} tidak berada pada jenjang {$level}.");
 
                         return;
@@ -115,5 +115,27 @@ class StoreBankSoalRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    private function isClassOnLevel(SchoolClass $class, string $level): bool
+    {
+        $classLevel = Str::upper(trim((string) $class->level));
+
+        if ($classLevel === '' || $classLevel === $level) {
+            return true;
+        }
+
+        if (ctype_digit($classLevel)) {
+            $allowedGrades = match ($level) {
+                'SD', 'MI' => ['1', '2', '3', '4', '5', '6'],
+                'SMP', 'MTS' => ['7', '8', '9'],
+                'SMA', 'MA', 'SMK' => ['10', '11', '12'],
+                default => [],
+            };
+
+            return in_array($classLevel, $allowedGrades, true);
+        }
+
+        return false;
     }
 }

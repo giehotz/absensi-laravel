@@ -62,16 +62,82 @@
                 4 => 'Isian Singkat',
                 5 => 'Esai / Uraian',
             ];
+
+            $formatAnswer = function (int $type, ?array $payload, $question, ?string $alias = null): array {
+                if ($payload === null || $payload === []) {
+                    return $alias ? [$alias] : ['-'];
+                }
+
+                if ($type === 1) {
+                    $choice = $alias ?: ($payload['choice'] ?? $payload['correct'] ?? $payload['value'] ?? $payload['text'] ?? null);
+
+                    return [is_scalar($choice) && trim((string) $choice) !== '' ? strtoupper((string) $choice) : '-'];
+                }
+
+                if ($type === 2) {
+                    $list = $payload['choices'] ?? $payload['correct'] ?? $payload['selected'] ?? $payload['values'] ?? [];
+                    if (! is_array($list) || $list === []) {
+                        return ['-'];
+                    }
+
+                    return [implode(', ', array_map(fn ($v) => strtoupper((string) $v), $list))];
+                }
+
+                if ($type === 3) {
+                    $pairs = (array) ($payload['pairs'] ?? []);
+                    if ($pairs === []) {
+                        return ['-'];
+                    }
+
+                    $extractLabel = static function (array $item): string {
+                        $html = (string) ($item['html'] ?? '');
+                        $text = trim(strip_tags($html));
+                        if ($text !== '') {
+                            return $text;
+                        }
+
+                        return str_contains($html, '<img') ? '[Gambar '.strtoupper((string) $item['key']).']' : strtoupper((string) $item['key']);
+                    };
+
+                    $rowLabels = collect((array) ($question?->options['rows'] ?? []))
+                        ->mapWithKeys(fn ($r) => [$r['key'] => $extractLabel($r)]);
+                    $colLabels = collect((array) ($question?->options['cols'] ?? []))
+                        ->mapWithKeys(fn ($c) => [$c['key'] => $extractLabel($c)]);
+
+                    $lines = [];
+                    foreach ($pairs as $rowKey => $colKeys) {
+                        $rText = $rowLabels->get($rowKey, strtoupper((string) $rowKey));
+                        $cList = collect((array) $colKeys)
+                            ->map(fn ($ck) => $colLabels->get($ck, strtoupper((string) $ck)))
+                            ->implode(', ');
+                        $lines[] = "{$rText} → {$cList}";
+                    }
+
+                    return $lines !== [] ? $lines : ['-'];
+                }
+
+                if ($type === 4) {
+                    $text = $payload['exact'] ?? $payload['text'] ?? $payload['value'] ?? '-';
+                    $alts = ! empty($payload['alternatives']) && is_array($payload['alternatives'])
+                        ? ' (Alt: '.implode(', ', $payload['alternatives']).')'
+                        : '';
+
+                    return [(string) $text.$alts];
+                }
+
+                $essayText = $payload['rubric_html'] ?? $payload['text'] ?? $payload['html'] ?? $payload['value'] ?? '-';
+
+                return [trim(strip_tags((string) $essayText)) ?: '-'];
+            };
         @endphp
 
         @forelse($studentQuestions as $sq)
             @php
-                $isManualType = in_array((int) $sq->question_type, [4, 5], true);
-                $maxPoint = $maxPointsByType[(int) $sq->question_type] ?? 0.0;
-                $rawStudentAns = $sq->student_answer['text'] ?? $sq->student_answer['value'] ?? $sq->student_answer;
-                $studentAnsText = is_scalar($rawStudentAns) ? (string) $rawStudentAns : json_encode($rawStudentAns ?? '-', JSON_UNESCAPED_UNICODE);
-                $rawAnswerKey = $sq->answer_alias ?: ($sq->answer_key['text'] ?? $sq->answer_key['exact'] ?? $sq->answer_key['correct'] ?? $sq->answer_key);
-                $answerKeyText = is_scalar($rawAnswerKey) ? (string) $rawAnswerKey : json_encode($rawAnswerKey ?? '-', JSON_UNESCAPED_UNICODE);
+                $qType = (int) $sq->question_type;
+                $isManualType = in_array($qType, [4, 5], true);
+                $maxPoint = $maxPointsByType[$qType] ?? 0.0;
+                $studentAnsLines = $formatAnswer($qType, is_array($sq->student_answer) ? $sq->student_answer : null, $sq->question);
+                $answerKeyLines = $formatAnswer($qType, is_array($sq->answer_key) ? $sq->answer_key : null, $sq->question, $sq->answer_alias);
             @endphp
             <div class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
@@ -100,11 +166,19 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                     <div class="bg-slate-50 border border-slate-300 rounded p-3">
                         <div class="font-black uppercase text-[10px] text-slate-500 mb-1">Jawaban Siswa</div>
-                        <div class="font-mono break-words text-slate-900">{{ $studentAnsText }}</div>
+                        <div class="space-y-1 font-semibold text-slate-900">
+                            @foreach($studentAnsLines as $line)
+                                <div class="break-words">{{ $line }}</div>
+                            @endforeach
+                        </div>
                     </div>
                     <div class="bg-emerald-50 border border-emerald-300 rounded p-3">
                         <div class="font-black uppercase text-[10px] text-emerald-700 mb-1">Kunci Jawaban</div>
-                        <div class="font-mono break-words text-emerald-950">{{ $answerKeyText }}</div>
+                        <div class="space-y-1 font-semibold text-emerald-950">
+                            @foreach($answerKeyLines as $line)
+                                <div class="break-words">{{ $line }}</div>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
 

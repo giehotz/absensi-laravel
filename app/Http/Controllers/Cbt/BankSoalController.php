@@ -19,14 +19,13 @@ use App\Models\User;
 use App\Services\Cbt\QuestionBankService;
 use App\Services\Cbt\QuestionImportService;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -60,8 +59,22 @@ class BankSoalController extends Controller
             })
             ->orderByDesc('id');
 
+        $banks = $query->paginate(15)->withQueryString();
+        $targetClassIds = $banks->getCollection()
+            ->pluck('target_class_ids')
+            ->flatten()
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        $classMap = $targetClassIds->isNotEmpty()
+            ? SchoolClass::query()->whereIn('id', $targetClassIds)->ordered()->pluck('name', 'id')
+            : collect();
+
         return view('cbt.bank-soal.index', [
-            'banks' => $query->paginate(15)->withQueryString(),
+            'banks' => $banks,
+            'classMap' => $classMap,
             'academicYears' => AcademicYear::orderByDesc('start_date')->get(),
             'subjects' => Subject::orderBy('name')->get(),
             'jenisList' => UjianJenis::active()->orderBy('kode_jenis')->get(),
@@ -190,30 +203,28 @@ class BankSoalController extends Controller
         return back()->with('success', 'Bank soal berhasil dipublikasikan dan siap digunakan pada jadwal CBT.');
     }
 
-    public function classesByLevel(Request $request): JsonResponse
-    {
-        Gate::authorize('viewAny', CbtQuestionBank::class);
-
-        $validated = $request->validate([
-            'level' => ['required', 'string', Rule::in(QuestionBankService::LEVELS)],
-        ]);
-
-        $classes = SchoolClass::currentAcademicYear()
-            ->where('level', $validated['level'])
-            ->ordered()
-            ->get(['id', 'name', 'level']);
-
-        return response()->json([
-            'classes' => $classes,
-            'default_option_count' => $this->service->defaultOptionCount($validated['level']),
-        ]);
-    }
-
     public function downloadTemplate(CbtQuestionBank $bank): StreamedResponse
     {
         Gate::authorize('view', $bank);
 
         return $this->importService->downloadTemplate();
+    }
+
+    public function downloadWordTemplate(Request $request, CbtQuestionBank $bank): BinaryFileResponse
+    {
+        Gate::authorize('view', $bank);
+
+        $variant = $request->query('variant', 'lengkap');
+        $fileName = $variant === 'klasik' ? 'format_soal.docx' : 'format_soal_akm.docx';
+        $path = public_path("vendor/cbt/templates/{$fileName}");
+
+        abort_unless(is_file($path), 404);
+
+        $downloadName = $variant === 'klasik'
+            ? "Template Soal Word PG-Esai ({$bank->bank_code}).docx"
+            : "Template Soal Word 5 Tipe ({$bank->bank_code}).docx";
+
+        return response()->download($path, $downloadName);
     }
 
     public function importForm(CbtQuestionBank $bank): View

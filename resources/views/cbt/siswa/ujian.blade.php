@@ -308,66 +308,227 @@
                     area.appendChild(label);
                 });
             } else if (qType === 3) {
-                // Menjodohkan (Tabel matriks interaktif / linker-list)
+                // Menjodohkan (Model 1 = List Garis Penghubung, Model 2 = Tabel Matriks)
                 const opts = currentQuestion.options || {};
                 const rows = opts.rows || [];
                 const cols = opts.cols || [];
+                const model = String(opts.model || '1');
                 const isMulti = String(opts.type || '2') === '1';
-                const savedPairs = (saved && saved.pairs) ? saved.pairs : {};
+                const savedPairs = (saved && saved.pairs && !Array.isArray(saved.pairs)) ? JSON.parse(JSON.stringify(saved.pairs)) : {};
 
-                const table = document.createElement('table');
-                table.className = 'w-full border-2 border-black text-xs';
-                const thead = document.createElement('thead');
-                thead.className = 'bg-[#0F172A] text-white';
-                const headRow = document.createElement('tr');
-                const thCorner = document.createElement('th');
-                thCorner.className = 'p-2.5 border border-black text-left';
-                thCorner.textContent = 'Pernyataan / Pasangan';
-                headRow.appendChild(thCorner);
-                cols.forEach(c => {
-                    const th = document.createElement('th');
-                    th.className = 'p-2.5 border border-black text-center cbt-prose';
-                    th.innerHTML = c.html || c.key;
-                    headRow.appendChild(th);
-                });
-                thead.appendChild(headRow);
-                table.appendChild(thead);
+                if (model === '1') {
+                    const lineColors = ['#C62828', '#283593', '#00695C', '#9E9D24', '#6A1B9A', '#E65100', '#0277BD', '#2E7D32'];
+                    const bgColors = ['#fff5f5', '#eef2ff', '#ecfdf5', '#fefce8', '#faf5ff', '#fff7ed', '#f0f9ff', '#f0fdf4'];
+                    let activeLeftKey = null;
 
-                const tbody = document.createElement('tbody');
-                rows.forEach(r => {
-                    const tr = document.createElement('tr');
-                    tr.className = 'odd:bg-white even:bg-slate-50';
-                    const tdLabel = document.createElement('td');
-                    tdLabel.className = 'p-2.5 border border-black font-bold cbt-prose';
-                    tdLabel.innerHTML = r.html || r.key;
-                    tr.appendChild(tdLabel);
+                    const wrap = document.createElement('div');
+                    wrap.className = 'space-y-3';
 
-                    const rowPicked = Array.isArray(savedPairs[r.key]) ? savedPairs[r.key] : [];
-                    cols.forEach(c => {
-                        const td = document.createElement('td');
-                        td.className = 'p-2.5 border border-black text-center';
-                        const inp = document.createElement('input');
-                        inp.type = isMulti ? 'checkbox' : 'radio';
-                        inp.name = `match_${r.key}`;
-                        inp.value = c.key;
-                        inp.checked = rowPicked.includes(c.key);
-                        inp.className = 'w-4 h-4 cursor-pointer';
-                        inp.addEventListener('change', () => {
-                            const nextPairs = {};
-                            rows.forEach(rr => {
-                                const checkedCols = Array.from(table.querySelectorAll(`input[name="match_${rr.key}"]:checked`)).map(x => x.value);
-                                if (checkedCols.length > 0) nextPairs[rr.key] = checkedCols;
+                    const grid = document.createElement('div');
+                    grid.className = 'grid grid-cols-[1fr_70px_1fr] sm:grid-cols-[1fr_130px_1fr] items-stretch relative';
+
+                    const leftCol = document.createElement('div');
+                    leftCol.className = 'space-y-3 z-10';
+
+                    const svgCol = document.createElement('div');
+                    svgCol.className = 'relative z-0';
+                    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    svg.setAttribute('class', 'w-full h-full overflow-visible pointer-events-none');
+                    svgCol.appendChild(svg);
+
+                    const rightCol = document.createElement('div');
+                    rightCol.className = 'space-y-3 z-10';
+
+                    grid.appendChild(leftCol);
+                    grid.appendChild(svgCol);
+                    grid.appendChild(rightCol);
+                    wrap.appendChild(grid);
+
+                    const hint = document.createElement('div');
+                    hint.className = 'px-3 py-2 bg-[#FFF3BF] border-2 border-black rounded-lg text-[11px] font-bold text-slate-900';
+                    hint.textContent = isMulti
+                        ? 'Klik pernyataan di kiri lalu klik satu atau lebih pasangan di kanan untuk menarik/melepas garis.'
+                        : 'Klik pernyataan di kiri lalu klik pasangannya di kanan untuk menarik/melepas garis.';
+                    wrap.appendChild(hint);
+
+                    function drawStudentLines() {
+                        if (!document.body.contains(grid)) return;
+                        const gridRect = grid.getBoundingClientRect();
+                        const svgRect = svg.getBoundingClientRect();
+                        let paths = '';
+
+                        rows.forEach((r, rIdx) => {
+                            const color = lineColors[rIdx % lineColors.length];
+                            const leftDot = leftCol.querySelector(`[data-s-left-dot="${r.key}"]`);
+                            if (!leftDot) return;
+                            const lRect = leftDot.getBoundingClientRect();
+                            const x1 = (lRect.left + lRect.width / 2) - svgRect.left;
+                            const y1 = (lRect.top + lRect.height / 2) - svgRect.top;
+
+                            const picked = Array.isArray(savedPairs[r.key]) ? savedPairs[r.key] : [];
+                            picked.forEach(cKey => {
+                                const rightDot = rightCol.querySelector(`[data-s-right-dot="${cKey}"]`);
+                                if (!rightDot) return;
+                                const rRect = rightDot.getBoundingClientRect();
+                                const x2 = (rRect.left + rRect.width / 2) - svgRect.left;
+                                const y2 = (rRect.top + rRect.height / 2) - svgRect.top;
+                                paths += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="2.5" stroke-linecap="round" />`;
                             });
-                            currentQuestion.student_answer = Object.keys(nextPairs).length > 0 ? { pairs: nextPairs } : null;
-                            saveAnswerNow();
                         });
-                        td.appendChild(inp);
-                        tr.appendChild(td);
+
+                        svg.setAttribute('viewBox', `0 0 ${Math.max(1, svgRect.width)} ${Math.max(1, gridRect.height)}`);
+                        svg.innerHTML = paths;
+                    }
+
+                    function renderLinkerStudent() {
+                        leftCol.innerHTML = '';
+                        rightCol.innerHTML = '';
+
+                        rows.forEach((r, rIdx) => {
+                            const color = lineColors[rIdx % lineColors.length];
+                            const bg = bgColors[rIdx % bgColors.length];
+                            const picked = Array.isArray(savedPairs[r.key]) ? savedPairs[r.key] : [];
+                            const isActive = activeLeftKey === r.key;
+
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'w-full text-left px-3.5 py-2.5 border-2 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition-all hover:border-black';
+                            btn.style.borderColor = isActive ? '#000' : (picked.length ? color : '#cbd5e1');
+                            btn.style.background = isActive ? '#FFD43B' : (picked.length ? bg : '#ffffff');
+
+                            const txt = document.createElement('div');
+                            txt.className = 'cbt-prose text-xs sm:text-sm font-medium text-slate-900 min-w-0';
+                            txt.innerHTML = r.html || r.key;
+
+                            const dot = document.createElement('span');
+                            dot.setAttribute('data-s-left-dot', r.key);
+                            dot.className = 'w-3 h-3 rounded-sm shrink-0 border border-black';
+                            dot.style.background = (picked.length || isActive) ? color : '#94a3b8';
+
+                            btn.appendChild(txt);
+                            btn.appendChild(dot);
+                            btn.addEventListener('click', () => {
+                                activeLeftKey = (activeLeftKey === r.key) ? null : r.key;
+                                renderLinkerStudent();
+                            });
+                            leftCol.appendChild(btn);
+                        });
+
+                        cols.forEach(c => {
+                            let matchedIdx = -1;
+                            rows.forEach((r, rIdx) => {
+                                if (matchedIdx === -1 && Array.isArray(savedPairs[r.key]) && savedPairs[r.key].includes(c.key)) {
+                                    matchedIdx = rIdx;
+                                }
+                            });
+                            const color = matchedIdx >= 0 ? lineColors[matchedIdx % lineColors.length] : '#94a3b8';
+                            const bg = matchedIdx >= 0 ? bgColors[matchedIdx % bgColors.length] : '#ffffff';
+
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'w-full text-left px-3.5 py-2.5 border-2 rounded-lg flex items-center gap-2.5 cursor-pointer transition-all hover:border-black';
+                            btn.style.borderColor = matchedIdx >= 0 ? color : '#cbd5e1';
+                            btn.style.background = bg;
+
+                            const dot = document.createElement('span');
+                            dot.setAttribute('data-s-right-dot', c.key);
+                            dot.className = 'w-3 h-3 rounded-sm shrink-0 border border-black';
+                            dot.style.background = color;
+
+                            const txt = document.createElement('div');
+                            txt.className = 'cbt-prose text-xs sm:text-sm font-medium text-slate-900 min-w-0';
+                            txt.innerHTML = c.html || c.key;
+
+                            btn.appendChild(dot);
+                            btn.appendChild(txt);
+                            btn.addEventListener('click', () => {
+                                if (!activeLeftKey) return;
+                                const current = Array.isArray(savedPairs[activeLeftKey]) ? [...savedPairs[activeLeftKey]] : [];
+                                if (isMulti) {
+                                    const idx = current.indexOf(c.key);
+                                    if (idx === -1) current.push(c.key);
+                                    else current.splice(idx, 1);
+                                } else {
+                                    if (current.length === 1 && current[0] === c.key) {
+                                        current.length = 0;
+                                    } else {
+                                        current.splice(0, current.length, c.key);
+                                    }
+                                }
+                                if (current.length > 0) savedPairs[activeLeftKey] = current;
+                                else delete savedPairs[activeLeftKey];
+
+                                currentQuestion.student_answer = Object.keys(savedPairs).length > 0 ? { pairs: savedPairs } : null;
+                                saveAnswerNow();
+                                renderLinkerStudent();
+                            });
+                            rightCol.appendChild(btn);
+                        });
+
+                        if (typeof renderCbtMath === 'function') {
+                            renderCbtMath(wrap);
+                        }
+                        requestAnimationFrame(drawStudentLines);
+                    }
+
+                    area.appendChild(wrap);
+                    window.addEventListener('resize', drawStudentLines);
+                    renderLinkerStudent();
+                } else {
+                    const table = document.createElement('table');
+                    table.className = 'w-full border-2 border-black text-xs';
+                    const thead = document.createElement('thead');
+                    thead.className = 'bg-[#0F172A] text-white';
+                    const headRow = document.createElement('tr');
+                    const thCorner = document.createElement('th');
+                    thCorner.className = 'p-2.5 border border-black text-left';
+                    thCorner.textContent = 'Pernyataan / Pasangan';
+                    headRow.appendChild(thCorner);
+                    cols.forEach(c => {
+                        const th = document.createElement('th');
+                        th.className = 'p-2.5 border border-black text-center cbt-prose !text-white [&_p]:!text-white [&_span]:!text-white';
+                        th.innerHTML = c.html || c.key;
+                        headRow.appendChild(th);
                     });
-                    tbody.appendChild(tr);
-                });
-                table.appendChild(tbody);
-                area.appendChild(table);
+                    thead.appendChild(headRow);
+                    table.appendChild(thead);
+
+                    const tbody = document.createElement('tbody');
+                    rows.forEach(r => {
+                        const tr = document.createElement('tr');
+                        tr.className = 'odd:bg-white even:bg-slate-50';
+                        const tdLabel = document.createElement('td');
+                        tdLabel.className = 'p-2.5 border border-black font-bold cbt-prose';
+                        tdLabel.innerHTML = r.html || r.key;
+                        tr.appendChild(tdLabel);
+
+                        const rowPicked = Array.isArray(savedPairs[r.key]) ? savedPairs[r.key] : [];
+                        cols.forEach(c => {
+                            const td = document.createElement('td');
+                            td.className = 'p-2.5 border border-black text-center';
+                            const inp = document.createElement('input');
+                            inp.type = isMulti ? 'checkbox' : 'radio';
+                            inp.name = `match_${r.key}`;
+                            inp.value = c.key;
+                            inp.checked = rowPicked.includes(c.key);
+                            inp.className = 'w-4 h-4 cursor-pointer';
+                            inp.addEventListener('change', () => {
+                                const nextPairs = {};
+                                rows.forEach(rr => {
+                                    const checkedCols = Array.from(table.querySelectorAll(`input[name="match_${rr.key}"]:checked`)).map(x => x.value);
+                                    if (checkedCols.length > 0) nextPairs[rr.key] = checkedCols;
+                                });
+                                currentQuestion.student_answer = Object.keys(nextPairs).length > 0 ? { pairs: nextPairs } : null;
+                                saveAnswerNow();
+                            });
+                            td.appendChild(inp);
+                            tr.appendChild(td);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                    table.appendChild(tbody);
+                    area.appendChild(table);
+                }
             } else if (qType === 4) {
                 // Isian Singkat
                 const inp = document.createElement('input');

@@ -26,10 +26,10 @@ class SettingController extends Controller
         $setting = AttendanceSetting::first() ?? AttendanceSetting::create([
             'mode' => 'daily',
             'tolerance_minutes' => 15,
-            'school_name' => 'SMP Negeri 1 Garuda',
-            'npsn' => '20102030',
-            'level' => 'SMP',
-            'school_address' => 'Jl. Pendidikan No. 45, Kompleks Pelajar Mandiri',
+            'school_name' => 'MIN 2 Tanggamus',
+            'npsn' => '60705691',
+            'level' => 'MI',
+            'school_address' => 'Jl. Lapangan Ampera No.109',
         ]);
 
         $academicYears = AcademicYear::withCount('schoolClasses')

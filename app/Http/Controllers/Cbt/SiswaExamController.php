@@ -19,6 +19,7 @@ use App\Services\Cbt\TokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SiswaExamController extends Controller
@@ -286,7 +287,7 @@ class SiswaExamController extends Controller
 
         $validated = $request->validate([
             'student_question_id' => ['required', 'integer'],
-            'answer' => ['nullable'],
+            'answer' => ['nullable', 'array'],
             'is_doubtful' => ['nullable', 'boolean'],
         ]);
 
@@ -297,8 +298,12 @@ class SiswaExamController extends Controller
             ->firstOrFail();
 
         $answerPayload = $validated['answer'] ?? null;
-        if ($answerPayload === '' || $answerPayload === []) {
+        if ($answerPayload === []) {
             $answerPayload = null;
+        }
+
+        if ($answerPayload !== null && strlen((string) json_encode($answerPayload)) > 65535) {
+            return response()->json(['ok' => false, 'message' => 'Ukuran jawaban melebihi batas.'], 422);
         }
 
         $studentQuestion->update([
@@ -348,46 +353,57 @@ class SiswaExamController extends Controller
     public function finishExam(Request $request, CbtSchedule $schedule): JsonResponse
     {
         $student = $this->resolveStudent($request);
-        $duration = CbtStudentDuration::query()
-            ->where('cbt_schedule_id', $schedule->id)
-            ->where('student_id', $student->id)
-            ->firstOrFail();
 
-        if ($duration->status === CbtStudentDuration::STATUS_FINISHED) {
-            return response()->json([
-                'ok' => true,
-                'redirect_url' => route('cbt.siswa.ujian.hasil', $schedule),
+        $outcome = DB::transaction(function () use ($request, $schedule, $student): array {
+            $duration = CbtStudentDuration::query()
+                ->where('cbt_schedule_id', $schedule->id)
+                ->where('student_id', $student->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($duration->status === CbtStudentDuration::STATUS_FINISHED) {
+                return ['already_finished' => true, 'blocked' => false, 'message' => null];
+            }
+
+            $timer = $this->timerService->checkTimer($schedule, $duration);
+            if (! $timer['can_finish']) {
+                $waitMinutes = max(1, (int) ceil(($timer['min_finish_seconds'] - $timer['elapsed_seconds']) / 60));
+
+                return [
+                    'already_finished' => false,
+                    'blocked' => true,
+                    'message' => "Tombol selesai baru aktif setelah {$schedule->min_finish_minutes} menit (tunggu sekitar {$waitMinutes} menit lagi).",
+                ];
+            }
+
+            $duration->update([
+                'status' => CbtStudentDuration::STATUS_FINISHED,
+                'elapsed_seconds' => $timer['elapsed_seconds'],
+                'elapsed_time' => $this->timerService->formatHms($timer['elapsed_seconds']),
+                'finished_at' => now(),
             ]);
-        }
 
-        $timer = $this->timerService->checkTimer($schedule, $duration);
-        if (! $timer['can_finish']) {
-            $waitMinutes = max(1, (int) ceil(($timer['min_finish_seconds'] - $timer['elapsed_seconds']) / 60));
+            CbtExamLog::create([
+                'cbt_schedule_id' => $schedule->id,
+                'student_id' => $student->id,
+                'log_type' => CbtExamLog::LOG_TYPE_FINISH,
+                'ip_address' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 255),
+                'device' => $this->buildDeviceSignature($request),
+                'logged_at' => now(),
+            ]);
 
+            return ['already_finished' => false, 'blocked' => false, 'message' => null];
+        });
+
+        if ($outcome['blocked']) {
             return response()->json([
                 'ok' => false,
-                'message' => "Tombol selesai baru aktif setelah {$schedule->min_finish_minutes} menit (tunggu sekitar {$waitMinutes} menit lagi).",
+                'message' => $outcome['message'],
             ], 422);
         }
 
-        $duration->update([
-            'status' => CbtStudentDuration::STATUS_FINISHED,
-            'elapsed_seconds' => $timer['elapsed_seconds'],
-            'elapsed_time' => $this->timerService->formatHms($timer['elapsed_seconds']),
-            'finished_at' => now(),
-        ]);
-
-        CbtExamLog::create([
-            'cbt_schedule_id' => $schedule->id,
-            'student_id' => $student->id,
-            'log_type' => CbtExamLog::LOG_TYPE_FINISH,
-            'ip_address' => $request->ip(),
-            'user_agent' => substr((string) $request->userAgent(), 0, 255),
-            'device' => $this->buildDeviceSignature($request),
-            'logged_at' => now(),
-        ]);
-
-        if (class_exists(ScoringService::class)) {
+        if (! $outcome['already_finished'] && class_exists(ScoringService::class)) {
             app(ScoringService::class)->calculateForStudent($schedule, $student);
         }
 

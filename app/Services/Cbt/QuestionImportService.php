@@ -183,13 +183,97 @@ class QuestionImportService
 
         $dom = new DOMDocument('1.0', 'UTF-8');
         $previous = libxml_use_internal_errors(true);
-        $dom->loadHTML($html);
+        $dom->loadHTML(
+            '<?xml encoding="UTF-8"><cbt-root>'.$html.'</cbt-root>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+        );
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
         $sequence = 1;
 
-        foreach ($dom->getElementsByTagName('tr') as $tr) {
+        foreach ($dom->getElementsByTagName('table') as $table) {
+            if ($this->isNestedTable($table)) {
+                continue;
+            }
+
+            $tableRows = $this->extractDirectTableRows($dom, $table);
+
+            if ($tableRows === []) {
+                continue;
+            }
+
+            if ($this->isGarudaWordTable($tableRows)) {
+                foreach ($this->parseGarudaTable($tableRows) as $garudaQuestion) {
+                    $rows[] = $this->buildGarudaPreviewRow($sequence, $garudaQuestion, $bank, $storedPaths);
+                    $sequence++;
+                }
+
+                continue;
+            }
+
+            foreach ($tableRows as $cells) {
+                if (count($cells) < 3) {
+                    continue;
+                }
+
+                $type = (int) $this->plain($cells[1] ?? '');
+
+                if (! in_array($type, array_keys(self::TYPE_LABELS), true)) {
+                    continue;
+                }
+
+                $normalizedCells = [];
+
+                foreach (range(0, 10) as $index) {
+                    $normalizedCells[$index] = $cells[$index] ?? '';
+                }
+
+                $rows[] = $this->buildPreviewRow($sequence, $normalizedCells, $bank, $storedPaths);
+                $sequence++;
+            }
+        }
+
+        if ($rows === []) {
+            $errors[] = 'Tidak ada tabel soal yang dikenali dari dokumen Word. Pastikan dokumen memakai template Word resmi atau tabel dengan kolom No, Jenis, Soal, Opsi A-E, Kunci, Kesulitan, dan Tampilkan.';
+        }
+
+        return $this->finishPreview($bank, $user, $token, 'docx', $rows, $errors, $storedPaths);
+    }
+
+    private function isNestedTable(DOMElement $table): bool
+    {
+        $parent = $table->parentNode;
+
+        while ($parent instanceof DOMElement) {
+            if (in_array(Str::lower($parent->tagName), ['td', 'th'], true)) {
+                return true;
+            }
+
+            $parent = $parent->parentNode;
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    private function extractDirectTableRows(DOMDocument $dom, DOMElement $table): array
+    {
+        $result = [];
+
+        foreach ($table->getElementsByTagName('tr') as $tr) {
+            $closestTable = $tr->parentNode;
+
+            while ($closestTable instanceof DOMElement && Str::lower($closestTable->tagName) !== 'table') {
+                $closestTable = $closestTable->parentNode;
+            }
+
+            if ($closestTable !== $table) {
+                continue;
+            }
+
             $cells = [];
 
             foreach ($tr->childNodes as $child) {
@@ -198,31 +282,323 @@ class QuestionImportService
                 }
             }
 
-            if (count($cells) < 3) {
+            if ($cells !== []) {
+                $result[] = $cells;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $tableRows
+     */
+    private function isGarudaWordTable(array $tableRows): bool
+    {
+        foreach ($tableRows as $index => $cells) {
+            if ($index === 0 && count($cells) >= 3 && Str::contains(Str::upper($this->plain($cells[2])), 'JENIS')) {
+                return true;
+            }
+
+            if (count($cells) >= 4 && in_array((int) $this->plain($cells[2] ?? ''), array_keys(self::TYPE_LABELS), true)) {
+                $col1 = $this->plain($cells[1] ?? '');
+
+                if (! is_numeric($col1) || count($cells) === 4 || count($cells) === 6 || count($cells) === 9) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $tableRows
+     * @return array<int, array<string, mixed>>
+     */
+    private function parseGarudaTable(array $tableRows): array
+    {
+        $questions = [];
+        $current = null;
+
+        $flush = function () use (&$current, &$questions): void {
+            if ($current === null) {
+                return;
+            }
+
+            $hasQuestion = $this->plain($current['question_html']) !== '' || str_contains($current['question_html'], '<img');
+            $hasPayload = $current['options'] !== []
+                || $current['rows'] !== []
+                || $current['cols'] !== []
+                || $this->plain($current['answer_html']) !== '';
+
+            if ($hasQuestion || $hasPayload) {
+                $questions[] = $current;
+            }
+
+            $current = null;
+        };
+
+        foreach ($tableRows as $cells) {
+            $jenisCandidate = $this->plain($cells[2] ?? '');
+
+            if (count($cells) >= 4 && is_numeric($jenisCandidate) && in_array((int) $jenisCandidate, array_keys(self::TYPE_LABELS), true)) {
+                $flush();
+                $type = (int) $jenisCandidate;
+                $current = [
+                    'type' => $type,
+                    'question_html' => $cells[1] ?? '',
+                    'options' => [],
+                    'correct' => [],
+                    'rows' => [],
+                    'cols' => [],
+                    'pairs' => [],
+                    'answer_html' => '',
+                ];
+
+                if (in_array($type, [CbtQuestion::TYPE_PG, CbtQuestion::TYPE_PG_KOMPLEKS], true) && count($cells) >= 6) {
+                    $optKey = Str::lower(trim($this->plain($cells[3])));
+
+                    if ($optKey !== '') {
+                        $current['options'][$optKey] = $cells[4] ?? '';
+
+                        if (Str::upper(trim($this->plain($cells[5]))) === 'V') {
+                            $current['correct'][] = $optKey;
+                        }
+                    }
+                } elseif ($type === CbtQuestion::TYPE_MENJODOHKAN && count($cells) >= 9) {
+                    $this->appendGarudaMatchingRow($current, array_slice($cells, 3, 6));
+                } elseif (in_array($type, [CbtQuestion::TYPE_ISIAN, CbtQuestion::TYPE_ESAI], true)) {
+                    $current['answer_html'] = $cells[3] ?? '';
+                }
+
                 continue;
             }
 
-            $type = (int) $this->plain($cells[1] ?? '');
-
-            if (! in_array($type, array_keys(self::TYPE_LABELS), true)) {
+            if ($current === null) {
                 continue;
             }
 
-            $normalizedCells = [];
+            if (in_array($current['type'], [CbtQuestion::TYPE_PG, CbtQuestion::TYPE_PG_KOMPLEKS], true) && count($cells) >= 3) {
+                $optKey = Str::lower(trim($this->plain($cells[0])));
 
-            foreach (range(0, 10) as $index) {
-                $normalizedCells[$index] = $cells[$index] ?? '';
+                if ($optKey !== '') {
+                    $current['options'][$optKey] = $cells[1] ?? '';
+
+                    if (Str::upper(trim($this->plain($cells[2]))) === 'V') {
+                        $current['correct'][] = $optKey;
+                    }
+                }
+            } elseif ($current['type'] === CbtQuestion::TYPE_MENJODOHKAN && count($cells) >= 6) {
+                $this->appendGarudaMatchingRow($current, array_slice($cells, 0, 6));
+            }
+        }
+
+        $flush();
+
+        return $questions;
+    }
+
+    /**
+     * @param  array<string, mixed>  $current
+     * @param  array<int, string>  $slice
+     */
+    private function appendGarudaMatchingRow(array &$current, array $slice): void
+    {
+        $rowCode = Str::upper(trim($this->plain($slice[0] ?? '')));
+        $rowHtml = $slice[1] ?? '';
+        $colCode = Str::upper(trim($this->plain($slice[2] ?? '')));
+        $colHtml = $slice[3] ?? '';
+        $keyLeft = Str::upper(trim($this->plain($slice[4] ?? '')));
+        $keyRight = Str::upper(trim($this->plain($slice[5] ?? '')));
+
+        if ($rowCode !== '' && ($this->plain($rowHtml) !== '' || str_contains($rowHtml, '<img'))) {
+            $current['rows'][$rowCode] = $rowHtml;
+        }
+
+        if ($colCode !== '' && ($this->plain($colHtml) !== '' || str_contains($colHtml, '<img'))) {
+            $current['cols'][$colCode] = $colHtml;
+        }
+
+        if ($keyLeft !== '' && $keyRight !== '') {
+            $targets = preg_split('/[,;|\s]+/', $keyRight) ?: [];
+            $targets = array_values(array_filter(array_map('trim', $targets)));
+
+            if ($targets !== []) {
+                $current['pairs'][$keyLeft] = array_values(array_unique(array_merge(
+                    $current['pairs'][$keyLeft] ?? [],
+                    $targets
+                )));
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @param  array<int, string>  $storedPaths
+     * @return array<string, mixed>
+     */
+    private function buildGarudaPreviewRow(int $rowNumber, array $item, CbtQuestionBank $bank, array &$storedPaths): array
+    {
+        $type = (int) $item['type'];
+        $errors = [];
+        $questionHtml = $this->media->processHtml($item['question_html'], $bank->id, $type, $rowNumber);
+
+        if ($this->plain($questionHtml) === '' && ! str_contains($questionHtml, '<img')) {
+            $errors[] = 'Teks soal tidak boleh kosong.';
+        }
+
+        $options = null;
+        $answerKey = [];
+
+        if ($type === CbtQuestion::TYPE_PG) {
+            $options = [];
+            foreach ($item['options'] as $key => $html) {
+                $options[$key] = $this->media->processHtml((string) $html, $bank->id, $type, $rowNumber);
+            }
+            $answerKey = ['correct' => Str::upper((string) ($item['correct'][0] ?? ''))];
+        } elseif ($type === CbtQuestion::TYPE_PG_KOMPLEKS) {
+            $options = [];
+            foreach ($item['options'] as $key => $html) {
+                $processed = $this->media->processHtml((string) $html, $bank->id, $type, $rowNumber);
+                if ($this->plain($processed) !== '' || str_contains($processed, '<img')) {
+                    $options[$key] = $processed;
+                }
+            }
+            $answerKey = ['correct' => array_values(array_unique(array_map('strtolower', $item['correct'])))];
+        } elseif ($type === CbtQuestion::TYPE_MENJODOHKAN) {
+            $rows = [];
+            $cols = [];
+            $rowKeyMap = [];
+            $colKeyMap = [];
+
+            foreach ($item['rows'] as $rawCode => $rawHtml) {
+                $rKey = 'r'.(count($rows) + 1);
+                $rowKeyMap[$rawCode] = $rKey;
+                $rows[] = ['key' => $rKey, 'html' => $this->media->processHtml((string) $rawHtml, $bank->id, $type, $rowNumber)];
             }
 
-            $rows[] = $this->buildPreviewRow($sequence, $normalizedCells, $bank, $storedPaths);
-            $sequence++;
+            foreach ($item['cols'] as $rawCode => $rawHtml) {
+                $cKey = 'c'.(count($cols) + 1);
+                $colKeyMap[$rawCode] = $cKey;
+                $cols[] = ['key' => $cKey, 'html' => $this->media->processHtml((string) $rawHtml, $bank->id, $type, $rowNumber)];
+            }
+
+            $pairs = [];
+            $isMulti = false;
+
+            foreach ($item['pairs'] as $rawLeft => $rawRights) {
+                if (! isset($rowKeyMap[$rawLeft])) {
+                    continue;
+                }
+
+                $mappedCols = [];
+                foreach ($rawRights as $rawRight) {
+                    if (isset($colKeyMap[$rawRight])) {
+                        $mappedCols[] = $colKeyMap[$rawRight];
+                    }
+                }
+
+                if ($mappedCols !== []) {
+                    $mappedCols = array_values(array_unique($mappedCols));
+                    if (count($mappedCols) > 1) {
+                        $isMulti = true;
+                    }
+                    $pairs[$rowKeyMap[$rawLeft]] = $mappedCols;
+                }
+            }
+
+            $options = [
+                'model' => '1',
+                'type' => $isMulti ? '1' : '2',
+                'rows' => $rows,
+                'cols' => $cols,
+            ];
+            $answerKey = ['pairs' => $pairs];
+        } elseif ($type === CbtQuestion::TYPE_ISIAN) {
+            $alternatives = preg_split('/[|\r\n;]+/', $this->plain((string) $item['answer_html'])) ?: [];
+            $alternatives = array_values(array_filter(array_map('trim', $alternatives)));
+            $exact = $alternatives[0] ?? '';
+
+            $answerKey = [
+                'exact' => $exact,
+                'case_sensitive' => false,
+                'alternatives' => array_slice(array_values(array_diff($alternatives, [$exact])), 0, 20),
+            ];
+        } else {
+            $rubric = $this->media->processHtml((string) $item['answer_html'], $bank->id, CbtQuestion::TYPE_ESAI, $rowNumber);
+            $answerKey = ['rubric_html' => $rubric];
         }
 
-        if ($rows === []) {
-            $errors[] = 'Tidak ada tabel soal yang dikenali dari dokumen Word. Pastikan dokumen memakai tabel dengan kolom No, Jenis, Soal, Opsi A-E, Kunci, Kesulitan, dan Tampilkan.';
+        return $this->finalizePreviewRow(
+            $bank,
+            $type,
+            $rowNumber,
+            $questionHtml,
+            $options,
+            $answerKey,
+            5,
+            true,
+            $errors,
+            $storedPaths
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $options
+     * @param  array<string, mixed>  $answerKey
+     * @param  array<int, string>  $errors
+     * @param  array<int, string>  $storedPaths
+     * @return array<string, mixed>
+     */
+    private function finalizePreviewRow(
+        CbtQuestionBank $bank,
+        int $type,
+        int $rowNumber,
+        string $questionHtml,
+        ?array $options,
+        array $answerKey,
+        int $difficulty,
+        bool $isDisplayed,
+        array $errors,
+        array &$storedPaths
+    ): array {
+        $payload = [
+            'question_type' => $type,
+            'question_html' => $questionHtml,
+            'options' => $options,
+            'answer_key' => $answerKey,
+            'difficulty' => $difficulty,
+            'is_displayed' => $isDisplayed,
+        ];
+
+        try {
+            $this->bankService->validateQuestionPayload($bank, $type, $rowNumber, $payload);
+        } catch (ValidationException $exception) {
+            foreach ($exception->errors() as $messages) {
+                foreach ($messages as $message) {
+                    $errors[] = $message;
+                }
+            }
         }
 
-        return $this->finishPreview($bank, $user, $token, 'docx', $rows, $errors, $storedPaths);
+        foreach ($this->collectRowHtml($questionHtml, $options, $answerKey) as $html) {
+            foreach ($this->media->collectStoragePaths($html, $bank->id) as $path) {
+                $storedPaths[] = $path;
+            }
+        }
+
+        return [
+            'row' => $rowNumber,
+            'type' => $type,
+            'type_label' => self::TYPE_LABELS[$type],
+            'question_html' => $questionHtml,
+            'options' => $options,
+            'answer_key' => $answerKey,
+            'difficulty' => $difficulty,
+            'is_displayed' => $isDisplayed,
+            'errors' => array_values(array_unique($errors)),
+        ];
     }
 
     /**
@@ -496,42 +872,18 @@ class QuestionImportService
         $displayValue = Str::lower($this->plain($cells[10] ?? ''));
         $isDisplayed = ! in_array($displayValue, ['0', 'tidak', 'no', 'false'], true);
 
-        $payload = [
-            'question_type' => $type,
-            'question_html' => $questionHtml,
-            'options' => $options,
-            'answer_key' => $answerKey,
-            'difficulty' => $difficulty,
-            'is_displayed' => $isDisplayed,
-        ];
-
-        try {
-            $this->bankService->validateQuestionPayload($bank, $type, $rowNumber, $payload);
-        } catch (ValidationException $exception) {
-            foreach ($exception->errors() as $messages) {
-                foreach ($messages as $message) {
-                    $errors[] = $message;
-                }
-            }
-        }
-
-        foreach ($this->collectRowHtml($questionHtml, $options, $answerKey) as $html) {
-            foreach ($this->media->collectStoragePaths($html, $bank->id) as $path) {
-                $storedPaths[] = $path;
-            }
-        }
-
-        return [
-            'row' => $rowNumber,
-            'type' => $type,
-            'type_label' => self::TYPE_LABELS[$type],
-            'question_html' => $questionHtml,
-            'options' => $options,
-            'answer_key' => $answerKey,
-            'difficulty' => $difficulty,
-            'is_displayed' => $isDisplayed,
-            'errors' => array_values(array_unique($errors)),
-        ];
+        return $this->finalizePreviewRow(
+            $bank,
+            $type,
+            $rowNumber,
+            $questionHtml,
+            $options,
+            $answerKey,
+            $difficulty,
+            $isDisplayed,
+            $errors,
+            $storedPaths
+        );
     }
 
     /**
@@ -690,7 +1042,9 @@ class QuestionImportService
 
     private function plain(?string $html): string
     {
-        return trim(html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $decoded = html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(str_replace("\u{00A0}", ' ', $decoded));
     }
 
     private function innerNodeHtml(DOMDocument $dom, DOMNode $node): string

@@ -2,6 +2,19 @@
 @section('title', 'Monitoring & Reset Peserta')
 @section('heading', 'Monitoring & Reset Peserta')
 
+@push('styles')
+<style>
+    dialog:modal {
+        overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+        background: rgba(15, 23, 42, 0.55);
+        overflow: hidden;
+        overscroll-behavior: contain;
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="space-y-6">
     <div>
@@ -71,25 +84,59 @@
     @endif
 
     @if($selectedSchedule)
-        <form method="POST" action="{{ route('cbt.manage.monitoring.action') }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] overflow-hidden">
+        <form id="monitoringActionForm" method="POST" action="{{ route('cbt.manage.monitoring.action') }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] overflow-hidden">
             @csrf
             <input type="hidden" name="cbt_schedule_id" value="{{ $selectedSchedule->id }}">
+            <input type="hidden" name="action" id="monitoringActionInput" value="">
 
             @if($canManage)
-                <div class="p-4 border-b-2 border-black bg-[#FFF9DB] flex flex-wrap items-center justify-between gap-3">
-                    <div class="text-xs font-black text-black">
-                        Total Peserta Ditampilkan: <span class="font-mono">{{ $rows->count() }}</span>
+                <div class="p-4 border-b-2 border-black bg-[#FFF9DB] space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-900">
+                            <span>Total Peserta: <strong class="font-mono">{{ $rows->count() }}</strong></span>
+                            <span id="selectedCountBadge" aria-live="polite"
+                                  class="px-2.5 py-0.5 border-2 border-black rounded-md bg-white text-slate-900 font-bold">
+                                0 peserta dipilih
+                            </span>
+                        </div>
+                        <span class="text-[11px] font-semibold text-slate-700">Centang peserta pada tabel, lalu klik tombol aksi di bawah.</span>
                     </div>
+
+                    <div id="monitoringSelectionAlert" role="alert" class="hidden px-3 py-2 bg-[#FFE3E3] border-2 border-black rounded-lg text-xs font-bold text-red-950">
+                        Pilih minimal 1 peserta dengan mencentang kotak di tabel terlebih dahulu.
+                    </div>
+
                     <div class="flex flex-wrap items-center gap-2">
-                        <select name="action" required class="neo-input text-xs font-bold bg-white">
-                            <option value="reset_login">🔓 Reset Login (Buka Kunci)</option>
-                            <option value="reset_timer_continue">⏱️ Reset Timer: Lanjutkan Sisa Waktu</option>
-                            <option value="reset_timer_zero">🔄 Reset Timer: Dari 0 Menit</option>
-                            <option value="repeat_exam">♻️ Ulangi Ujian (Hapus Jawaban &amp; Acak Ulang)</option>
-                            <option value="force_finish">🏁 Paksa Selesai Ujian</option>
-                        </select>
-                        <button type="submit" class="neo-btn bg-[#5294FF] text-white px-4 py-2 text-xs font-black cursor-pointer">
-                            Terapkan ke Terpilih
+                        <button type="button" data-action="reset_login" data-risky="0"
+                                class="mon-action-btn inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 border-2 border-black rounded-lg bg-[#D3F9D8] hover:bg-[#b2f2bb] text-slate-900 text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black active:translate-y-[1px]">
+                            <span>&#128275;</span>
+                            <span>Buka Kunci Login</span>
+                        </button>
+                        <button type="button" data-action="reset_timer_continue" data-risky="0"
+                                class="mon-action-btn inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 border-2 border-black rounded-lg bg-[#E7F5FF] hover:bg-[#d0ebff] text-slate-900 text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black active:translate-y-[1px]">
+                            <span>&#9201;</span>
+                            <span>Lanjut Sisa Waktu</span>
+                        </button>
+                        <button type="button" data-action="reset_timer_zero" data-risky="1"
+                                data-confirm-title="Reset Waktu ke 0 Menit?"
+                                data-confirm-desc="Timer peserta terpilih akan diulang penuh dari 0 menit. Jawaban yang sudah masuk tetap tersimpan."
+                                class="mon-action-btn inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 border-2 border-black rounded-lg bg-[#FFF3BF] hover:bg-[#ffec99] text-slate-900 text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black active:translate-y-[1px]">
+                            <span>&#128260;</span>
+                            <span>Reset Waktu ke 0</span>
+                        </button>
+                        <button type="button" data-action="repeat_exam" data-risky="1"
+                                data-confirm-title="Ulangi Ujian Peserta Terpilih?"
+                                data-confirm-desc="PERHATIAN: Seluruh jawaban peserta terpilih akan dihapus dan soal akan diacak ulang dari awal."
+                                class="mon-action-btn inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 border-2 border-black rounded-lg bg-[#FFE8CC] hover:bg-[#ffd8a8] text-slate-900 text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black active:translate-y-[1px]">
+                            <span>&#9851;</span>
+                            <span>Ulangi Ujian</span>
+                        </button>
+                        <button type="button" data-action="force_finish" data-risky="1"
+                                data-confirm-title="Paksa Selesai Ujian?"
+                                data-confirm-desc="Sesi ujian peserta terpilih akan langsung ditutup dan nilai dihitung otomatis."
+                                class="mon-action-btn inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 border-2 border-black rounded-lg bg-[#FFE3E3] hover:bg-[#ffc9c9] text-slate-900 text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black active:translate-y-[1px]">
+                            <span>&#127937;</span>
+                            <span>Paksa Selesai</span>
                         </button>
                     </div>
                 </div>
@@ -100,15 +147,19 @@
                     <thead class="bg-[#0F172A] text-white uppercase tracking-wider">
                         <tr>
                             @if($canManage)
-                                <th class="px-3 py-3 text-center w-10">
-                                    <input type="checkbox" onclick="document.querySelectorAll('.mon-cb').forEach(c => c.checked = this.checked)">
+                                <th scope="col" class="px-3 py-3 text-center w-10">
+                                    <input id="selectAllMonitoring" type="checkbox" aria-label="Pilih semua peserta"
+                                           class="w-4 h-4 accent-black cursor-pointer">
                                 </th>
                             @endif
-                            <th class="px-4 py-3 text-left">Nama Peserta &amp; NIS</th>
-                            <th class="px-4 py-3 text-left">Kelas / Ruang / Sesi</th>
-                            <th class="px-4 py-3 text-center">Terjawab</th>
-                            <th class="px-4 py-3 text-center">Mulai / Durasi</th>
-                            <th class="px-4 py-3 text-center">Status</th>
+                            <th scope="col" class="px-4 py-3 text-left">Nama Peserta &amp; NIS</th>
+                            <th scope="col" class="px-4 py-3 text-left">Kelas / Ruang / Sesi</th>
+                            <th scope="col" class="px-4 py-3 text-center">Terjawab</th>
+                            <th scope="col" class="px-4 py-3 text-center">Mulai / Durasi</th>
+                            <th scope="col" class="px-4 py-3 text-center">Status</th>
+                            @if($canManage)
+                                <th scope="col" class="px-4 py-3 text-right">Aksi Cepat</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y-2 divide-black/10">
@@ -120,20 +171,23 @@
                                     'SEDANG' => 'bg-[#FFD43B] text-black',
                                     default => 'bg-slate-200 text-slate-700',
                                 };
+                                $studentName = $r['student']->user?->name ?? 'Peserta';
                             @endphp
-                            <tr class="hover:bg-slate-50">
+                            <tr class="mon-row transition-colors hover:bg-slate-50 has-[:checked]:bg-[#FFF3BF]">
                                 @if($canManage)
-                                    <td class="px-3 py-3 text-center">
-                                        <input type="checkbox" name="student_ids[]" value="{{ $r['student']->id }}" class="mon-cb">
+                                    <td class="px-3 py-3 text-center has-[:checked]:bg-[#FFD43B] transition-colors">
+                                        <input type="checkbox" name="student_ids[]" value="{{ $r['student']->id }}"
+                                               aria-label="Pilih {{ $studentName }}"
+                                               class="mon-cb w-4 h-4 accent-black cursor-pointer">
                                     </td>
                                 @endif
                                 <td class="px-4 py-3">
-                                    <div class="font-black text-black">{{ $r['student']->user?->name ?? '-' }}</div>
-                                    <div class="font-mono text-[10px] text-slate-500">NIS: {{ $r['student']->nis }} {{ $r['peserta'] ? '· No: '.$r['peserta']->nomor_peserta : '' }}</div>
+                                    <div class="font-black text-black">{{ $studentName }}</div>
+                                    <div class="font-mono text-[10px] text-slate-600">NIS: {{ $r['student']->nis }} {{ $r['peserta'] ? '· No: '.$r['peserta']->nomor_peserta : '' }}</div>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <div class="font-bold">{{ $r['student']->schoolClass?->name ?? '-' }}</div>
-                                    <div class="text-[10px] text-slate-500">
+                                    <div class="font-bold text-slate-900">{{ $r['student']->schoolClass?->name ?? '-' }}</div>
+                                    <div class="text-[10px] text-slate-600">
                                         {{ $r['peserta']?->ruang?->nama_ruang ?? '-' }} · Sesi {{ $r['peserta']?->sesi ?? '-' }}
                                     </div>
                                 </td>
@@ -141,7 +195,7 @@
                                 <td class="px-4 py-3 text-center font-mono text-[11px]">
                                     {{ $r['duration']?->started_at?->format('H:i:s') ?? '-' }}
                                     @if($r['duration'])
-                                        <span class="block text-[10px] text-slate-500">{{ $r['duration']->elapsed_time ?? '00:00:00' }}</span>
+                                        <span class="block text-[10px] text-slate-600">{{ $r['duration']->elapsed_time ?? '00:00:00' }}</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-center">
@@ -150,16 +204,192 @@
                                         <div class="text-[10px] text-rose-700 font-bold mt-0.5">{{ $r['log']->violation_reason }}</div>
                                     @endif
                                 </td>
+                                @if($canManage)
+                                    <td class="px-4 py-3 text-right">
+                                        @if($r['status_code'] === 'TERKUNCI')
+                                            <button type="button"
+                                                    data-quick-student="{{ $r['student']->id }}"
+                                                    data-action="reset_login"
+                                                    data-risky="0"
+                                                    aria-label="Buka kunci login untuk {{ $studentName }}"
+                                                    class="mon-quick-btn inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 border-2 border-black rounded-md bg-[#D3F9D8] hover:bg-[#b2f2bb] text-slate-900 text-[11px] font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
+                                                &#128275; Buka Kunci
+                                            </button>
+                                        @elseif($r['status_code'] === 'SEDANG')
+                                            <button type="button"
+                                                    data-quick-student="{{ $r['student']->id }}"
+                                                    data-action="force_finish"
+                                                    data-risky="1"
+                                                    data-confirm-title="Paksa Selesai Ujian {{ $studentName }}?"
+                                                    data-confirm-desc="Sesi ujian peserta ini akan langsung ditutup dan nilai dihitung otomatis."
+                                                    aria-label="Paksa selesai ujian untuk {{ $studentName }}"
+                                                    class="mon-quick-btn inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 border-2 border-black rounded-md bg-[#FFE3E3] hover:bg-[#ffc9c9] text-slate-900 text-[11px] font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
+                                                &#127937; Selesai
+                                            </button>
+                                        @else
+                                            <span class="text-[11px] text-slate-500">-</span>
+                                        @endif
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-slate-500 font-bold">Tidak ada peserta pada filter ini.</td>
+                                <td colspan="{{ $canManage ? 7 : 5 }}" class="px-4 py-8 text-center text-slate-600 font-bold">Tidak ada peserta pada filter ini.</td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </form>
+
+        {{-- Native accessible confirmation dialog --}}
+        <dialog id="monitoringConfirmDialog" aria-labelledby="confirmDialogTitle"
+                style="max-width: 440px; width: min(92vw, 440px);"
+                class="m-auto rounded-xl border-2 border-black bg-white p-0 shadow-[6px_6px_0px_0px_#000]">
+            <div class="p-5 space-y-4">
+                <h1 id="confirmDialogTitle" class="font-heading text-lg font-bold text-slate-900">Konfirmasi Aksi</h1>
+                <p id="confirmDialogDesc" class="text-sm text-slate-700 leading-relaxed"></p>
+                <p id="confirmDialogCount" class="text-xs font-bold text-slate-900 bg-[#FFF3BF] border border-black rounded-md px-3 py-2"></p>
+                <form method="dialog" class="flex items-center justify-end gap-2.5 pt-2">
+                    <button type="submit" value="cancel" autofocus
+                            class="min-h-[44px] px-4 py-2 border-2 border-black rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
+                        Batal
+                    </button>
+                    <button type="submit" value="confirm"
+                            class="min-h-[44px] px-4 py-2 border-2 border-black rounded-lg bg-[#FF6B6B] hover:bg-[#fa5252] text-white text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
+                        Ya, Lanjutkan
+                    </button>
+                </form>
+            </div>
+        </dialog>
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const form = document.getElementById('monitoringActionForm');
+    const actionInput = document.getElementById('monitoringActionInput');
+    const selectAll = document.getElementById('selectAllMonitoring');
+    const countBadge = document.getElementById('selectedCountBadge');
+    const selectionAlert = document.getElementById('monitoringSelectionAlert');
+    const confirmDialog = document.getElementById('monitoringConfirmDialog');
+    const confirmTitle = document.getElementById('confirmDialogTitle');
+    const confirmDesc = document.getElementById('confirmDialogDesc');
+    const confirmCount = document.getElementById('confirmDialogCount');
+
+    if (!form || !actionInput) return;
+
+    let pendingAction = null;
+
+    function getCheckboxes() {
+        return Array.from(form.querySelectorAll('.mon-cb'));
+    }
+
+    function updateSelectionState() {
+        const cbs = getCheckboxes();
+        const checked = cbs.filter(cb => cb.checked);
+
+        if (countBadge) {
+            countBadge.textContent = `${checked.length} peserta dipilih`;
+            countBadge.classList.toggle('bg-[#FFD43B]', checked.length > 0);
+            countBadge.classList.toggle('bg-white', checked.length === 0);
+        }
+
+        if (selectAll && cbs.length > 0) {
+            selectAll.checked = checked.length === cbs.length;
+            selectAll.indeterminate = checked.length > 0 && checked.length < cbs.length;
+        }
+
+        cbs.forEach(cb => {
+            const row = cb.closest('tr');
+            if (row) {
+                row.classList.toggle('bg-[#FFF3BF]', cb.checked);
+            }
+        });
+
+        if (checked.length > 0 && selectionAlert) {
+            selectionAlert.classList.add('hidden');
+        }
+    }
+
+    function triggerAction(action, isRisky, title, desc) {
+        const checked = getCheckboxes().filter(cb => cb.checked);
+        if (checked.length === 0) {
+            selectionAlert?.classList.remove('hidden');
+            getCheckboxes()[0]?.focus();
+            return;
+        }
+
+        if (!isRisky) {
+            actionInput.value = action;
+            form.submit();
+            return;
+        }
+
+        pendingAction = action;
+        if (confirmTitle) confirmTitle.textContent = title || 'Konfirmasi Aksi';
+        if (confirmDesc) confirmDesc.textContent = desc || '';
+        if (confirmCount) confirmCount.textContent = `Aksi ini akan diterapkan ke ${checked.length} peserta terpilih.`;
+
+        if (confirmDialog && typeof confirmDialog.showModal === 'function') {
+            confirmDialog.showModal();
+        } else if (confirm(`${title}\n\n${desc}`)) {
+            actionInput.value = action;
+            form.submit();
+        }
+    }
+
+    selectAll?.addEventListener('change', function () {
+        getCheckboxes().forEach(cb => { cb.checked = selectAll.checked; });
+        updateSelectionState();
+    });
+
+    form.addEventListener('change', function (e) {
+        if (e.target.classList.contains('mon-cb')) {
+            updateSelectionState();
+        }
+    });
+
+    form.querySelectorAll('.mon-action-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            triggerAction(
+                btn.dataset.action,
+                btn.dataset.risky === '1',
+                btn.dataset.confirmTitle,
+                btn.dataset.confirmDesc
+            );
+        });
+    });
+
+    form.querySelectorAll('.mon-quick-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const targetId = btn.dataset.quickStudent;
+            getCheckboxes().forEach(cb => { cb.checked = (cb.value === targetId); });
+            updateSelectionState();
+            triggerAction(
+                btn.dataset.action,
+                btn.dataset.risky === '1',
+                btn.dataset.confirmTitle,
+                btn.dataset.confirmDesc
+            );
+        });
+    });
+
+    confirmDialog?.addEventListener('close', function () {
+        const result = confirmDialog.returnValue;
+        confirmDialog.returnValue = '';
+        if (result === 'confirm' && pendingAction) {
+            actionInput.value = pendingAction;
+            pendingAction = null;
+            form.submit();
+        } else {
+            pendingAction = null;
+        }
+    });
+
+    updateSelectionState();
+})();
+</script>
+@endpush

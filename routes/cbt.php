@@ -35,10 +35,10 @@ Route::middleware(['auth', 'cbt.manage', EnsureKepalaMonitoring::class])
     ->group(function () {
         Route::get('/', [CbtPortalController::class, 'manageIndex'])->name('index');
 
-        Route::get('bank-soal/classes-by-level', [BankSoalController::class, 'classesByLevel'])
-            ->name('bank-soal.classes-by-level');
         Route::get('bank-soal/{bank}/template', [BankSoalController::class, 'downloadTemplate'])
             ->name('bank-soal.template');
+        Route::get('bank-soal/{bank}/template-word', [BankSoalController::class, 'downloadWordTemplate'])
+            ->name('bank-soal.template-word');
         Route::post('bank-soal/{bank}/publish', [BankSoalController::class, 'publish'])
             ->name('bank-soal.publish');
         Route::get('bank-soal/{bank}/import', [BankSoalController::class, 'importForm'])
@@ -49,6 +49,10 @@ Route::middleware(['auth', 'cbt.manage', EnsureKepalaMonitoring::class])
             ->name('bank-soal.import.publish');
         Route::delete('bank-soal/{bank}/import', [BankSoalController::class, 'importCancel'])
             ->name('bank-soal.import.cancel');
+        Route::get('bank-soal/{bank}/soal/create', [QuestionController::class, 'create'])
+            ->name('bank-soal.questions.create');
+        Route::get('bank-soal/{bank}/soal/{question}/edit', [QuestionController::class, 'edit'])
+            ->name('bank-soal.questions.edit');
         Route::post('bank-soal/{bank}/questions', [QuestionController::class, 'store'])
             ->name('bank-soal.questions.store');
         Route::put('bank-soal/{bank}/questions/{question}', [QuestionController::class, 'update'])
