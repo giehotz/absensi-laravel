@@ -1,3 +1,4 @@
+<input type="hidden" name="ujian_jadwal_id" value="{{ old('ujian_jadwal_id', $jadwal->ujian_jadwal_id ?? '') }}">
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <div>
         <label for="academic_year_id" class="block text-xs font-black mb-1">Tahun Pelajaran / Semester *</label>

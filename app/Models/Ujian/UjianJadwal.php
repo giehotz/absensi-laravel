@@ -2,12 +2,15 @@
 
 namespace App\Models\Ujian;
 
+use App\Models\Cbt\CbtSchedule;
 use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Services\Ujian\UjianJadwalSyncService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class UjianJadwal extends Model
 {
@@ -27,8 +30,24 @@ class UjianJadwal extends Model
         'sesi_ke',
         'durasi_menit',
         'jenis_soal',
+        'metode_ujian',
         'catatan',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (UjianJadwal $jadwal): void {
+            if (empty($jadwal->metode_ujian)) {
+                $jadwal->metode_ujian = app(UjianJadwalSyncService::class)->resolveMetodeForJadwal($jadwal);
+            }
+        });
+
+        static::updated(function (UjianJadwal $jadwal): void {
+            if ($jadwal->wasChanged(['tanggal_ujian', 'jam_mulai', 'jam_selesai', 'durasi_menit', 'sesi_ke', 'metode_ujian'])) {
+                app(UjianJadwalSyncService::class)->syncToLinkedCbtSchedule($jadwal);
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -57,6 +76,11 @@ class UjianJadwal extends Model
     public function pengawas(): HasMany
     {
         return $this->hasMany(UjianJadwalPengawas::class, 'ujian_jadwal_id');
+    }
+
+    public function cbtSchedule(): HasOne
+    {
+        return $this->hasOne(CbtSchedule::class, 'ujian_jadwal_id');
     }
 
     public function getNamaMapelAttribute(): string

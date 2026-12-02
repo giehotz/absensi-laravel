@@ -1,4 +1,4 @@
-@extends(auth()->user()->role === 'admin' ? 'layouts.admin' : 'layouts.ujian')
+@extends('layouts.ujian')
 
 @section('title', 'Dashboard Manajemen Ujian - ' . ($activePeriode->nama_periode ?? 'Ujian Madrasah'))
 
@@ -141,6 +141,39 @@
                 <span>Auto-Plotter Pengawas</span>
                 <span>→</span>
             </div>
+        </a>
+    </div>
+
+    {{-- Ringkasan CBT Online Terpadu --}}
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <a href="{{ route('cbt.manage.bank-soal.index') }}"
+           class="p-4 bg-white border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all block">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-black uppercase text-slate-700 font-heading">Bank Soal CBT</span>
+                <span class="text-lg">📚</span>
+            </div>
+            <div class="text-2xl font-black font-heading text-black mt-1.5">{{ number_format($totalBankSoal) }} <span class="text-xs font-bold text-emerald-700">({{ $readyBankSoal }} siap)</span></div>
+            <div class="text-[11px] font-bold text-blue-800 mt-1.5">Kelola Bank Soal &rarr;</div>
+        </a>
+
+        <a href="{{ route('cbt.manage.monitoring.index') }}"
+           class="p-4 bg-white border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all block">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-black uppercase text-slate-700 font-heading">Ujian CBT Aktif</span>
+                <span class="text-lg">📡</span>
+            </div>
+            <div class="text-2xl font-black font-heading text-black mt-1.5">{{ number_format($activeCbtSchedules) }} <span class="text-xs font-bold text-indigo-700">({{ $inProgressCbt }} siswa live)</span></div>
+            <div class="text-[11px] font-bold text-indigo-800 mt-1.5">Pantau Live Monitoring &rarr;</div>
+        </a>
+
+        <a href="{{ route('cbt.manage.token.index') }}"
+           class="p-4 bg-[#FFF9DB] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all block">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-black uppercase text-slate-700 font-heading">Token CBT Aktif</span>
+                <span class="text-lg">🔑</span>
+            </div>
+            <div class="text-2xl font-mono font-black tracking-widest text-black mt-1.5">{{ $activeToken->token }}</div>
+            <div class="text-[11px] font-bold text-amber-900 mt-1.5">Kelola / Refresh Token &rarr;</div>
         </a>
     </div>
 

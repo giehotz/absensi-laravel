@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Cbt\CbtQuestionBank;
 use App\Models\Cbt\CbtSchedule;
+use App\Models\Ujian\UjianJadwal;
 use App\Models\Ujian\UjianJenis;
 use App\Models\Ujian\UjianPeriode;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -56,12 +58,34 @@ class JadwalCbtController extends Controller
             ->orderBy('bank_code')
             ->get();
 
+        $jadwal = null;
+        if ($request->filled('ujian_jadwal_id')) {
+            $ujianJadwal = UjianJadwal::with('periode')->find($request->integer('ujian_jadwal_id'));
+            if ($ujianJadwal) {
+                $dateStr = $ujianJadwal->tanggal_ujian?->format('Y-m-d') ?? now()->format('Y-m-d');
+                $startTime = substr((string) ($ujianJadwal->jam_mulai ?: '07:30'), 0, 5);
+                $endTime = substr((string) ($ujianJadwal->jam_selesai ?: '09:30'), 0, 5);
+
+                $jadwal = new CbtSchedule([
+                    'academic_year_id' => $activeYear?->id,
+                    'ujian_periode_id' => $ujianJadwal->ujian_periode_id,
+                    'ujian_jadwal_id' => $ujianJadwal->id,
+                    'ujian_jenis_id' => $ujianJadwal->periode?->ujian_jenis_id,
+                    'start_date' => Carbon::parse("{$dateStr} {$startTime}"),
+                    'end_date' => Carbon::parse("{$dateStr} {$endTime}"),
+                    'duration_minutes' => $ujianJadwal->durasi_menit ?: 60,
+                    'jam_ke' => $ujianJadwal->sesi_ke ?: 1,
+                ]);
+            }
+        }
+
         return view('cbt.jadwal.create', compact(
             'academicYears',
             'activeYear',
             'periodes',
             'jenisList',
-            'banks'
+            'banks',
+            'jadwal'
         ));
     }
 
@@ -141,6 +165,7 @@ class JadwalCbtController extends Controller
         $validated = $request->validate([
             'academic_year_id' => ['required', 'exists:academic_years,id'],
             'ujian_periode_id' => ['nullable', 'exists:ujian_periode,id'],
+            'ujian_jadwal_id' => ['nullable', 'exists:ujian_jadwal,id'],
             'ujian_jenis_id' => ['required', 'exists:ujian_jenis,id'],
             'cbt_question_bank_id' => ['required', 'exists:cbt_question_banks,id'],
             'start_date' => ['required', 'date'],

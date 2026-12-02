@@ -55,6 +55,21 @@
         </div>
     </form>
 
+    @if($canUnlock ?? false)
+        <form method="POST" action="{{ route('cbt.users.unlock') }}" class="bg-[#E7F5FF] border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            @csrf
+            <div class="flex-1">
+                <label for="unlock_identifier" class="block text-[11px] font-black uppercase text-slate-700 mb-1">
+                    🔓 Buka Kunci Akun Terkunci (Rate Limiter Login 3x/600s)
+                </label>
+                <input id="unlock_identifier" type="text" name="identifier" required placeholder="Masukkan NIS / NISN / NIP / Email akun terkunci..." class="neo-input w-full text-xs bg-white">
+            </div>
+            <button type="submit" class="neo-btn bg-[#FFD43B] text-black px-4 py-2 text-xs font-black shrink-0 cursor-pointer">
+                Unlock Akun Login
+            </button>
+        </form>
+    @endif
+
     @if($selectedSchedule)
         <form method="POST" action="{{ route('cbt.manage.monitoring.action') }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] overflow-hidden">
             @csrf

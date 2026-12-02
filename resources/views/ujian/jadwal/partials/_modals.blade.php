@@ -155,6 +155,15 @@
             </div>
 
             <div>
+                <label class="block text-slate-700 font-bold mb-1">Metode Pelaksanaan (Override Opsional)</label>
+                <select name="metode_ujian" class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
+                    <option value="">Otomatis sesuai aturan tingkat</option>
+                    <option value="tertulis">📝 Ujian Tertulis</option>
+                    <option value="cbt">💻 Ujian CBT</option>
+                </select>
+            </div>
+
+            <div>
                 <label class="block text-slate-700 font-bold mb-1">Catatan (Opsional)</label>
                 <input type="text" name="catatan" placeholder="Catatan khusus slot jadwal..." class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs">
             </div>
@@ -278,6 +287,15 @@
                 <div id="edit_jenis_soal_kustom_wrapper" class="hidden mt-1">
                     <input type="text" name="jenis_soal_kustom" id="edit_jenis_soal_kustom" placeholder="Ketik bentuk ujian kustom..." class="w-full px-2.5 py-1.5 border-2 border-black rounded-lg bg-white text-xs font-semibold">
                 </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-700 font-bold mb-1">Metode Pelaksanaan</label>
+                <select id="edit_metode_ujian" name="metode_ujian" class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
+                    <option value="">Otomatis sesuai aturan tingkat</option>
+                    <option value="tertulis">📝 Ujian Tertulis</option>
+                    <option value="cbt">💻 Ujian CBT</option>
+                </select>
             </div>
 
             <div>

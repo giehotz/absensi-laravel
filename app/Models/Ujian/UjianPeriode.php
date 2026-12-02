@@ -28,6 +28,7 @@ class UjianPeriode extends Model
         'tanggal_cetak_kartu',
         'is_active',
         'izinkan_pengisian_awal',
+        'metode_ujian_rules',
     ];
 
     protected function casts(): array
@@ -38,7 +39,27 @@ class UjianPeriode extends Model
             'tanggal_mulai' => 'date',
             'tanggal_selesai' => 'date',
             'tanggal_cetak_kartu' => 'date',
+            'metode_ujian_rules' => 'array',
         ];
+    }
+
+    public function resolveMetodeFor(int|string|null $level, ?int $classId = null): string
+    {
+        $rules = $this->metode_ujian_rules ?? [];
+
+        if ($classId !== null && isset($rules['by_class'][(string) $classId])) {
+            $val = $rules['by_class'][(string) $classId];
+
+            return in_array($val, ['tertulis', 'cbt'], true) ? $val : 'tertulis';
+        }
+
+        if ($level !== null && $level !== '' && isset($rules['by_level'][(string) $level])) {
+            $val = $rules['by_level'][(string) $level];
+
+            return in_array($val, ['tertulis', 'cbt'], true) ? $val : 'tertulis';
+        }
+
+        return 'tertulis';
     }
 
     public function jenis(): BelongsTo

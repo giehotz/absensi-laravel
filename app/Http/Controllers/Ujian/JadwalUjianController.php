@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ujian;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\ImportJadwalExcelRequest;
 use App\Models\AttendanceSetting;
+use App\Models\Cbt\CbtQuestionBank;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\Ujian\UjianJadwal;
@@ -40,10 +41,15 @@ class JadwalUjianController extends Controller
         $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
         $activePeriode = $periodes->firstWhere('id', $selectedPeriodeId);
         $selectedTingkat = $request->query('tingkat', 'all');
+        $selectedMetode = (string) $request->query('metode', 'all');
+        $activeTab = $request->query('tab', 'master');
+        if (! in_array($activeTab, ['master', 'cbt'], true)) {
+            $activeTab = 'master';
+        }
 
         $allJadwals = collect();
         if ($activePeriode) {
-            $allJadwals = UjianJadwal::with(['subject', 'schoolClass', 'pengawas.ruang'])
+            $allJadwals = UjianJadwal::with(['subject', 'schoolClass', 'pengawas.ruang', 'cbtSchedule.questionBank.subject'])
                 ->where('ujian_periode_id', $activePeriode->id)
                 ->orderBy('tanggal_ujian')
                 ->orderBy('jam_mulai')
@@ -56,6 +62,17 @@ class JadwalUjianController extends Controller
                 return in_array((string) $selectedTingkat, $j->getTargetLevels(), true);
             })->values();
         }
+
+        if (in_array($selectedMetode, ['tertulis', 'cbt'], true)) {
+            $jadwals = $jadwals->filter(fn (UjianJadwal $j): bool => $j->metode_ujian === $selectedMetode)->values();
+        }
+
+        $cbtJadwals = $allJadwals->filter(fn (UjianJadwal $j): bool => $j->metode_ujian === 'cbt')->values();
+        $cbtBanks = CbtQuestionBank::query()
+            ->with(['subject', 'teacher.user'])
+            ->where('is_active', true)
+            ->orderBy('bank_code')
+            ->get();
 
         $subjects = Subject::orderBy('name')->get();
         $classes = SchoolClass::ordered()->get();
@@ -104,7 +121,24 @@ class JadwalUjianController extends Controller
 
         $pemetaanConfigs = $activePeriode?->kelompokConfigs->keyBy('kelompok') ?? collect();
 
-        return view('ujian.jadwal.index', compact('periodes', 'activePeriode', 'allJadwals', 'jadwals', 'subjects', 'classes', 'classLevels', 'sesis', 'bentukUjianList', 'selectedTingkat', 'coverageData', 'pemetaanConfigs'));
+        return view('ujian.jadwal.index', compact(
+            'periodes',
+            'activePeriode',
+            'allJadwals',
+            'jadwals',
+            'cbtJadwals',
+            'cbtBanks',
+            'subjects',
+            'classes',
+            'classLevels',
+            'sesis',
+            'bentukUjianList',
+            'selectedTingkat',
+            'selectedMetode',
+            'activeTab',
+            'coverageData',
+            'pemetaanConfigs'
+        ));
     }
 
     public function store(Request $request): RedirectResponse
@@ -163,6 +197,7 @@ class JadwalUjianController extends Controller
             'sesi_ke' => ['required', 'integer', 'min:1'],
             'durasi_menit' => ['required', 'integer', 'min:15'],
             'jenis_soal' => ['required', 'string', 'max:50'],
+            'metode_ujian' => ['nullable', 'in:tertulis,cbt'],
             'catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -170,8 +205,17 @@ class JadwalUjianController extends Controller
             return back()->withInput()->with('error', 'Pilih mata pelajaran atau isi nama mata pelajaran kustom.');
         }
 
-        // Jika tingkat campuran dan bentuk ujian kelas bawah vs atas berbeda -> Split 2 slot otomatis
-        if ($isMixed && empty($validated['school_class_id']) && $jenisSoalBawah !== $jenisSoalAtas) {
+        if (empty($validated['metode_ujian'])) {
+            unset($validated['metode_ujian']);
+        }
+
+        $periodeObj = UjianPeriode::query()->find((int) $validated['ujian_periode_id']);
+        $metodeBawah = $periodeObj && collect($bawahLevels)->contains(fn ($l) => $periodeObj->resolveMetodeFor($l) === 'cbt') ? 'cbt' : 'tertulis';
+        $metodeAtas = $periodeObj && collect($atasLevels)->contains(fn ($l) => $periodeObj->resolveMetodeFor($l) === 'cbt') ? 'cbt' : 'tertulis';
+        $shouldSplitByMetode = empty($validated['metode_ujian']) && $metodeBawah !== $metodeAtas;
+
+        // Jika tingkat campuran dan bentuk ujian atau aturan metode kelas bawah vs atas berbeda -> Split 2 slot otomatis
+        if ($isMixed && empty($validated['school_class_id']) && ($jenisSoalBawah !== $jenisSoalAtas || $shouldSplitByMetode)) {
             $tingkatBawahStr = implode(', ', $bawahLevels);
             $tingkatAtasStr = implode(', ', $atasLevels);
 
@@ -283,11 +327,16 @@ class JadwalUjianController extends Controller
             'sesi_ke' => ['required', 'integer', 'min:1'],
             'durasi_menit' => ['required', 'integer', 'min:15'],
             'jenis_soal' => ['required', 'string', 'max:50'],
+            'metode_ujian' => ['nullable', 'in:tertulis,cbt'],
             'catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
         if (empty($validated['subject_id']) && empty($validated['nama_mapel_kustom'])) {
             return back()->withInput()->with('error', 'Pilih mata pelajaran atau isi nama mata pelajaran kustom.');
+        }
+
+        if (empty($validated['metode_ujian'])) {
+            unset($validated['metode_ujian']);
         }
 
         $conflict = $this->conflictService->checkClassScheduleConflict(

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Ujian;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cbt\CbtQuestionBank;
+use App\Models\Cbt\CbtSchedule;
+use App\Models\Cbt\CbtStudentDuration;
 use App\Models\Teacher;
 use App\Models\Ujian\UjianJadwal;
 use App\Models\Ujian\UjianJadwalPengawas;
@@ -10,12 +13,13 @@ use App\Models\Ujian\UjianPanitia;
 use App\Models\Ujian\UjianPeriode;
 use App\Models\Ujian\UjianPeserta;
 use App\Models\Ujian\UjianRuang;
+use App\Services\Cbt\TokenService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardUjianController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TokenService $tokenService): View
     {
         $periodes = UjianPeriode::with('jenis')->orderByDesc('id')->get();
         $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
@@ -46,6 +50,18 @@ class DashboardUjianController extends Controller
             ->sortBy(fn ($t) => $t->user?->name ?? '')
             ->values();
 
+        $totalBankSoal = CbtQuestionBank::query()->count();
+        $readyBankSoal = CbtQuestionBank::query()->where('is_questions_ready', true)->count();
+        $activeCbtSchedules = CbtSchedule::query()
+            ->when($activePeriode, fn ($q) => $q->where('ujian_periode_id', $activePeriode->id))
+            ->where('is_active', true)
+            ->count();
+        $inProgressCbt = CbtStudentDuration::query()
+            ->where('status', CbtStudentDuration::STATUS_IN_PROGRESS)
+            ->when($activePeriode, fn ($q) => $q->whereHas('schedule', fn ($sq) => $sq->where('ujian_periode_id', $activePeriode->id)))
+            ->count();
+        $activeToken = $tokenService->getValidToken();
+
         return view('ujian.dashboard', compact(
             'periodes',
             'activePeriode',
@@ -54,7 +70,12 @@ class DashboardUjianController extends Controller
             'totalJadwal',
             'totalPengawasTerplot',
             'panitias',
-            'teachers'
+            'teachers',
+            'totalBankSoal',
+            'readyBankSoal',
+            'activeCbtSchedules',
+            'inProgressCbt',
+            'activeToken'
         ));
     }
 }

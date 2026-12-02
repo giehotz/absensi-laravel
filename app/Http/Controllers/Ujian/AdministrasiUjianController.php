@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Ujian;
 
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceSetting;
+use App\Models\Cbt\CbtSchedule;
 use App\Models\Teacher;
 use App\Models\Ujian\UjianBeritaAcara;
 use App\Models\Ujian\UjianJadwal;
@@ -49,8 +50,14 @@ class AdministrasiUjianController extends Controller
         }
 
         $ttdSetting = $activePeriode ? UjianPengaturanTtd::where('ujian_periode_id', $activePeriode->id)->first() : null;
+        $cbtSchedules = $activePeriode
+            ? CbtSchedule::with(['questionBank.subject', 'ujianJenis'])
+                ->where('ujian_periode_id', $activePeriode->id)
+                ->orderByDesc('start_date')
+                ->get()
+            : collect();
 
-        return view('ujian.administrasi.index', compact('periodes', 'activePeriode', 'jadwals', 'ruangs', 'gurus', 'ttdSetting'));
+        return view('ujian.administrasi.index', compact('periodes', 'activePeriode', 'jadwals', 'ruangs', 'gurus', 'ttdSetting', 'cbtSchedules'));
     }
 
     /**

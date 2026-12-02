@@ -1,4 +1,4 @@
-@extends(auth()->user()->role === 'admin' ? 'layouts.admin' : 'layouts.ujian')
+@extends('layouts.ujian')
 
 @section('title', 'Manajemen Pengawas Ruang Ujian - ' . ($activePeriode->nama_periode ?? ''))
 

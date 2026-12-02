@@ -10,6 +10,7 @@ use App\Models\Cbt\CbtStudentQuestion;
 use App\Models\Cbt\CbtStudentScore;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Ujian\UjianJadwalPengawas;
 use App\Models\Ujian\UjianPeserta;
 use App\Models\Ujian\UjianRuang;
 use App\Models\Ujian\UjianSesi;
@@ -46,8 +47,17 @@ class MonitoringStatusController extends Controller
         $selectedStatus = (string) $request->query('status', 'all');
 
         $rows = collect();
+        $allowedRuangIds = null;
 
         if ($selectedSchedule) {
+            $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $selectedSchedule);
+            if ($allowedRuangIds !== null) {
+                $ruangList = $ruangList->whereIn('id', $allowedRuangIds)->values();
+                if ($selectedRuangId === null || ! in_array($selectedRuangId, $allowedRuangIds, true)) {
+                    $selectedRuangId = $allowedRuangIds[0] ?? -1;
+                }
+            }
+
             $bank = $selectedSchedule->questionBank;
             $targetClassIds = array_map('intval', $bank?->target_class_ids ?? []);
 
@@ -135,6 +145,7 @@ class MonitoringStatusController extends Controller
         }
 
         $canManage = $this->canOperateMonitoring($request);
+        $canUnlock = (bool) ($request->user() && ! $request->user()->isKepala() && ($request->user()->isAdmin() || $request->user()->isPanitiaUjian()));
 
         return view('cbt.monitoring.index', compact(
             'schedules',
@@ -148,7 +159,8 @@ class MonitoringStatusController extends Controller
             'selectedClassId',
             'selectedStatus',
             'rows',
-            'canManage'
+            'canManage',
+            'canUnlock'
         ));
     }
 
@@ -170,6 +182,24 @@ class MonitoringStatusController extends Controller
         $scheduleId = (int) $validated['cbt_schedule_id'];
         $studentIds = array_values(array_unique(array_map('intval', $validated['student_ids'])));
         $action = $validated['action'];
+
+        $schedule = CbtSchedule::with('questionBank')->findOrFail($scheduleId);
+        $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $schedule);
+        if ($allowedRuangIds !== null) {
+            if (empty($allowedRuangIds) || ! $schedule->ujian_periode_id) {
+                abort(403, 'Anda hanya dapat mengelola peserta di ruang yang Anda awasi.');
+            }
+
+            $authorizedCount = UjianPeserta::query()
+                ->where('ujian_periode_id', $schedule->ujian_periode_id)
+                ->whereIn('ujian_ruang_id', $allowedRuangIds)
+                ->whereIn('student_id', $studentIds)
+                ->count();
+
+            if ($authorizedCount !== count($studentIds)) {
+                abort(403, 'Sebagian peserta berada di luar ruang tugas pengawasan Anda.');
+            }
+        }
 
         DB::transaction(function () use ($scheduleId, $studentIds, $action): void {
             if ($action === 'reset_login') {
@@ -301,5 +331,52 @@ class MonitoringStatusController extends Controller
         }
 
         return $user->isGuru() && $user->teacher !== null;
+    }
+
+    /**
+     * Batasi akses pengawas ruang hanya ke ruang tugasnya (null = akses penuh semua ruang).
+     *
+     * @return array<int, int>|null
+     */
+    private function resolveAllowedRuangIdsForSchedule(Request $request, CbtSchedule $schedule): ?array
+    {
+        $user = $request->user();
+        if (! $user) {
+            return [];
+        }
+
+        if ($user->isAdmin() || $user->isPanitiaUjian() || $user->isKepala()) {
+            return null;
+        }
+
+        $teacherId = $user->teacher?->id;
+        if (! $teacherId) {
+            return [];
+        }
+
+        $schedule->loadMissing('questionBank');
+        if ($schedule->questionBank?->teacher_id === $teacherId) {
+            return null;
+        }
+
+        return UjianJadwalPengawas::query()
+            ->when(
+                $schedule->ujian_jadwal_id,
+                fn ($q) => $q->where('ujian_jadwal_id', $schedule->ujian_jadwal_id),
+                fn ($q) => $q->when(
+                    $schedule->ujian_periode_id,
+                    fn ($jq) => $jq->whereHas('jadwal', fn ($sub) => $sub->where('ujian_periode_id', $schedule->ujian_periode_id)),
+                    fn ($jq) => $jq->whereRaw('1 = 0')
+                )
+            )
+            ->where(function ($q) use ($teacherId): void {
+                $q->where('pengawas_1_id', $teacherId)
+                    ->orWhere('pengawas_2_id', $teacherId);
+            })
+            ->pluck('ujian_ruang_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 }

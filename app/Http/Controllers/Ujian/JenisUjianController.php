@@ -14,6 +14,7 @@ use App\Models\Ujian\UjianPeriode;
 use App\Models\Ujian\UjianPeriodeKelompok;
 use App\Models\Ujian\UjianSesi;
 use App\Services\Ujian\ClassLabelResolver;
+use App\Services\Ujian\UjianJadwalSyncService;
 use App\Services\Ujian\UjianKalenderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -227,5 +228,47 @@ class JenisUjianController extends Controller
         $periode->update(['is_active' => true]);
 
         return back()->with('success', "Periode '{$periode->nama_periode}' telah diaktifkan.");
+    }
+
+    public function updateMetodeRules(Request $request, UjianPeriode $periode, UjianJadwalSyncService $syncService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'by_level' => ['required', 'array'],
+            'by_level.*' => ['required', 'in:tertulis,cbt'],
+            'by_class' => ['nullable', 'array'],
+            'by_class.*' => ['nullable', 'in:tertulis,cbt'],
+            'apply_to_existing' => ['nullable', 'boolean'],
+        ]);
+
+        $byLevel = [];
+        foreach ($validated['by_level'] as $lvl => $metode) {
+            $byLevel[(string) $lvl] = $metode;
+        }
+
+        $byClass = [];
+        foreach ((array) ($validated['by_class'] ?? []) as $classId => $metode) {
+            if (in_array($metode, ['tertulis', 'cbt'], true)) {
+                $byClass[(string) $classId] = $metode;
+            }
+        }
+
+        $periode->update([
+            'metode_ujian_rules' => [
+                'by_level' => $byLevel,
+                'by_class' => $byClass,
+            ],
+        ]);
+
+        $syncedCount = 0;
+        if ($request->boolean('apply_to_existing')) {
+            $syncedCount = $syncService->applyRulesToExistingJadwals($periode);
+        }
+
+        $msg = 'Aturan metode ujian per tingkat berhasil disimpan.';
+        if ($syncedCount > 0) {
+            $msg .= " {$syncedCount} jadwal eksisting ikut diperbarui.";
+        }
+
+        return back()->with('success', $msg);
     }
 }

@@ -37,6 +37,7 @@ Route::middleware(['web', 'auth', EnsurePanitiaUjian::class, EnsureKepalaMonitor
             Route::post('/', [JenisUjianController::class, 'storePeriode'])->name('store');
             Route::put('/{periode}', [JenisUjianController::class, 'updatePeriode'])->name('update');
             Route::post('/{periode}/activate', [JenisUjianController::class, 'activatePeriode'])->name('activate');
+            Route::put('/{periode}/metode-rules', [JenisUjianController::class, 'updateMetodeRules'])->name('metode-rules');
         });
 
         // 3. Sub-Menu 2: Jadwal Ujian

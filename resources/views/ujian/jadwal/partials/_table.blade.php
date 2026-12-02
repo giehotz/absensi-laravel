@@ -10,12 +10,27 @@
            class="px-3 py-1 text-xs font-black rounded-lg border-2 border-black transition-all cursor-pointer {{ $curTingkat === 'all' ? 'bg-[#FFD43B] text-black shadow-[2px_2px_0px_0px_#000]' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
             Semua Tingkat
         </a>
-        @foreach([1, 2, 3, 4, 5, 6] as $lvl)
+        @for($lvl = 1; $lvl <= 6; $lvl++)
             <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['tingkat' => $lvl])) }}"
                class="px-3 py-1 text-xs font-black rounded-lg border-2 border-black transition-all cursor-pointer {{ (string)$curTingkat === (string)$lvl ? 'bg-[#FFD43B] text-black shadow-[2px_2px_0px_0px_#000]' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
                 Kelas {{ $lvl }}
             </a>
-        @endforeach
+        @endfor
+
+        <span class="mx-1 text-slate-400">|</span>
+        @php $curMetode = request('metode', $selectedMetode ?? 'all'); @endphp
+        <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['metode' => 'all'])) }}"
+           class="px-2.5 py-1 text-xs font-black rounded-lg border-2 border-black {{ $curMetode === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700' }}">
+            Semua Metode
+        </a>
+        <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['metode' => 'tertulis'])) }}"
+           class="px-2.5 py-1 text-xs font-black rounded-lg border-2 border-black {{ $curMetode === 'tertulis' ? 'bg-slate-700 text-white' : 'bg-white text-slate-700' }}">
+            📝 Tertulis
+        </a>
+        <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['metode' => 'cbt'])) }}"
+           class="px-2.5 py-1 text-xs font-black rounded-lg border-2 border-black {{ $curMetode === 'cbt' ? 'bg-[#5294FF] text-white' : 'bg-white text-slate-700' }}">
+            💻 CBT
+        </a>
     </div>
 
     <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -55,6 +70,7 @@
                     <th class="p-2.5 border-r border-black text-center w-28">Bentuk Ujian</th>
                     <th class="p-2.5 border-r border-black">Mata Pelajaran</th>
                     <th class="p-2.5 border-r border-black">Rombel / Tingkat</th>
+                    <th class="p-2.5 border-r border-black text-center">Mode CBT</th>
                     <th class="p-2.5 text-center w-24">Aksi</th>
                 </tr>
             </thead>
@@ -110,6 +126,30 @@
                                 {{ $j->target_kelas }}
                             </span>
                         </td>
+                        <td class="p-2.5 border-r border-black text-center whitespace-nowrap">
+                            @if($j->cbtSchedule)
+                                <div class="flex flex-col items-center gap-1">
+                                    <span class="px-2 py-0.5 rounded bg-[#20C997] text-black border border-black font-black text-[10px]">CBT Siap</span>
+                                    <div class="flex gap-1">
+                                        <a href="{{ route('cbt.manage.monitoring.index', ['cbt_schedule_id' => $j->cbtSchedule->id]) }}" class="underline text-[10px] font-bold text-blue-900">Monitoring</a>
+                                        <a href="{{ route('cbt.manage.nilai.index', ['cbt_schedule_id' => $j->cbtSchedule->id]) }}" class="underline text-[10px] font-bold text-indigo-900">Nilai</a>
+                                    </div>
+                                </div>
+                            @elseif($j->metode_ujian === 'cbt')
+                                <a href="{{ route('cbt.manage.jadwal.create', ['ujian_jadwal_id' => $j->id]) }}"
+                                   class="inline-block px-2.5 py-1 bg-[#FFF3BF] hover:bg-yellow-300 text-amber-950 rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000]">
+                                    CBT — Pilih Bank Soal
+                                </a>
+                            @else
+                                <div class="flex flex-col items-center gap-1">
+                                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 border border-slate-500 font-black text-[10px]">Tertulis</span>
+                                    <a href="{{ route('cbt.manage.jadwal.create', ['ujian_jadwal_id' => $j->id]) }}"
+                                       class="text-[10px] font-bold text-blue-800 underline">
+                                        Aktifkan CBT
+                                    </a>
+                                </div>
+                            @endif
+                        </td>
                         <td class="p-2.5 text-center">
                             <div class="flex items-center justify-center gap-1.5">
                                 <button type="button" 
@@ -129,13 +169,13 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="10" class="p-6 text-center text-slate-500 italic">
+                        <td colspan="11" class="p-6 text-center text-slate-500 italic">
                             Belum ada slot jadwal ujian untuk periode ini. Klik <strong>+ Tambah Slot Jadwal</strong> untuk mulai menyusun.
                         </td>
                     </tr>
                 @endforelse
                 <tr id="empty_search_row" style="display: none;">
-                    <td colspan="10" class="p-6 text-center text-slate-500 font-bold italic">
+                    <td colspan="11" class="p-6 text-center text-slate-500 font-bold italic">
                         Tidak ada jadwal ujian yang cocok dengan pencarian atau filter bentuk ujian.
                     </td>
                 </tr>

@@ -1,4 +1,4 @@
-@extends(auth()->user()->role === 'admin' ? 'layouts.admin' : 'layouts.ujian')
+@extends('layouts.ujian')
 
 @section('title', 'Administrasi & Berkas Ruang Ujian')
 
@@ -45,6 +45,28 @@
             <p class="text-xs text-slate-600 mt-1">Silakan aktifkan periode ujian terlebih dahulu pada menu <strong>Jenis & Periode Ujian</strong>.</p>
         </div>
     @else
+        @if(($cbtSchedules ?? collect())->isNotEmpty())
+            <div class="p-5 bg-[#E7F5FF] border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-black font-heading text-black uppercase">🖥️ Cetak Dokumen CBT Online ({{ $cbtSchedules->count() }} Jadwal)</h2>
+                        <p class="text-xs font-medium text-slate-700">Pintasan cetak Daftar Nilai, Analisis Butir Soal, dan Berita Acara CBT periode aktif.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    @foreach($cbtSchedules as $cbtSch)
+                        <div class="p-3 bg-white border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] space-y-2">
+                            <div class="text-xs font-black text-slate-900">{{ $cbtSch->questionBank?->subject?->name ?? 'Mapel' }} ({{ $cbtSch->ujianJenis?->kode_jenis ?? '-' }})</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <a href="{{ route('cbt.manage.cetak.nilai', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-[#FFD43B] border border-black rounded text-[10px] font-black">Nilai</a>
+                                <a href="{{ route('cbt.manage.cetak.analisis', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-purple-200 border border-black rounded text-[10px] font-black">Analisis</a>
+                                <a href="{{ route('cbt.manage.cetak.berita-acara', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-[#20C997] border border-black rounded text-[10px] font-black">Berita Acara</a>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
         <!-- Grid Berkas Administrasi Ruang -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             
