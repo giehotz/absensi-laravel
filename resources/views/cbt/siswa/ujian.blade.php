@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Ujian CBT - {{ $schedule->questionBank?->subject?->name }}</title>
+    @vite(['resources/css/app.css'])
+    <link rel="stylesheet" href="{{ asset('vendor/katex/katex.min.css') }}">
+    <script defer src="{{ asset('vendor/katex/katex.min.js') }}"></script>
+    <script defer src="{{ asset('vendor/katex/contrib/auto-render.min.js') }}"></script>
+    <style>
+        .cbt-prose img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.5rem 0; }
+        .cbt-prose table { border-collapse: collapse; margin: 0.5rem 0; }
+        .cbt-prose td, .cbt-prose th { border: 1px solid #000; padding: 0.35rem 0.5rem; }
+        .no-select-exam { user-select: none; -webkit-user-select: none; }
+    </style>
+</head>
+<body class="min-h-screen bg-[#F0F3F8] text-slate-900 antialiased flex flex-col">
+    <!-- Header Distraction-Free -->
+    <header class="sticky top-0 z-40 bg-[#0F172A] text-white border-b-4 border-black px-4 py-3 shadow-[0_4px_0_0_#000]">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="text-[10px] font-black uppercase tracking-wider text-[#FFD43B]">
+                    {{ $schedule->ujianJenis?->nama_jenis ?? 'Ujian CBT' }} · {{ $student->user?->name }}
+                </div>
+                <h1 class="text-sm sm:text-base font-black truncate">{{ $schedule->questionBank?->subject?->name }}</h1>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Save Indicator -->
+                <span id="saveStatusBadge" class="px-2.5 py-1 rounded border border-white/30 bg-slate-800 text-[11px] font-bold">
+                    ✓ Tersimpan
+                </span>
+
+                <!-- Font Zoom -->
+                <div class="hidden sm:flex items-center bg-slate-800 border-2 border-black rounded-lg overflow-hidden text-xs font-black">
+                    <button type="button" onclick="adjustFontScale(-1)" class="px-2.5 py-1.5 hover:bg-slate-700 cursor-pointer" title="Perkecil Teks">A-</button>
+                    <button type="button" onclick="adjustFontScale(1)" class="px-2.5 py-1.5 hover:bg-slate-700 border-l border-black cursor-pointer" title="Perbesar Teks">A+</button>
+                </div>
+
+                <!-- Fullscreen -->
+                <button type="button" onclick="requestFullscreenMode()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-xs font-bold rounded-lg border-2 border-black cursor-pointer" title="Mode Layar Penuh">
+                    ⛶ Fullscreen
+                </button>
+
+                <!-- Countdown Timer -->
+                <div id="examTimerBox" class="px-3.5 py-1.5 bg-[#FFD43B] text-black font-mono text-sm font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                    --:--:--
+                </div>
+
+                <!-- Grid Soal Modal Button -->
+                <button type="button" onclick="document.getElementById('questionGridDialog').showModal()" class="px-3 py-1.5 bg-[#5294FF] text-white text-xs font-black rounded-lg border-2 border-black cursor-pointer">
+                    ☰ Daftar Soal (<span id="gridTotalLabel">{{ $totalQuestions }}</span>)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Question Area -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-5 no-select-exam" oncontextmenu="return false">
+        <div class="bg-white border-4 border-black rounded-xl shadow-[6px_6px_0px_0px_#000] overflow-hidden">
+            <div class="bg-[#FFF9DB] border-b-2 border-black px-5 py-3 flex items-center justify-between">
+                <div class="font-black text-sm text-black">
+                    SOAL NO. <span id="currentAliasNumber" class="px-2 py-0.5 bg-black text-white rounded font-mono">1</span>
+                    <span id="questionTypeLabel" class="ml-2 text-xs font-bold text-slate-600"></span>
+                </div>
+                <label class="inline-flex items-center gap-2 px-3 py-1 bg-[#FFE066] border-2 border-black rounded-lg text-xs font-black cursor-pointer">
+                    <input type="checkbox" id="raguCheckbox" onchange="toggleDoubtful()">
+                    <span>Ragu-ragu</span>
+                </label>
+            </div>
+
+            <div id="questionBodyContainer" class="p-5 sm:p-6 space-y-6 text-base">
+                <div id="questionHtmlBox" class="cbt-prose leading-relaxed font-medium text-black">
+                    Memuat soal...
+                </div>
+
+                <div id="answerInputArea" class="space-y-3"></div>
+            </div>
+
+            <!-- Footer Navigation -->
+            <div class="bg-slate-50 border-t-2 border-black px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                <button type="button" id="prevQuestionBtn" onclick="goPrev()" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-black text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer disabled:opacity-40">
+                    ← Sebelumnya
+                </button>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" id="nextQuestionBtn" onclick="goNext()" class="px-5 py-2.5 bg-[#5294FF] hover:bg-blue-600 text-white text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                        Berikutnya →
+                    </button>
+                    <button type="button" id="finishExamBtn" onclick="confirmFinishExam()" disabled class="hidden px-5 py-2.5 bg-[#20C997] hover:bg-[#12b886] text-black text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                        🏁 Selesai Ujian
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Daftar Soal Dialog -->
+    <dialog id="questionGridDialog" class="m-auto rounded-xl border-4 border-black bg-white p-0 shadow-[8px_8px_0px_0px_#000] w-[92vw] max-w-lg backdrop:bg-black/60">
+        <div class="bg-[#FFD43B] border-b-2 border-black px-5 py-3 flex items-center justify-between">
+            <h2 class="font-black text-sm text-black">Daftar Nomor Soal</h2>
+            <button type="button" onclick="document.getElementById('questionGridDialog').close()" class="font-black text-lg cursor-pointer">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+            <div id="questionGridContainer" class="grid grid-cols-5 sm:grid-cols-6 gap-2"></div>
+            <div class="flex flex-wrap gap-3 text-[11px] font-bold pt-2 border-t border-slate-200">
+                <span class="flex items-center gap-1"><span class="w-3 h-3 bg-[#20C997] border border-black inline-block"></span> Terjawab</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 bg-[#FFD43B] border border-black inline-block"></span> Ragu-ragu</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 bg-white border border-black inline-block"></span> Kosong</span>
+            </div>
+        </div>
+    </dialog>
+
+    <script>
+        const TOTAL_QUESTIONS = {{ (int) $totalQuestions }};
+        const RESET_LOGIN_LOCK = {{ $schedule->reset_login_lock ? 'true' : 'false' }};
+        const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
+        const URL_QUESTION_BASE = @json(url('/cbt/siswa/ujian/'.$schedule->id.'/question'));
+        const URL_SAVE_ANSWER = @json(route('cbt.siswa.ujian.answer', $schedule));
+        const URL_LEAVE = @json(route('cbt.siswa.ujian.leave', $schedule));
+        const URL_FINISH = @json(route('cbt.siswa.ujian.finish', $schedule));
+        const URL_KONFIRMASI = @json(route('cbt.siswa.ujian.konfirmasi', $schedule));
+
+        let currentAlias = 1;
+        let currentQuestion = null;
+        let remainingSeconds = {{ (int) $timer['remaining_seconds'] }};
+        let minFinishSeconds = {{ (int) $timer['min_finish_seconds'] }};
+        let totalExamSeconds = {{ (int) $timer['total_seconds'] }};
+        let fontSizePx = 16;
+        let saveDebounceTimer = null;
+        let isFinishing = false;
+
+        const TYPE_LABELS = {
+            1: 'Pilihan Ganda',
+            2: 'Pilihan Ganda Kompleks',
+            3: 'Menjodohkan',
+            4: 'Isian Singkat',
+            5: 'Esai / Uraian',
+        };
+
+        function formatTimer(sec) {
+            sec = Math.max(0, sec);
+            const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function refreshTimerUI() {
+            const box = document.getElementById('examTimerBox');
+            if (box) {
+                box.textContent = formatTimer(remainingSeconds);
+                if (remainingSeconds <= 300) {
+                    box.classList.remove('bg-[#FFD43B]');
+                    box.classList.add('bg-[#FF6B6B]', 'text-white');
+                }
+            }
+
+            const elapsed = totalExamSeconds - remainingSeconds;
+            const finishBtn = document.getElementById('finishExamBtn');
+            if (finishBtn) {
+                const canFinish = remainingSeconds <= 0 || elapsed >= minFinishSeconds;
+                finishBtn.disabled = !canFinish;
+                if (!canFinish) {
+                    const leftMin = Math.ceil((minFinishSeconds - elapsed) / 60);
+                    finishBtn.title = `Tombol selesai aktif dalam ~${leftMin} menit`;
+                } else {
+                    finishBtn.title = 'Kumpulkan dan selesaikan ujian';
+                }
+            }
+        }
+
+        setInterval(() => {
+            if (remainingSeconds > 0) {
+                remainingSeconds--;
+                refreshTimerUI();
+                if (remainingSeconds === 0 && !isFinishing) {
+                    autoFinishOnTimeUp();
+                }
+            }
+        }, 1000);
+
+        function adjustFontScale(delta) {
+            fontSizePx = Math.min(24, Math.max(13, fontSizePx + delta * 2));
+            document.getElementById('questionBodyContainer').style.fontSize = `${fontSizePx}px`;
+        }
+
+        function requestFullscreenMode() {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+        }
+
+        function setSaveStatus(text, isError = false) {
+            const el = document.getElementById('saveStatusBadge');
+            if (!el) return;
+            el.textContent = text;
+            el.className = isError
+                ? 'px-2.5 py-1 rounded border border-black bg-[#FF6B6B] text-white text-[11px] font-bold'
+                : 'px-2.5 py-1 rounded border border-white/30 bg-slate-800 text-[11px] font-bold';
+        }
+
+        async function loadQuestion(aliasNumber) {
+            try {
+                const res = await fetch(`${URL_QUESTION_BASE}/${aliasNumber}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const data = await res.json();
+                if (res.status === 423 || data.locked) {
+                    window.location.href = URL_KONFIRMASI;
+                    return;
+                }
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.message || 'Gagal memuat soal.');
+                }
+
+                currentAlias = data.question.alias_number;
+                currentQuestion = data.question;
+                remainingSeconds = data.timer.remaining_seconds;
+                minFinishSeconds = data.timer.min_finish_seconds;
+                totalExamSeconds = data.timer.total_seconds;
+                refreshTimerUI();
+
+                renderCurrentQuestion();
+                renderModalGrid(data.modal_grid);
+            } catch (err) {
+                setSaveStatus('⚠️ ' + err.message, true);
+            }
+        }
+
+        function renderCurrentQuestion() {
+            document.getElementById('currentAliasNumber').textContent = currentQuestion.alias_number;
+            document.getElementById('questionTypeLabel').textContent = `(${TYPE_LABELS[currentQuestion.question_type] || 'Soal'})`;
+            document.getElementById('raguCheckbox').checked = Boolean(currentQuestion.is_doubtful);
+
+            const htmlBox = document.getElementById('questionHtmlBox');
+            htmlBox.innerHTML = currentQuestion.question_html || '';
+
+            const area = document.getElementById('answerInputArea');
+            area.innerHTML = '';
+
+            const qType = currentQuestion.question_type;
+            const saved = currentQuestion.student_answer;
+
+            if (qType === 1) {
+                // Pilihan Ganda
+                const selectedVal = saved && saved.value ? String(saved.value).toLowerCase() : '';
+                const opts = currentQuestion.options || {};
+                Object.keys(opts).forEach(key => {
+                    const label = document.createElement('label');
+                    label.className = 'flex items-start gap-3 p-3.5 border-2 border-black rounded-lg cursor-pointer bg-white hover:bg-[#FFF9DB] has-[:checked]:bg-[#D3F9D8]';
+                    const radio = document.createElement('input');
+                    radio.type = 'radio';
+                    radio.name = 'pg_answer';
+                    radio.value = key;
+                    radio.checked = selectedVal === key.toLowerCase();
+                    radio.className = 'mt-1 w-4 h-4 shrink-0';
+                    radio.addEventListener('change', () => {
+                        currentQuestion.student_answer = { value: key.toUpperCase() };
+                        saveAnswerNow();
+                    });
+
+                    const badge = document.createElement('span');
+                    badge.className = 'px-2 py-0.5 bg-black text-white text-xs font-black rounded shrink-0';
+                    badge.textContent = key.toUpperCase();
+
+                    const content = document.createElement('div');
+                    content.className = 'cbt-prose flex-1';
+                    content.innerHTML = opts[key] || '';
+
+                    label.appendChild(radio);
+                    label.appendChild(badge);
+                    label.appendChild(content);
+                    area.appendChild(label);
+                });
+            } else if (qType === 2) {
+                // PG Kompleks
+                const selectedArr = saved && Array.isArray(saved.values) ? saved.values.map(v => String(v).toLowerCase()) : [];
+                const opts = currentQuestion.options || {};
+                Object.keys(opts).forEach(key => {
+                    const label = document.createElement('label');
+                    label.className = 'flex items-start gap-3 p-3.5 border-2 border-black rounded-lg cursor-pointer bg-white hover:bg-[#FFF9DB] has-[:checked]:bg-[#D3F9D8]';
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.name = 'pgk_answer[]';
+                    cb.value = key;
+                    cb.checked = selectedArr.includes(key.toLowerCase());
+                    cb.className = 'mt-1 w-4 h-4 shrink-0';
+                    cb.addEventListener('change', () => {
+                        const checked = Array.from(area.querySelectorAll('input[name="pgk_answer[]"]:checked')).map(el => el.value);
+                        currentQuestion.student_answer = checked.length > 0 ? { values: checked } : null;
+                        saveAnswerNow();
+                    });
+
+                    const badge = document.createElement('span');
+                    badge.className = 'px-2 py-0.5 bg-black text-white text-xs font-black rounded shrink-0';
+                    badge.textContent = key.toUpperCase();
+
+                    const content = document.createElement('div');
+                    content.className = 'cbt-prose flex-1';
+                    content.innerHTML = opts[key] || '';
+
+                    label.appendChild(cb);
+                    label.appendChild(badge);
+                    label.appendChild(content);
+                    area.appendChild(label);
+                });
+            } else if (qType === 3) {
+                // Menjodohkan (Tabel matriks interaktif / linker-list)
+                const opts = currentQuestion.options || {};
+                const rows = opts.rows || [];
+                const cols = opts.cols || [];
+                const isMulti = String(opts.type || '2') === '1';
+                const savedPairs = (saved && saved.pairs) ? saved.pairs : {};
+
+                const table = document.createElement('table');
+                table.className = 'w-full border-2 border-black text-xs';
+                const thead = document.createElement('thead');
+                thead.className = 'bg-[#0F172A] text-white';
+                const headRow = document.createElement('tr');
+                const thCorner = document.createElement('th');
+                thCorner.className = 'p-2.5 border border-black text-left';
+                thCorner.textContent = 'Pernyataan / Pasangan';
+                headRow.appendChild(thCorner);
+                cols.forEach(c => {
+                    const th = document.createElement('th');
+                    th.className = 'p-2.5 border border-black text-center cbt-prose';
+                    th.innerHTML = c.html || c.key;
+                    headRow.appendChild(th);
+                });
+                thead.appendChild(headRow);
+                table.appendChild(thead);
+
+                const tbody = document.createElement('tbody');
+                rows.forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'odd:bg-white even:bg-slate-50';
+                    const tdLabel = document.createElement('td');
+                    tdLabel.className = 'p-2.5 border border-black font-bold cbt-prose';
+                    tdLabel.innerHTML = r.html || r.key;
+                    tr.appendChild(tdLabel);
+
+                    const rowPicked = Array.isArray(savedPairs[r.key]) ? savedPairs[r.key] : [];
+                    cols.forEach(c => {
+                        const td = document.createElement('td');
+                        td.className = 'p-2.5 border border-black text-center';
+                        const inp = document.createElement('input');
+                        inp.type = isMulti ? 'checkbox' : 'radio';
+                        inp.name = `match_${r.key}`;
+                        inp.value = c.key;
+                        inp.checked = rowPicked.includes(c.key);
+                        inp.className = 'w-4 h-4 cursor-pointer';
+                        inp.addEventListener('change', () => {
+                            const nextPairs = {};
+                            rows.forEach(rr => {
+                                const checkedCols = Array.from(table.querySelectorAll(`input[name="match_${rr.key}"]:checked`)).map(x => x.value);
+                                if (checkedCols.length > 0) nextPairs[rr.key] = checkedCols;
+                            });
+                            currentQuestion.student_answer = Object.keys(nextPairs).length > 0 ? { pairs: nextPairs } : null;
+                            saveAnswerNow();
+                        });
+                        td.appendChild(inp);
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+                table.appendChild(tbody);
+                area.appendChild(table);
+            } else if (qType === 4) {
+                // Isian Singkat
+                const inp = document.createElement('input');
+                inp.type = 'text';
+                inp.value = saved && saved.text ? saved.text : '';
+                inp.placeholder = 'Ketik jawaban singkat Anda di sini...';
+                inp.className = 'w-full px-4 py-3 border-2 border-black rounded-lg bg-slate-50 font-bold text-sm';
+                inp.addEventListener('input', () => {
+                    currentQuestion.student_answer = inp.value.trim() !== '' ? { text: inp.value } : null;
+                    scheduleDebouncedSave();
+                });
+                area.appendChild(inp);
+            } else {
+                // Esai
+                const ta = document.createElement('textarea');
+                ta.rows = 5;
+                ta.value = saved && saved.text ? saved.text : '';
+                ta.placeholder = 'Tulis uraian jawaban Anda di sini...';
+                ta.className = 'w-full px-4 py-3 border-2 border-black rounded-lg bg-slate-50 font-medium text-sm';
+                ta.addEventListener('input', () => {
+                    currentQuestion.student_answer = ta.value.trim() !== '' ? { text: ta.value } : null;
+                    scheduleDebouncedSave();
+                });
+                area.appendChild(ta);
+            }
+
+            // Tombol navigasi
+            document.getElementById('prevQuestionBtn').disabled = currentAlias <= 1;
+            const isLast = currentAlias >= TOTAL_QUESTIONS;
+            document.getElementById('nextQuestionBtn').classList.toggle('hidden', isLast);
+            document.getElementById('finishExamBtn').classList.toggle('hidden', !isLast);
+
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(document.getElementById('questionBodyContainer'), {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false },
+                    ],
+                });
+            }
+        }
+
+        function renderModalGrid(grid) {
+            const container = document.getElementById('questionGridContainer');
+            if (!container) return;
+            container.innerHTML = '';
+            grid.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = item.alias_number;
+                let bg = 'bg-white text-black';
+                if (item.is_doubtful) bg = 'bg-[#FFD43B] text-black';
+                else if (item.answered) bg = 'bg-[#20C997] text-black';
+                const ring = item.alias_number === currentAlias ? 'ring-4 ring-[#5294FF]' : '';
+                btn.className = `py-2 border-2 border-black rounded-lg font-mono font-black text-xs cursor-pointer ${bg} ${ring}`;
+                btn.addEventListener('click', () => {
+                    document.getElementById('questionGridDialog').close();
+                    jumpToQuestion(item.alias_number);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function scheduleDebouncedSave() {
+            setSaveStatus('⏳ Menyimpan...');
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(() => saveAnswerNow(), 800);
+        }
+
+        async function saveAnswerNow() {
+            if (!currentQuestion) return;
+            clearTimeout(saveDebounceTimer);
+            setSaveStatus('⏳ Menyimpan...');
+
+            try {
+                const res = await fetch(URL_SAVE_ANSWER, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                    },
+                    body: JSON.stringify({
+                        student_question_id: currentQuestion.student_question_id,
+                        answer: currentQuestion.student_answer,
+                        is_doubtful: Boolean(currentQuestion.is_doubtful),
+                    }),
+                });
+                const data = await res.json();
+                if (res.status === 423 || data.locked) {
+                    window.location.href = URL_KONFIRMASI;
+                    return;
+                }
+                if (!res.ok || !data.ok) throw new Error(data.message || 'Gagal menyimpan');
+                setSaveStatus('✓ Tersimpan');
+            } catch (err) {
+                setSaveStatus('⚠️ Gagal simpan, coba lagi', true);
+            }
+        }
+
+        function toggleDoubtful() {
+            if (!currentQuestion) return;
+            currentQuestion.is_doubtful = document.getElementById('raguCheckbox').checked;
+            saveAnswerNow();
+        }
+
+        async function jumpToQuestion(aliasNum) {
+            await saveAnswerNow();
+            await loadQuestion(aliasNum);
+        }
+
+        function goPrev() {
+            if (currentAlias > 1) jumpToQuestion(currentAlias - 1);
+        }
+
+        function goNext() {
+            if (currentAlias < TOTAL_QUESTIONS) jumpToQuestion(currentAlias + 1);
+        }
+
+        async function confirmFinishExam() {
+            if (!confirm('Apakah Anda yakin ingin mengakhiri dan mengumpulkan ujian ini?')) return;
+            await executeFinish();
+        }
+
+        async function autoFinishOnTimeUp() {
+            await executeFinish();
+        }
+
+        async function executeFinish() {
+            if (isFinishing) return;
+            isFinishing = true;
+            await saveAnswerNow();
+
+            try {
+                const res = await fetch(URL_FINISH, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                    },
+                    body: JSON.stringify({}),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    isFinishing = false;
+                    alert(data.message || 'Belum dapat menyelesaikan ujian.');
+                    return;
+                }
+                window.location.href = data.redirect_url;
+            } catch (err) {
+                isFinishing = false;
+                alert('Terjadi kesalahan jaringan saat menyelesaikan ujian.');
+            }
+        }
+
+        // Anti-cheat visibilitychange
+        if (RESET_LOGIN_LOCK) {
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && !isFinishing) {
+                    const payload = JSON.stringify({ reason: 'tab_switch', _token: CSRF_TOKEN });
+                    if (navigator.sendBeacon) {
+                        const blob = new Blob([payload], { type: 'application/json' });
+                        navigator.sendBeacon(URL_LEAVE, blob);
+                    } else {
+                        fetch(URL_LEAVE, {
+                            method: 'POST',
+                            keepalive: true,
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
+                            body: payload,
+                        });
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshTimerUI();
+            loadQuestion(1);
+        });
+    </script>
+</body>
+</html>

@@ -28,7 +28,7 @@
     "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DSq6OnJy.css",
+    "file": "assets/app-yAXeS5mz.css",
     "name": "app",
     "names": [
       "app.css"
@@ -40,6 +40,12 @@
     "file": "assets/app-BvRk9kiK.js",
     "name": "app",
     "src": "resources/js/app.js",
+    "isEntry": true
+  },
+  "resources/js/cbt-bank-soal.js": {
+    "file": "assets/cbt-bank-soal-CqDOGNzk.js",
+    "name": "cbt-bank-soal",
+    "src": "resources/js/cbt-bank-soal.js",
     "isEntry": true
   }
 }

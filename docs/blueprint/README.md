@@ -29,19 +29,19 @@
 - [x] Implementasikan `CbtQuestionBankPolicy`, middleware akses CBT, rate limiter login `3x / 600s` + fitur unlock di panel admin/panitia, dan registrasi `routes/cbt.php`.
 
 ### Fase 3A — Bank Soal & 5 Tipe Soal (mengacu `02-question-bank.md`)
-- [ ] Buat `QuestionMediaService` (ekstraksi gambar base64 + sanitasi HTML) dan `QuestionBankService`.
-- [ ] Bangun `BankSoalController` & `QuestionController` beserta view Blade Neobrutalism untuk editor 5 tipe soal + KaTeX lokal.
-- [ ] Implementasikan `QuestionImportService` (Template `.xlsx` via `PhpSpreadsheet` + parser `.docx` kompatibel `format_soal_akm.docx`).
+- [x] Buat `QuestionMediaService` (ekstraksi gambar base64 + sanitasi HTML) dan `QuestionBankService`.
+- [x] Bangun `BankSoalController` & `QuestionController` beserta view Blade Neobrutalism untuk editor 5 tipe soal + KaTeX lokal.
+- [x] Implementasikan `QuestionImportService` (Template `.xlsx` via `PhpSpreadsheet` + parser `.docx` kompatibel `format_soal_akm.docx`).
 
 ### Fase 3B — Manajemen Ujian & Exam Runner (mengacu `03-exam-management-and-runner.md`)
-- [ ] Bangun `JadwalCbtController`, `TokenController` (`TokenService`), dan `MonitoringStatusController` (reset login, reset timer mode 1/2/3, force finish).
-- [ ] Bangun `ExamEligibilityService` (state machine tombol, sesi `ujian_peserta`, `jam_ke`, `religion_filter`) & `ExamQueueService` (`createQueue` atomic + acak soal/opsi).
-- [ ] Bangun `SiswaExamController` + halaman UI Exam Runner (`ujian.blade.php` versi Tailwind v4 Neobrutalism + `linker-list` JS modern + Fetch auto-save + server timer sync + `visibilitychange` anti-cheat).
+- [x] Bangun `JadwalCbtController`, `TokenController` (`TokenService`), dan `MonitoringStatusController` (reset login, reset timer mode 1/2/3, force finish).
+- [x] Bangun `ExamEligibilityService` (state machine tombol, sesi `ujian_peserta`, `jam_ke`, `religion_filter`) & `ExamQueueService` (`createQueue` atomic + acak soal/opsi).
+- [x] Bangun `SiswaExamController` + halaman UI Exam Runner (`ujian.blade.php` versi Tailwind v4 Neobrutalism + `linker-list` JS modern + Fetch auto-save + server timer sync + `visibilitychange` anti-cheat).
 
 ### Fase 3C — Penilaian, Analisis, Rekap, & Cetak (mengacu `04-scoring-analytics-and-print.md`)
-- [ ] Bangun `ScoringService`, `KoreksiController`, `KatrolService`, `ItemAnalysisService`, dan `RecapService`.
-- [ ] Bangun `ExcelExportService` (`PhpSpreadsheet`) dan view cetak `<x-print-preview-layout>` yang tersambung ke `ujian_pengaturan_ttd`.
+- [x] Bangun `ScoringService`, `KoreksiController`, `KatrolService`, `ItemAnalysisService`, dan `RecapService`.
+- [x] Bangun `ExcelExportService` (`PhpSpreadsheet`) dan view cetak `<x-print-preview-layout>` yang tersambung ke `ujian_pengaturan_ttd`.
 
 ### Fase 4 — Verifikasi & Uji Coba (mengacu `05-verification-and-testing.md`)
-- [ ] Tulis dan jalankan seluruh PHPUnit Unit & Feature tests untuk modul CBT + verifikasi seluruh test eksisting `absensi-laravel` tetap hijau.
-- [ ] Audit final IDOR, kebocoran kunci jawaban, `EnsureKepalaMonitoring`, dan query N+1 sebelum dinyatakan siap produksi.
+- [x] Tulis dan jalankan seluruh PHPUnit Unit & Feature tests untuk modul CBT + verifikasi seluruh test eksisting `absensi-laravel` tetap hijau.
+- [x] Audit final IDOR, kebocoran kunci jawaban, `EnsureKepalaMonitoring`, dan query N+1 sebelum dinyatakan siap produksi.
