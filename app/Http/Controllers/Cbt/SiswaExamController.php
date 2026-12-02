@@ -226,6 +226,15 @@ class SiswaExamController extends Controller
             ], 423);
         }
 
+        $timer = $this->timerService->checkTimer($schedule, $duration);
+        if ($this->isExamTimeExpired($schedule, $timer)) {
+            return response()->json([
+                'ok' => false,
+                'time_up' => true,
+                'message' => 'Waktu pengerjaan ujian telah habis.',
+            ], 403);
+        }
+
         $allQuestions = CbtStudentQuestion::query()
             ->with('question')
             ->where('cbt_schedule_id', $schedule->id)
@@ -247,8 +256,6 @@ class SiswaExamController extends Controller
             'answered' => $this->hasStudentAnswer($sq->student_answer),
             'is_doubtful' => (bool) $sq->is_doubtful,
         ])->values()->all();
-
-        $timer = $this->timerService->checkTimer($schedule, $duration);
 
         // Penting: answer_key & answer_alias TIDAK pernah dikirim ke client
         return response()->json([
@@ -285,6 +292,11 @@ class SiswaExamController extends Controller
             return response()->json(['ok' => false, 'locked' => true, 'message' => 'Sesi terkunci.'], 423);
         }
 
+        $timer = $this->timerService->checkTimer($schedule, $duration);
+        if ($this->isExamTimeExpired($schedule, $timer)) {
+            return response()->json(['ok' => false, 'time_up' => true, 'message' => 'Waktu pengerjaan ujian telah habis.'], 403);
+        }
+
         $validated = $request->validate([
             'student_question_id' => ['required', 'integer'],
             'answer' => ['nullable', 'array'],
@@ -311,7 +323,6 @@ class SiswaExamController extends Controller
             'is_doubtful' => (bool) ($validated['is_doubtful'] ?? $studentQuestion->is_doubtful),
         ]);
 
-        $timer = $this->timerService->checkTimer($schedule, $duration);
         $duration->update([
             'elapsed_seconds' => $timer['elapsed_seconds'],
             'elapsed_time' => $this->timerService->formatHms($timer['elapsed_seconds']),
@@ -473,6 +484,14 @@ class SiswaExamController extends Controller
         $deviceSignature = $this->buildDeviceSignature($request);
 
         return $latestLog->device !== null && $latestLog->device !== $deviceSignature;
+    }
+
+    /**
+     * @param  array{is_time_up: bool}  $timer
+     */
+    private function isExamTimeExpired(CbtSchedule $schedule, array $timer): bool
+    {
+        return $timer['is_time_up'] || ($schedule->end_date !== null && now()->gt($schedule->end_date));
     }
 
     /**
