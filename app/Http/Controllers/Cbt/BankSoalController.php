@@ -12,7 +12,9 @@ use App\Models\Cbt\CbtQuestionBank;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\TeacherAssignment;
 use App\Models\Ujian\UjianJenis;
+use App\Models\Ujian\UjianPeriode;
 use App\Models\User;
 use App\Services\Cbt\QuestionBankService;
 use App\Services\Cbt\QuestionImportService;
@@ -279,13 +281,27 @@ class BankSoalController extends Controller
     {
         $activeYear = AcademicYear::activeSemester();
         $settingLevel = Str::upper((string) AttendanceSetting::first()?->level);
-        $level = in_array($settingLevel, QuestionBankService::LEVELS, true) ? $settingLevel : 'SMP';
+        $level = in_array($settingLevel, QuestionBankService::LEVELS, true) ? $settingLevel : 'MI';
+
+        $gradeLevels = match ($level) {
+            'MTS', 'SMP' => ['7', '8', '9'],
+            'MA', 'SMA', 'SMK' => ['10', '11', '12'],
+            default => ['1', '2', '3', '4', '5', '6'],
+        };
+
+        $activePeriode = UjianPeriode::query()->where('is_active', true)->first();
+        $defaultJenisId = $activePeriode?->ujian_jenis_id;
+
+        $classes = SchoolClass::currentAcademicYear()->ordered()->get(['id', 'name', 'level']);
+        $classIds = $classes->pluck('id')->all();
 
         $subjects = $user->isGuru() && ! $user->isPanitiaUjian() && $user->teacher?->hasTeachingRestrictions()
             ? $user->teacher->assignedSubjects()->orderBy('name')->get()
             : Subject::orderBy('name')->get();
 
-        $teachers = $user->isAdmin() || $user->isPanitiaUjian()
+        $canSelectTeacher = $user->isAdmin() || $user->isPanitiaUjian();
+
+        $teachers = $canSelectTeacher
             ? Teacher::query()
                 ->with('user')
                 ->where('staff_type', Teacher::STAFF_TYPE_GURU)
@@ -295,16 +311,34 @@ class BankSoalController extends Controller
                 ->values()
             : collect();
 
+        $teachingMap = $canSelectTeacher && ! empty($classIds)
+            ? TeacherAssignment::query()
+                ->whereIn('school_class_id', $classIds)
+                ->whereHas('teacher.user', fn (Builder $query) => $query->where('is_active', true))
+                ->get(['teacher_id', 'subject_id', 'school_class_id'])
+                ->map(fn (TeacherAssignment $a): array => [
+                    'teacher_id' => (int) $a->teacher_id,
+                    'subject_id' => (int) $a->subject_id,
+                    'school_class_id' => (int) $a->school_class_id,
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return [
             'activeYear' => $activeYear,
+            'activePeriode' => $activePeriode,
+            'defaultJenisId' => $defaultJenisId,
             'jenisList' => UjianJenis::active()->orderBy('kode_jenis')->get(),
             'subjects' => $subjects,
             'teachers' => $teachers,
-            'classes' => SchoolClass::currentAcademicYear()->ordered()->get(['id', 'name', 'level']),
+            'teachingMap' => $teachingMap,
+            'classes' => $classes,
+            'gradeLevels' => $gradeLevels,
             'levels' => QuestionBankService::LEVELS,
             'defaultLevel' => $level,
             'defaultOptionCount' => $this->service->defaultOptionCount($level),
-            'canSelectTeacher' => $user->isAdmin() || $user->isPanitiaUjian(),
+            'canSelectTeacher' => $canSelectTeacher,
         ];
     }
 
