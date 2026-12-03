@@ -87,6 +87,8 @@ Route::middleware(['web', 'auth', 'supervisi.role:admin,kepala,supervisor,guru']
                 Route::get('/jadwal/generate', [AdminJadwalController::class, 'generateForm'])->name('jadwal.generate');
                 Route::post('/jadwal/generate/preview', [AdminJadwalController::class, 'generatePreview'])->name('jadwal.generate.preview');
                 Route::post('/jadwal/generate/store', [AdminJadwalController::class, 'generateStore'])->name('jadwal.generate.store');
+                Route::post('/jadwal/generate-scores', [AdminJadwalController::class, 'generateScores'])->name('jadwal.generate-scores');
+                Route::post('/jadwal/cancel-generated-scores', [AdminJadwalController::class, 'cancelGeneratedScores'])->name('jadwal.cancel-generated-scores');
                 Route::post('/jadwal/bulk-destroy', [AdminJadwalController::class, 'bulkDestroy'])->name('jadwal.bulk-destroy');
                 Route::get('/jadwal/print', [AdminJadwalController::class, 'print'])->name('jadwal.print');
                 Route::get('/jadwal/{jadwal}/edit', [AdminJadwalController::class, 'edit'])->name('jadwal.edit');
