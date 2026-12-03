@@ -51,6 +51,7 @@ class SupervisiJadwal extends Model
         'status',
         'nilai_akhir',
         'ketercapaian',
+        'is_auto_generated',
         'tanggal_pra_observasi',
         'tanggal_pasca_observasi',
         'catatan',
@@ -61,6 +62,7 @@ class SupervisiJadwal extends Model
         return [
             'tanggal' => 'date',
             'nilai_akhir' => 'decimal:2',
+            'is_auto_generated' => 'boolean',
             'tanggal_pra_observasi' => 'datetime',
             'tanggal_pasca_observasi' => 'datetime',
         ];

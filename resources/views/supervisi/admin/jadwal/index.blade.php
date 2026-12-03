@@ -17,6 +17,10 @@
     <div class="flex flex-wrap gap-2">
         <a href="{{ route('supervisi.admin.jadwal.create') }}" class="px-3.5 py-2 bg-[#FFD43B] text-black text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">+ Tambah Manual</a>
         <a href="{{ route('supervisi.admin.jadwal.generate') }}" class="px-3.5 py-2 bg-[#5294FF] text-white text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">⚡ Generate Otomatis</a>
+        <button type="button" id="btn-open-generate-penilaian"
+            class="px-3.5 py-2 bg-[#E5DBFF] hover:bg-[#d0bfff] text-slate-900 text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+            🎲 Generate Penilaian
+        </button>
         <a href="{{ route('supervisi.admin.jadwal.print', ['academic_year_id' => $selectedYearId]) }}" target="_blank" class="px-3.5 py-2 bg-[#20C997] text-black text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">🖨️ Cetak Jadwal</a>
     </div>
 </div>
@@ -169,6 +173,111 @@
                 class="px-4 py-2 rounded-lg border-2 border-black bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-[2px_2px_0px_0px_#000] cursor-pointer">
                 Konfirmasi &amp; Hapus Permanen
             </button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Dialog Generate Penilaian Otomatis Acak (Khusus Admin) -->
+<dialog id="dialogGeneratePenilaian" aria-labelledby="generate-score-dialog-title"
+    style="max-width: 720px; width: min(94vw, 720px);"
+    class="m-auto rounded-xl border-4 border-black bg-white p-5 shadow-[6px_6px_0px_0px_#000]">
+    <form id="form-generate-penilaian" method="POST" action="{{ route('supervisi.admin.jadwal.generate-scores') }}" class="space-y-4">
+        @csrf
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h3 id="generate-score-dialog-title" class="font-heading font-black text-base text-slate-900">
+                    🎲 Generate Penilaian Acak (Penilaian Cepat)
+                </h3>
+                <p class="text-xs text-slate-600 mt-0.5">
+                    Masukkan target nilai (0–100) untuk masing-masing guru. Sistem akan mengisi seluruh instrumen aktif secara acak mendekati target (kosongkan jika ingin dilewati).
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 bg-[#FFF9DB] border-2 border-black rounded-lg">
+            <div class="flex items-center gap-2">
+                <label for="bulk-target-score-input" class="text-xs font-black text-slate-900">Terapkan ke Semua:</label>
+                <input type="number" id="bulk-target-score-input" min="0" max="100" step="1" placeholder="85"
+                    class="w-20 px-2.5 py-1.5 text-xs font-bold border-2 border-black rounded-lg bg-white">
+                <button type="button" id="btn-apply-bulk-target-score"
+                    class="px-3 py-1.5 bg-[#FFD43B] text-black text-xs font-black border-2 border-black rounded-lg cursor-pointer">
+                    Terapkan
+                </button>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-900 cursor-pointer">
+                <input type="checkbox" name="mark_completed" value="1" checked class="w-4 h-4 accent-black">
+                <span>Tandai status jadwal menjadi Selesai</span>
+            </label>
+        </div>
+
+        <div class="max-h-72 overflow-y-auto border-2 border-black rounded-lg">
+            <table class="w-full text-xs border-collapse">
+                <thead class="bg-slate-900 text-white sticky top-0">
+                    <tr>
+                        <th class="p-2 border-b border-black text-left">Guru &amp; Mapel</th>
+                        <th class="p-2 border-b border-black text-left">Status</th>
+                        <th class="p-2 border-b border-black text-right w-36">Target Nilai (0–100)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($jadwals as $j)
+                        @php $isLocked = in_array($j->id, $lockedJadwalIds ?? [], true); @endphp
+                        <tr class="odd:bg-white even:bg-slate-50 border-b border-slate-200" data-jadwal-row="{{ $j->id }}" data-teacher-name="{{ $j->teacher?->user?->name ?? 'Guru' }}">
+                            <td class="p-2">
+                                <div class="font-black text-slate-900">{{ $j->teacher?->user?->name ?? '-' }}</div>
+                                <div class="text-[11px] text-slate-600">{{ $j->schoolClass?->name ?? '-' }} / {{ $j->subject?->name ?? '-' }}</div>
+                            </td>
+                            <td class="p-2">
+                                @if($isLocked)
+                                    <span class="px-2 py-0.5 rounded border border-black bg-rose-100 text-rose-950 text-[10px] font-black">Terkunci TTD</span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded border text-[10px] font-black {{ $j->statusEnum()->badgeClass() }}">{{ $j->statusEnum()->label() }}</span>
+                                @endif
+                            </td>
+                            <td class="p-2 text-right">
+                                <input type="number"
+                                    name="targets[{{ $j->id }}]"
+                                    min="0" max="100" step="1"
+                                    placeholder="{{ $isLocked ? 'Terkunci' : 'Kosong = lewati' }}"
+                                    @disabled($isLocked)
+                                    class="generate-target-score-input w-28 px-2.5 py-1.5 text-xs font-bold border-2 border-black rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-400">
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3" class="p-4 text-center text-slate-500">Belum ada jadwal supervisi.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div id="generate-score-log-panel" hidden class="border-2 border-black rounded-lg bg-slate-950 text-slate-100 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-black">
+                <span>📋 Log Proses Generate Penilaian</span>
+                <span id="generate-score-progress" class="text-[#FFD43B]">0 / 0</span>
+            </div>
+            <div id="generate-score-log" aria-live="polite"
+                class="max-h-40 overflow-y-auto font-mono text-[11px] leading-relaxed space-y-1 text-slate-200"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" id="btn-cancel-generated-global"
+                class="px-3.5 py-2 bg-rose-100 hover:bg-rose-200 text-rose-950 text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                ↩️ Batalkan Generate (Kosongkan Nilai)
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-cancel-generate-penilaian"
+                    class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-900 text-xs font-black border-2 border-black rounded-lg cursor-pointer">
+                    Tutup
+                </button>
+                <button type="button" id="btn-reload-after-generate" hidden
+                    class="px-4 py-2 bg-[#20C997] hover:bg-[#12b886] text-black text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                    ✓ Selesai &amp; Muat Ulang
+                </button>
+                <button type="submit" id="btn-submit-generate-penilaian"
+                    class="px-4 py-2 bg-[#5294FF] hover:bg-[#3b82f6] text-white text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                    Generate Penilaian Sekarang
+                </button>
+            </div>
         </div>
     </form>
 </dialog>
@@ -328,6 +437,198 @@
     });
 
     updateSelectedCount();
+
+    const genDialog = document.getElementById('dialogGeneratePenilaian');
+    const genForm = document.getElementById('form-generate-penilaian');
+    const genOpenBtn = document.getElementById('btn-open-generate-penilaian');
+    const genCancelBtn = document.getElementById('btn-cancel-generate-penilaian');
+    const genGlobalCancelBtn = document.getElementById('btn-cancel-generated-global');
+    const genSubmitBtn = document.getElementById('btn-submit-generate-penilaian');
+    const genReloadBtn = document.getElementById('btn-reload-after-generate');
+    const genBulkInput = document.getElementById('bulk-target-score-input');
+    const genBulkApplyBtn = document.getElementById('btn-apply-bulk-target-score');
+    const genLogPanel = document.getElementById('generate-score-log-panel');
+    const genLogProgress = document.getElementById('generate-score-progress');
+    const genLogList = document.getElementById('generate-score-log');
+    const generateUrl = @json(route('supervisi.admin.jadwal.generate-scores'));
+    const cancelGenerateUrl = @json(route('supervisi.admin.jadwal.cancel-generated-scores'));
+    const csrfToken = @json(csrf_token());
+
+    let isGeneratingScores = false;
+    let cancelGenerateRequested = false;
+
+    function appendGenerateLog(text, tone = 'info') {
+        if (!genLogPanel || !genLogList) return;
+        genLogPanel.hidden = false;
+        const line = document.createElement('div');
+        const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
+        const toneClass = tone === 'success'
+            ? 'text-emerald-300'
+            : (tone === 'warn' ? 'text-amber-300' : (tone === 'error' ? 'text-rose-300' : 'text-slate-200'));
+        line.className = toneClass;
+        line.textContent = `[${time}] ${text}`;
+        genLogList.appendChild(line);
+        genLogList.scrollTop = genLogList.scrollHeight;
+    }
+
+    async function runGlobalCancelGenerate() {
+        if (!genGlobalCancelBtn) return;
+        genGlobalCancelBtn.disabled = true;
+        appendGenerateLog('Membatalkan generate secara global dan mengosongkan nilai...', 'warn');
+
+        try {
+            const response = await fetch(cancelGenerateUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({}),
+            });
+            const data = await response.json();
+            if (!response.ok || !data.ok) {
+                appendGenerateLog(data.message || 'Gagal membatalkan generate.', 'error');
+            } else {
+                (data.logs || []).forEach((item) => {
+                    appendGenerateLog(item.message, item.status === 'cleared' ? 'warn' : 'info');
+                });
+                appendGenerateLog(data.message, 'success');
+                if (genReloadBtn) genReloadBtn.hidden = false;
+            }
+        } catch (err) {
+            appendGenerateLog(`Terjadi kesalahan jaringan saat membatalkan: ${err?.message || err}`, 'error');
+        } finally {
+            genGlobalCancelBtn.disabled = false;
+        }
+    }
+
+    genOpenBtn?.addEventListener('click', () => {
+        if (typeof genDialog?.showModal === 'function') {
+            genDialog.showModal();
+        }
+    });
+
+    genCancelBtn?.addEventListener('click', () => {
+        if (isGeneratingScores) {
+            cancelGenerateRequested = true;
+        }
+        genDialog?.close();
+    });
+
+    genReloadBtn?.addEventListener('click', () => {
+        window.location.reload();
+    });
+
+    genBulkApplyBtn?.addEventListener('click', () => {
+        const val = genBulkInput?.value?.trim() ?? '';
+        if (val === '') return;
+        document.querySelectorAll('.generate-target-score-input:not(:disabled)').forEach((inp) => {
+            inp.value = val;
+        });
+    });
+
+    genGlobalCancelBtn?.addEventListener('click', async () => {
+        if (isGeneratingScores) {
+            cancelGenerateRequested = true;
+            appendGenerateLog('Permintaan pembatalan diterima, menghentikan antrean...', 'warn');
+            return;
+        }
+
+        if (!window.confirm('Batalkan seluruh hasil Generate Penilaian Acak secara global dan kosongkan nilai serta catatan otomatisnya? (Penilaian manual & jadwal terkunci TTD tetap aman)')) {
+            return;
+        }
+
+        if (genLogList) genLogList.innerHTML = '';
+        if (genLogProgress) genLogProgress.textContent = 'Rollback';
+        await runGlobalCancelGenerate();
+    });
+
+    genForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (isGeneratingScores) return;
+
+        const rows = Array.from(document.querySelectorAll('[data-jadwal-row]'))
+            .map((row) => {
+                const input = row.querySelector('.generate-target-score-input');
+                const val = input && !input.disabled ? input.value.trim() : '';
+                return {
+                    jadwalId: row.dataset.jadwalRow,
+                    teacherName: row.dataset.teacherName || 'Guru',
+                    target: val,
+                };
+            })
+            .filter((item) => item.target !== '');
+
+        if (rows.length === 0) {
+            appendGenerateLog('Isi minimal satu target nilai guru sebelum melakukan generate.', 'error');
+            return;
+        }
+
+        const markCompleted = Boolean(genForm.querySelector('input[name="mark_completed"]')?.checked);
+
+        isGeneratingScores = true;
+        cancelGenerateRequested = false;
+        if (genSubmitBtn) genSubmitBtn.disabled = true;
+        if (genReloadBtn) genReloadBtn.hidden = true;
+        if (genLogList) genLogList.innerHTML = '';
+        if (genLogProgress) genLogProgress.textContent = `0 / ${rows.length}`;
+        appendGenerateLog(`Memulai generate penilaian & catatan otomatis untuk ${rows.length} guru...`);
+
+        let completedCount = 0;
+
+        for (let i = 0; i < rows.length; i++) {
+            if (cancelGenerateRequested) {
+                break;
+            }
+
+            const item = rows[i];
+            appendGenerateLog(`[${i + 1}/${rows.length}] Memproses ${item.teacherName} (target ${item.target})...`);
+
+            try {
+                const response = await fetch(generateUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        targets: { [item.jadwalId]: item.target },
+                        mark_completed: markCompleted,
+                    }),
+                });
+
+                const data = await response.json();
+                if (!response.ok || !data.ok) {
+                    appendGenerateLog(`✗ ${item.teacherName}: ${data.message || 'Gagal generate.'}`, 'error');
+                } else {
+                    (data.logs || []).forEach((entry) => {
+                        const tone = entry.status === 'generated' ? 'success' : 'warn';
+                        appendGenerateLog(`${entry.status === 'generated' ? '✓' : '⏭'} ${entry.message}`, tone);
+                    });
+                }
+            } catch (err) {
+                appendGenerateLog(`✗ ${item.teacherName}: ${err?.message || 'Kesalahan jaringan.'}`, 'error');
+            }
+
+            completedCount++;
+            if (genLogProgress) genLogProgress.textContent = `${completedCount} / ${rows.length}`;
+        }
+
+        isGeneratingScores = false;
+
+        if (cancelGenerateRequested) {
+            await runGlobalCancelGenerate();
+        } else {
+            appendGenerateLog(`Selesai memproses ${completedCount} dari ${rows.length} jadwal guru.`, 'success');
+            if (genReloadBtn) genReloadBtn.hidden = false;
+        }
+
+        if (genSubmitBtn) genSubmitBtn.disabled = false;
+    });
 })();
 </script>
 @endpush
