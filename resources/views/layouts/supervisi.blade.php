@@ -86,10 +86,13 @@
                     @php
                         $adminMenus = [
                             ['route' => 'supervisi.admin.dashboard', 'match' => 'supervisi.admin.dashboard', 'icon' => '📊', 'label' => 'Dashboard Admin'],
+                            ['route' => 'supervisi.program.index', 'match' => 'supervisi.program.*', 'icon' => '📘', 'label' => 'Program Pengawasan'],
                             ['route' => 'supervisi.admin.supervisors.index', 'match' => 'supervisi.admin.supervisors.*', 'icon' => '🧑‍🏫', 'label' => 'Tim Supervisor'],
                             ['route' => 'supervisi.admin.instrumen.index', 'match' => 'supervisi.admin.instrumen.*', 'icon' => '📐', 'label' => 'Instrumen & Aspek'],
                             ['route' => 'supervisi.admin.jadwal.index', 'match' => 'supervisi.admin.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
+                            ['route' => 'supervisi.pertemuan.index', 'match' => 'supervisi.pertemuan.*', 'icon' => '📄', 'label' => 'Dokumen Pertemuan'],
                             ['route' => 'supervisi.admin.coaching.index', 'match' => 'supervisi.admin.coaching.*', 'icon' => '💬', 'label' => 'Coaching TIRTA'],
+                            ['route' => 'supervisi.rekomendasi.index', 'match' => 'supervisi.rekomendasi.*', 'icon' => '📝', 'label' => 'Catatan & Rekomendasi'],
                             ['route' => 'supervisi.admin.laporan.index', 'match' => 'supervisi.admin.laporan.*', 'icon' => '📁', 'label' => 'Hasil & Laporan'],
                             ['route' => 'supervisi.analisis.index', 'match' => 'supervisi.analisis.*', 'icon' => '📈', 'label' => 'Analisis Hasil'],
                         ];
@@ -104,9 +107,12 @@
                     @php
                         $supMenus = [
                             ['route' => 'supervisi.supervisor.dashboard', 'match' => 'supervisi.supervisor.dashboard', 'icon' => '📊', 'label' => 'Dashboard'],
+                            ['route' => 'supervisi.program.index', 'match' => 'supervisi.program.*', 'icon' => '📘', 'label' => 'Program Pengawasan'],
                             ['route' => 'supervisi.supervisor.guru-binaan', 'match' => 'supervisi.supervisor.guru-binaan', 'icon' => '👥', 'label' => 'Guru Binaan'],
                             ['route' => 'supervisi.supervisor.jadwal.index', 'match' => 'supervisi.supervisor.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Observasi'],
+                            ['route' => 'supervisi.pertemuan.index', 'match' => 'supervisi.pertemuan.*', 'icon' => '📄', 'label' => 'Dokumen Pertemuan'],
                             ['route' => 'supervisi.supervisor.coaching.index', 'match' => 'supervisi.supervisor.coaching.*', 'icon' => '💬', 'label' => 'Coaching TIRTA'],
+                            ['route' => 'supervisi.rekomendasi.index', 'match' => 'supervisi.rekomendasi.*', 'icon' => '📝', 'label' => 'Catatan & Rekomendasi'],
                             ['route' => 'supervisi.supervisor.hasil.index', 'match' => 'supervisi.supervisor.hasil.*', 'icon' => '✅', 'label' => 'Hasil & Cetak'],
                         ];
                     @endphp
@@ -120,8 +126,11 @@
                     @php
                         $kepMenus = [
                             ['route' => 'supervisi.kepala.dashboard', 'match' => 'supervisi.kepala.dashboard', 'icon' => '📊', 'label' => 'Dashboard Eksekutif'],
+                            ['route' => 'supervisi.program.index', 'match' => 'supervisi.program.*', 'icon' => '📘', 'label' => 'Program Pengawasan'],
                             ['route' => 'supervisi.kepala.performance', 'match' => 'supervisi.kepala.performance', 'icon' => '📈', 'label' => 'Performa Guru'],
                             ['route' => 'supervisi.kepala.jadwal.index', 'match' => 'supervisi.kepala.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
+                            ['route' => 'supervisi.pertemuan.index', 'match' => 'supervisi.pertemuan.*', 'icon' => '📄', 'label' => 'Dokumen Pertemuan'],
+                            ['route' => 'supervisi.rekomendasi.index', 'match' => 'supervisi.rekomendasi.*', 'icon' => '📝', 'label' => 'Catatan & Rekomendasi'],
                             ['route' => 'supervisi.kepala.hasil.index', 'match' => 'supervisi.kepala.hasil.*', 'icon' => '✍️', 'label' => 'Hasil & Pengesahan'],
                             ['route' => 'supervisi.analisis.index', 'match' => 'supervisi.analisis.*', 'icon' => '📈', 'label' => 'Analisis Hasil'],
                         ];

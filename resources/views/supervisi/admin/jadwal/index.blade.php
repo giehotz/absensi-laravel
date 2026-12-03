@@ -250,15 +250,6 @@
             </table>
         </div>
 
-        <div id="generate-score-log-panel" hidden class="border-2 border-black rounded-lg bg-slate-950 text-slate-100 p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2 text-[11px] font-black">
-                <span>📋 Log Proses Generate Penilaian</span>
-                <span id="generate-score-progress" class="text-[#FFD43B]">0 / 0</span>
-            </div>
-            <div id="generate-score-log" aria-live="polite"
-                class="max-h-40 overflow-y-auto font-mono text-[11px] leading-relaxed space-y-1 text-slate-200"></div>
-        </div>
-
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
             <button type="button" id="btn-cancel-generated-global"
                 class="px-3.5 py-2 bg-rose-100 hover:bg-rose-200 text-rose-950 text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
@@ -269,10 +260,6 @@
                     class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-900 text-xs font-black border-2 border-black rounded-lg cursor-pointer">
                     Tutup
                 </button>
-                <button type="button" id="btn-reload-after-generate" hidden
-                    class="px-4 py-2 bg-[#20C997] hover:bg-[#12b886] text-black text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
-                    ✓ Selesai &amp; Muat Ulang
-                </button>
                 <button type="submit" id="btn-submit-generate-penilaian"
                     class="px-4 py-2 bg-[#5294FF] hover:bg-[#3b82f6] text-white text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
                     Generate Penilaian Sekarang
@@ -280,6 +267,45 @@
             </div>
         </div>
     </form>
+</dialog>
+
+<!-- Popup Log Proses Generate Penilaian (Terminal Style: Hitam & Hijau) -->
+<dialog id="dialogGenerateLog" aria-labelledby="generate-log-dialog-title"
+    style="max-width: 680px; width: min(94vw, 680px); background-color: #000000; color: #4ade80;"
+    class="m-auto rounded-xl border-4 border-black p-5 shadow-[6px_6px_0px_0px_#000]">
+    <div class="space-y-4">
+        <div class="flex items-center justify-between gap-3 pb-2" style="border-bottom: 1px solid #14532d;">
+            <h3 id="generate-log-dialog-title" class="font-mono font-black text-sm" style="color: #4ade80;">
+                &gt;_ Log Proses Generate Penilaian
+            </h3>
+            <span id="generate-score-progress" class="font-mono font-black text-xs px-2.5 py-1 rounded"
+                style="background-color: #052e16; color: #4ade80; border: 1px solid #166534;">0 / 0</span>
+        </div>
+
+        <div id="generate-score-log" aria-live="polite"
+            style="background-color: #000000; color: #4ade80; border: 1px solid #14532d;"
+            class="h-72 overflow-y-auto rounded-lg p-3 font-mono text-xs leading-relaxed space-y-1"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top: 1px solid #14532d;">
+            <button type="button" id="btn-cancel-generated-from-log"
+                style="background-color: #450a0a; color: #fecaca; border: 1px solid #dc2626;"
+                class="px-3.5 py-2 text-xs font-black rounded-lg cursor-pointer">
+                ↩️ Batalkan Generate
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-close-generate-log"
+                    style="background-color: #111827; color: #4ade80; border: 1px solid #166534;"
+                    class="px-4 py-2 text-xs font-black rounded-lg cursor-pointer">
+                    Tutup
+                </button>
+                <button type="button" id="btn-reload-after-generate" hidden
+                    style="background-color: #16a34a; color: #000000; border: 1px solid #4ade80;"
+                    class="px-4 py-2 text-xs font-black rounded-lg cursor-pointer">
+                    ✓ Selesai &amp; Muat Ulang
+                </button>
+            </div>
+        </div>
+    </div>
 </dialog>
 @endsection
 
@@ -439,15 +465,17 @@
     updateSelectedCount();
 
     const genDialog = document.getElementById('dialogGeneratePenilaian');
+    const genLogDialog = document.getElementById('dialogGenerateLog');
     const genForm = document.getElementById('form-generate-penilaian');
     const genOpenBtn = document.getElementById('btn-open-generate-penilaian');
     const genCancelBtn = document.getElementById('btn-cancel-generate-penilaian');
     const genGlobalCancelBtn = document.getElementById('btn-cancel-generated-global');
+    const genLogCancelBtn = document.getElementById('btn-cancel-generated-from-log');
+    const genLogCloseBtn = document.getElementById('btn-close-generate-log');
     const genSubmitBtn = document.getElementById('btn-submit-generate-penilaian');
     const genReloadBtn = document.getElementById('btn-reload-after-generate');
     const genBulkInput = document.getElementById('bulk-target-score-input');
     const genBulkApplyBtn = document.getElementById('btn-apply-bulk-target-score');
-    const genLogPanel = document.getElementById('generate-score-log-panel');
     const genLogProgress = document.getElementById('generate-score-progress');
     const genLogList = document.getElementById('generate-score-log');
     const generateUrl = @json(route('supervisi.admin.jadwal.generate-scores'));
@@ -457,23 +485,31 @@
     let isGeneratingScores = false;
     let cancelGenerateRequested = false;
 
+    function openGenerateLogPopup() {
+        if (genDialog?.open) {
+            genDialog.close();
+        }
+        if (genLogDialog && !genLogDialog.open && typeof genLogDialog.showModal === 'function') {
+            genLogDialog.showModal();
+        }
+    }
+
     function appendGenerateLog(text, tone = 'info') {
-        if (!genLogPanel || !genLogList) return;
-        genLogPanel.hidden = false;
+        if (!genLogList) return;
         const line = document.createElement('div');
         const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
-        const toneClass = tone === 'success'
-            ? 'text-emerald-300'
-            : (tone === 'warn' ? 'text-amber-300' : (tone === 'error' ? 'text-rose-300' : 'text-slate-200'));
-        line.className = toneClass;
+        line.style.color = tone === 'warn'
+            ? '#facc15'
+            : (tone === 'error' ? '#f87171' : '#4ade80');
         line.textContent = `[${time}] ${text}`;
         genLogList.appendChild(line);
         genLogList.scrollTop = genLogList.scrollHeight;
     }
 
     async function runGlobalCancelGenerate() {
-        if (!genGlobalCancelBtn) return;
-        genGlobalCancelBtn.disabled = true;
+        if (genGlobalCancelBtn) genGlobalCancelBtn.disabled = true;
+        if (genLogCancelBtn) genLogCancelBtn.disabled = true;
+        openGenerateLogPopup();
         appendGenerateLog('Membatalkan generate secara global dan mengosongkan nilai...', 'warn');
 
         try {
@@ -500,7 +536,8 @@
         } catch (err) {
             appendGenerateLog(`Terjadi kesalahan jaringan saat membatalkan: ${err?.message || err}`, 'error');
         } finally {
-            genGlobalCancelBtn.disabled = false;
+            if (genGlobalCancelBtn) genGlobalCancelBtn.disabled = false;
+            if (genLogCancelBtn) genLogCancelBtn.disabled = false;
         }
     }
 
@@ -517,6 +554,13 @@
         genDialog?.close();
     });
 
+    genLogCloseBtn?.addEventListener('click', () => {
+        if (isGeneratingScores) {
+            cancelGenerateRequested = true;
+        }
+        genLogDialog?.close();
+    });
+
     genReloadBtn?.addEventListener('click', () => {
         window.location.reload();
     });
@@ -529,7 +573,7 @@
         });
     });
 
-    genGlobalCancelBtn?.addEventListener('click', async () => {
+    async function handleGlobalCancelClick() {
         if (isGeneratingScores) {
             cancelGenerateRequested = true;
             appendGenerateLog('Permintaan pembatalan diterima, menghentikan antrean...', 'warn');
@@ -543,7 +587,10 @@
         if (genLogList) genLogList.innerHTML = '';
         if (genLogProgress) genLogProgress.textContent = 'Rollback';
         await runGlobalCancelGenerate();
-    });
+    }
+
+    genGlobalCancelBtn?.addEventListener('click', handleGlobalCancelClick);
+    genLogCancelBtn?.addEventListener('click', handleGlobalCancelClick);
 
     genForm?.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -562,6 +609,9 @@
             .filter((item) => item.target !== '');
 
         if (rows.length === 0) {
+            openGenerateLogPopup();
+            if (genLogList) genLogList.innerHTML = '';
+            if (genLogProgress) genLogProgress.textContent = '0 / 0';
             appendGenerateLog('Isi minimal satu target nilai guru sebelum melakukan generate.', 'error');
             return;
         }
@@ -574,6 +624,7 @@
         if (genReloadBtn) genReloadBtn.hidden = true;
         if (genLogList) genLogList.innerHTML = '';
         if (genLogProgress) genLogProgress.textContent = `0 / ${rows.length}`;
+        openGenerateLogPopup();
         appendGenerateLog(`Memulai generate penilaian & catatan otomatis untuk ${rows.length} guru...`);
 
         let completedCount = 0;
