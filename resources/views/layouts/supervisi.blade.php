@@ -49,8 +49,8 @@
             <!-- Header -->
             <div class="h-20 border-b-4 border-black px-5 flex items-center justify-between bg-[#1E293B] shrink-0">
                 <a href="{{ route('supervisi.dashboard') }}" class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#FFD43B] flex items-center justify-center text-lg font-black shrink-0 shadow-[2px_2px_0px_0px_#000]">
-                        📋
+                    <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#FFD43B] text-black flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                        @include('partials._sidebar-icon', ['name' => 'clipboard', 'sidebarIconClass' => 'w-5 h-5'])
                     </div>
                     <div class="min-w-0">
                         <span class="font-heading font-black text-sm text-white block truncate tracking-tight">SUPERVISI GURU</span>
@@ -85,63 +85,63 @@
                     <div class="px-2 mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Menu Admin</div>
                     @php
                         $adminMenus = [
-                            ['route' => 'supervisi.admin.dashboard', 'match' => 'supervisi.admin.dashboard', 'icon' => '📊', 'label' => 'Dashboard Admin'],
-                            ['route' => 'supervisi.admin.supervisors.index', 'match' => 'supervisi.admin.supervisors.*', 'icon' => '🧑‍🏫', 'label' => 'Tim Supervisor'],
-                            ['route' => 'supervisi.admin.instrumen.index', 'match' => 'supervisi.admin.instrumen.*', 'icon' => '📐', 'label' => 'Instrumen & Aspek'],
-                            ['route' => 'supervisi.admin.jadwal.index', 'match' => 'supervisi.admin.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
-                            ['route' => 'supervisi.admin.coaching.index', 'match' => 'supervisi.admin.coaching.*', 'icon' => '💬', 'label' => 'Coaching TIRTA'],
-                            ['route' => 'supervisi.admin.laporan.index', 'match' => 'supervisi.admin.laporan.*', 'icon' => '📁', 'label' => 'Hasil & Laporan'],
+                            ['route' => 'supervisi.admin.dashboard', 'match' => 'supervisi.admin.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard Admin'],
+                            ['route' => 'supervisi.admin.supervisors.index', 'match' => 'supervisi.admin.supervisors.*', 'icon' => 'users', 'label' => 'Tim Supervisor'],
+                            ['route' => 'supervisi.admin.instrumen.index', 'match' => 'supervisi.admin.instrumen.*', 'icon' => 'ruler', 'label' => 'Instrumen & Aspek'],
+                            ['route' => 'supervisi.admin.jadwal.index', 'match' => 'supervisi.admin.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Supervisi'],
+                            ['route' => 'supervisi.admin.coaching.index', 'match' => 'supervisi.admin.coaching.*', 'icon' => 'chat', 'label' => 'Coaching TIRTA'],
+                            ['route' => 'supervisi.admin.laporan.index', 'match' => 'supervisi.admin.laporan.*', 'icon' => 'folder', 'label' => 'Hasil & Laporan'],
                         ];
                     @endphp
                     @foreach($adminMenus as $m)
                         <a href="{{ route($m['route']) }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition-all {{ request()->routeIs($m['match']) ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800 hover:text-white' }}">
-                            <span>{{ $m['icon'] }}</span><span>{{ $m['label'] }}</span>
+                            @include('partials._sidebar-icon', ['name' => $m['icon']])<span>{{ $m['label'] }}</span>
                         </a>
                     @endforeach
                 @elseif($activeRole === 'supervisor')
                     <div class="px-2 mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Menu Supervisor</div>
                     @php
                         $supMenus = [
-                            ['route' => 'supervisi.supervisor.dashboard', 'match' => 'supervisi.supervisor.dashboard', 'icon' => '📊', 'label' => 'Dashboard'],
-                            ['route' => 'supervisi.supervisor.guru-binaan', 'match' => 'supervisi.supervisor.guru-binaan', 'icon' => '👥', 'label' => 'Guru Binaan'],
-                            ['route' => 'supervisi.supervisor.jadwal.index', 'match' => 'supervisi.supervisor.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Observasi'],
-                            ['route' => 'supervisi.supervisor.coaching.index', 'match' => 'supervisi.supervisor.coaching.*', 'icon' => '💬', 'label' => 'Coaching TIRTA'],
-                            ['route' => 'supervisi.supervisor.hasil.index', 'match' => 'supervisi.supervisor.hasil.*', 'icon' => '✅', 'label' => 'Hasil & Cetak'],
+                            ['route' => 'supervisi.supervisor.dashboard', 'match' => 'supervisi.supervisor.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard'],
+                            ['route' => 'supervisi.supervisor.guru-binaan', 'match' => 'supervisi.supervisor.guru-binaan', 'icon' => 'users', 'label' => 'Guru Binaan'],
+                            ['route' => 'supervisi.supervisor.jadwal.index', 'match' => 'supervisi.supervisor.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Observasi'],
+                            ['route' => 'supervisi.supervisor.coaching.index', 'match' => 'supervisi.supervisor.coaching.*', 'icon' => 'chat', 'label' => 'Coaching TIRTA'],
+                            ['route' => 'supervisi.supervisor.hasil.index', 'match' => 'supervisi.supervisor.hasil.*', 'icon' => 'check', 'label' => 'Hasil & Cetak'],
                         ];
                     @endphp
                     @foreach($supMenus as $m)
                         <a href="{{ route($m['route']) }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition-all {{ request()->routeIs($m['match']) ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800 hover:text-white' }}">
-                            <span>{{ $m['icon'] }}</span><span>{{ $m['label'] }}</span>
+                            @include('partials._sidebar-icon', ['name' => $m['icon']])<span>{{ $m['label'] }}</span>
                         </a>
                     @endforeach
                 @elseif($activeRole === 'kepala')
                     <div class="px-2 mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Menu Kepala Madrasah</div>
                     @php
                         $kepMenus = [
-                            ['route' => 'supervisi.kepala.dashboard', 'match' => 'supervisi.kepala.dashboard', 'icon' => '📊', 'label' => 'Dashboard Eksekutif'],
-                            ['route' => 'supervisi.kepala.performance', 'match' => 'supervisi.kepala.performance', 'icon' => '📈', 'label' => 'Performa Guru'],
-                            ['route' => 'supervisi.kepala.jadwal.index', 'match' => 'supervisi.kepala.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
-                            ['route' => 'supervisi.kepala.hasil.index', 'match' => 'supervisi.kepala.hasil.*', 'icon' => '✍️', 'label' => 'Hasil & Pengesahan'],
+                            ['route' => 'supervisi.kepala.dashboard', 'match' => 'supervisi.kepala.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard Eksekutif'],
+                            ['route' => 'supervisi.kepala.performance', 'match' => 'supervisi.kepala.performance', 'icon' => 'chart', 'label' => 'Performa Guru'],
+                            ['route' => 'supervisi.kepala.jadwal.index', 'match' => 'supervisi.kepala.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Supervisi'],
+                            ['route' => 'supervisi.kepala.hasil.index', 'match' => 'supervisi.kepala.hasil.*', 'icon' => 'pencil', 'label' => 'Hasil & Pengesahan'],
                         ];
                     @endphp
                     @foreach($kepMenus as $m)
                         <a href="{{ route($m['route']) }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition-all {{ request()->routeIs($m['match']) ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800 hover:text-white' }}">
-                            <span>{{ $m['icon'] }}</span><span>{{ $m['label'] }}</span>
+                            @include('partials._sidebar-icon', ['name' => $m['icon']])<span>{{ $m['label'] }}</span>
                         </a>
                     @endforeach
                 @else
                     <div class="px-2 mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Menu Guru</div>
                     @php
                         $guruMenus = [
-                            ['route' => 'supervisi.guru.dashboard', 'match' => 'supervisi.guru.dashboard', 'icon' => '📊', 'label' => 'Dashboard Saya'],
-                            ['route' => 'supervisi.guru.jadwal.index', 'match' => 'supervisi.guru.jadwal.*', 'icon' => '📅', 'label' => 'Jadwal Supervisi'],
-                            ['route' => 'supervisi.guru.dokumen-ajar.index', 'match' => 'supervisi.guru.dokumen-ajar.*', 'icon' => '📂', 'label' => 'Perangkat Ajar'],
-                            ['route' => 'supervisi.guru.hasil.index', 'match' => 'supervisi.guru.hasil.*', 'icon' => '🏆', 'label' => 'Hasil & TTD Digital'],
+                            ['route' => 'supervisi.guru.dashboard', 'match' => 'supervisi.guru.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard Saya'],
+                            ['route' => 'supervisi.guru.jadwal.index', 'match' => 'supervisi.guru.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Supervisi'],
+                            ['route' => 'supervisi.guru.dokumen-ajar.index', 'match' => 'supervisi.guru.dokumen-ajar.*', 'icon' => 'folder', 'label' => 'Perangkat Ajar'],
+                            ['route' => 'supervisi.guru.hasil.index', 'match' => 'supervisi.guru.hasil.*', 'icon' => 'award', 'label' => 'Hasil & TTD Digital'],
                         ];
                     @endphp
                     @foreach($guruMenus as $m)
                         <a href="{{ route($m['route']) }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition-all {{ request()->routeIs($m['match']) ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800 hover:text-white' }}">
-                            <span>{{ $m['icon'] }}</span><span>{{ $m['label'] }}</span>
+                            @include('partials._sidebar-icon', ['name' => $m['icon']])<span>{{ $m['label'] }}</span>
                         </a>
                     @endforeach
                 @endif
@@ -150,11 +150,11 @@
                     <div class="px-2 mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Portal Utama</div>
                     @if(Auth::user()->isAdmin() || Auth::user()->isKepala())
                         <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white">
-                            <span>←</span><span>Kembali ke Panel Induk</span>
+                            @include('partials._sidebar-icon', ['name' => 'arrow-left', 'sidebarIconClass' => 'w-4 h-4 shrink-0 text-[#FFD43B]'])<span>Kembali ke Panel Induk</span>
                         </a>
                     @elseif(Auth::user()->isGuru())
                         <a href="{{ route('guru.dashboard') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white">
-                            <span>←</span><span>Kembali ke Panel Guru</span>
+                            @include('partials._sidebar-icon', ['name' => 'arrow-left', 'sidebarIconClass' => 'w-4 h-4 shrink-0 text-[#FFD43B]'])<span>Kembali ke Panel Guru</span>
                         </a>
                     @endif
                 </div>

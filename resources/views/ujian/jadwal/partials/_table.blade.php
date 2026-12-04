@@ -157,7 +157,7 @@
                                         class="px-2 py-1 bg-[#FFD43B] hover:bg-yellow-400 text-black rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer">
                                     Edit
                                 </button>
-                                <form action="{{ route('ujian.jadwal.destroy', $j) }}" method="POST" onsubmit="return confirm('Hapus slot jadwal ini?')">
+                                <form action="{{ route('ujian.jadwal.destroy', $j) }}" method="POST" data-confirm="Hapus slot jadwal ini?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="px-2 py-1 bg-[#FF6B6B] hover:bg-red-400 text-white rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer">

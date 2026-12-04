@@ -104,8 +104,8 @@
             <div class="col-span-2">
                 <div class="text-xs font-bold uppercase tracking-wide text-slate-600">Kelas Tujuan</div>
                 <div class="flex flex-wrap gap-1.5 mt-1">
-                    @forelse($targetClasses as $class)
-                        <span class="px-2 py-0.5 border border-black rounded bg-[#F8FAFC] text-slate-900 text-xs font-bold">{{ $class->name }}</span>
+                    @forelse($targetClasses as $targetClass)
+                        <span class="px-2 py-0.5 border border-black rounded bg-[#F8FAFC] text-slate-900 text-xs font-bold">{{ $targetClass->name }}</span>
                     @empty
                         <span class="text-xs text-slate-600">Belum ada kelas tujuan.</span>
                     @endforelse
@@ -122,7 +122,7 @@
                 </div>
                 @if(! $bank->is_questions_ready && $canManage)
                     <form action="{{ route('cbt.manage.bank-soal.publish', $bank) }}" method="POST"
-                          onsubmit="return confirm('Publikasikan bank soal ini? Pastikan seluruh butir sudah final.');">
+                          data-confirm="Publikasikan bank soal ini? Pastikan seluruh butir sudah final." data-confirm-title="Publikasikan Bank Soal" data-confirm-ok="Ya, Publikasikan" data-confirm-tone="success">
                         @csrf
                         <button type="submit" class="{{ $interactiveBtn }} bg-[#D3F9D8] hover:bg-[#b2f2bb] text-slate-900 px-4 py-2 text-xs shadow-[2px_2px_0px_0px_#000]">
                             Publikasikan Bank Soal
@@ -232,7 +232,7 @@
                                     Edit
                                 </a>
                                 <form action="{{ route('cbt.manage.bank-soal.questions.destroy', [$bank, $question]) }}" method="POST"
-                                      onsubmit="return confirm('Hapus soal ini beserta media dan kunci jawabannya?');">
+                                      data-confirm="Hapus soal ini beserta media dan kunci jawabannya?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit"

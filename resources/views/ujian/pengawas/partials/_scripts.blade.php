@@ -333,7 +333,7 @@
     function submitBulkLevels(levels) {
         const checked = document.querySelectorAll('.teacher-check:checked');
         if (checked.length === 0) {
-            alert('Pilih setidaknya satu guru dengan mencentang checkbox terlebih dahulu.');
+            neoAlert('Pilih setidaknya satu guru dengan mencentang checkbox terlebih dahulu.');
             return;
         }
 
@@ -355,14 +355,14 @@
         form.submit();
     }
 
-    function submitBulkDelete() {
+    async function submitBulkDelete() {
         const checked = document.querySelectorAll('.teacher-check:checked');
         if (checked.length === 0) {
-            alert('Pilih setidaknya satu guru yang pemetaannya hendak dihapus.');
+            neoAlert('Pilih setidaknya satu guru yang pemetaannya hendak dihapus.');
             return;
         }
 
-        if (!confirm('Hapus pemetaan kelompok kelas untuk guru-guru terpilih?')) {
+        if (!await neoConfirm({ text: 'Hapus pemetaan kelompok kelas untuk guru-guru terpilih?', tone: 'danger' })) {
             return;
         }
 

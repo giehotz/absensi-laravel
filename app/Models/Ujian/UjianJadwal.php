@@ -42,10 +42,31 @@ class UjianJadwal extends Model
             }
         });
 
-        static::updated(function (UjianJadwal $jadwal): void {
-            if ($jadwal->wasChanged(['tanggal_ujian', 'jam_mulai', 'jam_selesai', 'durasi_menit', 'sesi_ke', 'metode_ujian'])) {
-                app(UjianJadwalSyncService::class)->syncToLinkedCbtSchedule($jadwal);
+        static::created(function (UjianJadwal $jadwal): void {
+            if ($jadwal->metode_ujian === 'cbt') {
+                app(UjianJadwalSyncService::class)->syncFromUjianJadwal($jadwal);
             }
+        });
+
+        static::updated(function (UjianJadwal $jadwal): void {
+            if ($jadwal->wasChanged(['ujian_periode_id', 'tanggal_ujian', 'jam_mulai', 'jam_selesai', 'durasi_menit', 'sesi_ke', 'metode_ujian'])) {
+                app(UjianJadwalSyncService::class)->syncFromUjianJadwal($jadwal);
+            }
+        });
+
+        static::deleting(function (UjianJadwal $jadwal): bool {
+            $linked = $jadwal->cbtSchedule()->first();
+            if (! $linked) {
+                return true;
+            }
+
+            if ($linked->studentDurations()->exists()) {
+                return false;
+            }
+
+            $linked->delete();
+
+            return true;
         });
     }
 

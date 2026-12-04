@@ -35,6 +35,8 @@ class CbtStudentDuration extends Model
         'elapsed_seconds',
         'started_at',
         'finished_at',
+        'receipt_code',
+        'receipt_hash',
         'reset_mode',
     ];
 

@@ -109,7 +109,7 @@
                                         <a href="{{ route('cbt.manage.bank-soal.edit', $bank) }}"
                                            class="neo-btn bg-white px-3 py-1.5 text-xs">Edit</a>
                                         <form action="{{ route('cbt.manage.bank-soal.destroy', $bank) }}" method="POST"
-                                              onsubmit="return confirm('Hapus bank soal {{ $bank->bank_code }} beserta seluruh soal dan medianya?');">
+                                              data-confirm="Hapus bank soal {{ $bank->bank_code }} beserta seluruh soal dan medianya?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="neo-btn bg-[#FF6B6B] text-white px-3 py-1.5 text-xs">Hapus</button>

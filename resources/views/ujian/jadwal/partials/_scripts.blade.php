@@ -306,11 +306,11 @@
         const sourceLvl = document.getElementById('sync_source_level').value;
         const targetBoxes = Array.from(document.querySelectorAll('.sync-target-cb:checked')).map(cb => cb.value);
         if (!sourceLvl) {
-            alert('Pilih tingkat sumber terlebih dahulu.');
+            neoAlert('Pilih tingkat sumber terlebih dahulu.');
             return;
         }
         if (targetBoxes.length === 0) {
-            alert('Pilih minimal 1 tingkat sasaran.');
+            neoAlert('Pilih minimal 1 tingkat sasaran.');
             return;
         }
 
@@ -369,7 +369,7 @@
             });
         } catch (err) {
             notice.classList.add('hidden');
-            alert('Gagal memuat data preview: ' + err.message);
+            neoAlert('Gagal memuat data preview: ' + err.message, 'error');
         }
     }
 

@@ -115,21 +115,25 @@
                             <td class="p-2.5 border-r border-black font-bold">{{ $cj->nama_mapel }}</td>
                             <td class="p-2.5 border-r border-black">{{ $cj->target_kelas }}</td>
                             <td class="p-2.5 border-r border-black">
-                                @if($cj->cbtSchedule)
-                                    <span class="px-2 py-0.5 bg-[#20C997] text-black border border-black rounded font-black text-[10px]">
-                                        CBT Siap: {{ $cj->cbtSchedule->questionBank?->bank_code ?? '-' }}
+                                @if($cj->cbtSchedule && $cj->cbtSchedule->cbt_question_bank_id)
+                                    <span class="px-2 py-0.5 {{ $cj->cbtSchedule->is_active ? 'bg-[#20C997] text-black' : 'bg-slate-200 text-slate-800' }} border border-black rounded font-black text-[10px]">
+                                        {{ $cj->cbtSchedule->is_active ? 'Aktif' : 'Siap (Nonaktif)' }}: {{ $cj->cbtSchedule->questionBank?->bank_code ?? '-' }}
                                     </span>
                                 @else
                                     <span class="px-2 py-0.5 bg-[#FFF3BF] text-amber-950 border border-black rounded font-black text-[10px]">
-                                        Belum Pilih Bank Soal
+                                        Menunggu Bank Soal
                                     </span>
                                 @endif
                             </td>
                             <td class="p-2.5 text-center whitespace-nowrap">
                                 @if($cj->cbtSchedule)
-                                    <a href="{{ route('cbt.manage.jadwal.edit', $cj->cbtSchedule) }}" class="px-2.5 py-1 bg-[#FFD43B] border border-black rounded font-black text-[10px]">Edit CBT</a>
-                                    <a href="{{ route('cbt.manage.monitoring.index', ['cbt_schedule_id' => $cj->cbtSchedule->id]) }}" class="px-2.5 py-1 bg-[#20C997] border border-black rounded font-black text-[10px]">Monitoring</a>
-                                    <a href="{{ route('cbt.manage.nilai.index', ['cbt_schedule_id' => $cj->cbtSchedule->id]) }}" class="px-2.5 py-1 bg-white border border-black rounded font-black text-[10px]">Nilai</a>
+                                    <a href="{{ route('cbt.manage.jadwal.edit', $cj->cbtSchedule) }}" class="px-2.5 py-1 bg-[#FFD43B] border border-black rounded font-black text-[10px]">
+                                        {{ $cj->cbtSchedule->cbt_question_bank_id ? 'Edit CBT' : 'Pilih Bank Soal' }}
+                                    </a>
+                                    @if($cj->cbtSchedule->cbt_question_bank_id)
+                                        <a href="{{ route('cbt.manage.monitoring.index', ['cbt_schedule_id' => $cj->cbtSchedule->id]) }}" class="px-2.5 py-1 bg-[#20C997] border border-black rounded font-black text-[10px]">Monitoring</a>
+                                        <a href="{{ route('cbt.manage.nilai.index', ['cbt_schedule_id' => $cj->cbtSchedule->id]) }}" class="px-2.5 py-1 bg-white border border-black rounded font-black text-[10px]">Nilai</a>
+                                    @endif
                                 @else
                                     <a href="{{ route('cbt.manage.jadwal.create', ['ujian_jadwal_id' => $cj->id]) }}" class="px-3 py-1 bg-[#5294FF] text-white border border-black rounded font-black text-[10px]">
                                         Pilih Bank Soal &amp; Aktifkan

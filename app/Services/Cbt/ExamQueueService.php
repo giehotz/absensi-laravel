@@ -48,7 +48,10 @@ class ExamQueueService
                     ->delete();
             }
 
-            $bank = $schedule->questionBank()->firstOrFail();
+            $bank = $schedule->cbt_question_bank_id ? $schedule->questionBank()->first() : null;
+            if (! $bank) {
+                abort(422, 'Jadwal ujian CBT belum memiliki Bank Soal yang ditetapkan.');
+            }
 
             $questionsByType = CbtQuestion::query()
                 ->where('cbt_question_bank_id', $bank->id)

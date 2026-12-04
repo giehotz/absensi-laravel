@@ -457,6 +457,10 @@ class JadwalUjianController extends Controller
 
     public function destroy(UjianJadwal $jadwal): RedirectResponse
     {
+        if ($jadwal->cbtSchedule?->studentDurations()->exists()) {
+            return back()->with('error', 'Jadwal Ujian tidak dapat dihapus karena sudah ada peserta yang mengerjakan CBT.');
+        }
+
         $jadwal->delete();
 
         return back()->with('success', 'Jadwal Ujian berhasil dihapus.');

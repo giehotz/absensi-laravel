@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('vendor/katex/katex.min.css') }}">
     <script defer src="{{ asset('vendor/katex/katex.min.js') }}"></script>
     <script defer src="{{ asset('vendor/katex/contrib/auto-render.min.js') }}"></script>
+    <script src="{{ asset('vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
     <style>
         .cbt-prose img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.5rem 0; }
         .cbt-prose table { border-collapse: collapse; margin: 0.5rem 0; }
@@ -29,8 +30,8 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 <!-- Save Indicator -->
-                <span id="saveStatusBadge" class="px-2.5 py-1 rounded border border-white/30 bg-slate-800 text-[11px] font-bold">
-                    ✓ Tersimpan
+                <span id="saveStatusBadge" class="px-2.5 py-1 rounded border-2 border-black bg-[#20C997] text-black text-[11px] font-black shadow-[2px_2px_0px_0px_#000]">
+                    ✓ Tersimpan di server
                 </span>
 
                 <!-- Font Zoom -->
@@ -115,13 +116,20 @@
 
     <script>
         const TOTAL_QUESTIONS = {{ (int) $totalQuestions }};
+        const SCHEDULE_ID = {{ (int) $schedule->id }};
+        const STUDENT_ID = {{ (int) $student->id }};
+        const SESSION_STARTED_AT = @json($duration->started_at?->toIso8601String() ?? 'init');
+        const SERVER_ANSWERED_COUNT = {{ (int) ($serverAnsweredCount ?? 0) }};
         const RESET_LOGIN_LOCK = {{ $schedule->reset_login_lock ? 'true' : 'false' }};
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
         const URL_QUESTION_BASE = @json(url('/cbt/siswa/ujian/'.$schedule->id.'/question'));
         const URL_SAVE_ANSWER = @json(route('cbt.siswa.ujian.answer', $schedule));
+        const URL_SYNC_ANSWERS = @json(route('cbt.siswa.ujian.sync-answers', $schedule));
         const URL_LEAVE = @json(route('cbt.siswa.ujian.leave', $schedule));
         const URL_FINISH = @json(route('cbt.siswa.ujian.finish', $schedule));
         const URL_KONFIRMASI = @json(route('cbt.siswa.ujian.konfirmasi', $schedule));
+        const STORAGE_PREFIX = `cbt_exam_answers_${SCHEDULE_ID}_${STUDENT_ID}_`;
+        const STORAGE_KEY = `${STORAGE_PREFIX}${SESSION_STARTED_AT}`;
 
         let currentAlias = 1;
         let currentQuestion = null;
@@ -131,6 +139,10 @@
         let fontSizePx = 16;
         let saveDebounceTimer = null;
         let isFinishing = false;
+        let isSyncing = false;
+        let needsResync = false;
+        let syncStopped = false;
+        let memoryFallbackStore = {};
 
         const TYPE_LABELS = {
             1: 'Pilihan Ganda',
@@ -193,13 +205,83 @@
             }
         }
 
-        function setSaveStatus(text, isError = false) {
+        function readLocalStore() {
+            try {
+                const raw = window.localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (_) {
+                return memoryFallbackStore;
+            }
+        }
+
+        function writeLocalStore(store) {
+            memoryFallbackStore = store;
+            try {
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+            } catch (_) {
+                // Fallback ke memoryFallbackStore jika localStorage diblokir/penuh
+            }
+        }
+
+        function clearStaleResetCaches() {
+            try {
+                const keysToRemove = [];
+                for (let i = 0; i < window.localStorage.length; i++) {
+                    const key = window.localStorage.key(i);
+                    if (key && key.startsWith(STORAGE_PREFIX) && key !== STORAGE_KEY) {
+                        keysToRemove.push(key);
+                    }
+                }
+                if (SERVER_ANSWERED_COUNT === 0) {
+                    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+                } else {
+                    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+                }
+            } catch (_) {
+                // Abaikan jika localStorage tidak tersedia
+            }
+        }
+
+        function clearCurrentLocalStore() {
+            memoryFallbackStore = {};
+            try {
+                window.localStorage.removeItem(STORAGE_KEY);
+            } catch (_) {}
+        }
+
+        function getPendingEntries() {
+            const store = readLocalStore();
+            return Object.values(store).filter((entry) => entry && entry.status === 'pending');
+        }
+
+        function getClientAnsweredIds() {
+            const store = readLocalStore();
+            return Object.values(store)
+                .filter((entry) => entry && entry.answer !== null && entry.answer !== undefined)
+                .map((entry) => Number(entry.student_question_id))
+                .filter((id) => Number.isInteger(id) && id > 0);
+        }
+
+        function setSaveStatus(text, state = 'synced') {
             const el = document.getElementById('saveStatusBadge');
             if (!el) return;
             el.textContent = text;
-            el.className = isError
-                ? 'px-2.5 py-1 rounded border border-black bg-[#FF6B6B] text-white text-[11px] font-bold'
-                : 'px-2.5 py-1 rounded border border-white/30 bg-slate-800 text-[11px] font-bold';
+            const styles = {
+                synced: 'px-2.5 py-1 rounded border-2 border-black bg-[#20C997] text-black text-[11px] font-black shadow-[2px_2px_0px_0px_#000]',
+                local: 'px-2.5 py-1 rounded border-2 border-black bg-[#FFD43B] text-black text-[11px] font-black shadow-[2px_2px_0px_0px_#000]',
+                syncing: 'px-2.5 py-1 rounded border-2 border-black bg-[#5294FF] text-white text-[11px] font-black shadow-[2px_2px_0px_0px_#000]',
+                error: 'px-2.5 py-1 rounded border-2 border-black bg-[#FF6B6B] text-white text-[11px] font-black shadow-[2px_2px_0px_0px_#000]',
+            };
+            el.className = styles[state] || styles.synced;
+        }
+
+        function refreshSaveBadgeFromStore() {
+            const pendingCount = getPendingEntries().length;
+            if (pendingCount > 0) {
+                setSaveStatus(`📱 Tersimpan di perangkat (${pendingCount})`, 'local');
+            } else {
+                setSaveStatus('✓ Tersimpan di server', 'synced');
+            }
         }
 
         async function loadQuestion(aliasNumber) {
@@ -209,6 +291,7 @@
                 });
                 const data = await res.json();
                 if (res.status === 423 || data.locked) {
+                    syncStopped = true;
                     window.location.href = URL_KONFIRMASI;
                     return;
                 }
@@ -218,15 +301,37 @@
 
                 currentAlias = data.question.alias_number;
                 currentQuestion = data.question;
+
+                // Pertahankan jawaban lokal yang belum tersinkron agar tidak tertimpa saat navigasi/reload
+                const localStore = readLocalStore();
+                const localEntry = localStore[String(currentQuestion.student_question_id)];
+                if (localEntry && localEntry.status === 'pending') {
+                    currentQuestion.student_answer = localEntry.answer;
+                    currentQuestion.is_doubtful = Boolean(localEntry.is_doubtful);
+                }
+
+                const mergedGrid = (data.modal_grid || []).map((item) => {
+                    const pendingMatch = Object.values(localStore).find(
+                        (e) => e && e.status === 'pending' && Number(e.alias_number) === Number(item.alias_number)
+                    );
+                    if (!pendingMatch) return item;
+                    return {
+                        ...item,
+                        answered: pendingMatch.answer !== null && pendingMatch.answer !== undefined,
+                        is_doubtful: Boolean(pendingMatch.is_doubtful),
+                    };
+                });
+
                 remainingSeconds = data.timer.remaining_seconds;
                 minFinishSeconds = data.timer.min_finish_seconds;
                 totalExamSeconds = data.timer.total_seconds;
                 refreshTimerUI();
 
                 renderCurrentQuestion();
-                renderModalGrid(data.modal_grid);
+                renderModalGrid(mergedGrid);
+                refreshSaveBadgeFromStore();
             } catch (err) {
-                setSaveStatus('⚠️ ' + err.message, true);
+                setSaveStatus('⚠️ ' + err.message, 'error');
             }
         }
 
@@ -592,19 +697,50 @@
             });
         }
 
-        function scheduleDebouncedSave() {
-            setSaveStatus('⏳ Menyimpan...');
-            clearTimeout(saveDebounceTimer);
-            saveDebounceTimer = setTimeout(() => saveAnswerNow(), 800);
+        function persistCurrentToDevice() {
+            if (!currentQuestion) return;
+            const store = readLocalStore();
+            const qId = String(currentQuestion.student_question_id);
+            store[qId] = {
+                student_question_id: Number(currentQuestion.student_question_id),
+                alias_number: Number(currentQuestion.alias_number),
+                answer: currentQuestion.student_answer,
+                is_doubtful: Boolean(currentQuestion.is_doubtful),
+                client_seq: Date.now(),
+                status: 'pending',
+                server_receipt: null,
+            };
+            writeLocalStore(store);
+            refreshSaveBadgeFromStore();
         }
 
-        async function saveAnswerNow() {
-            if (!currentQuestion) return;
+        function scheduleDebouncedSave() {
+            persistCurrentToDevice();
             clearTimeout(saveDebounceTimer);
-            setSaveStatus('⏳ Menyimpan...');
+            saveDebounceTimer = setTimeout(() => flushPendingAnswers(false), 600);
+        }
+
+        async function flushPendingAnswers(isFinalFlush = false) {
+            if (syncStopped) return false;
+            clearTimeout(saveDebounceTimer);
+
+            const pending = getPendingEntries();
+            if (pending.length === 0) {
+                refreshSaveBadgeFromStore();
+                return true;
+            }
+
+            if (isSyncing) {
+                needsResync = true;
+                return false;
+            }
+
+            isSyncing = true;
+            setSaveStatus(`⏳ Mengirim ke server (${pending.length})...`, 'syncing');
 
             try {
-                const res = await fetch(URL_SAVE_ANSWER, {
+                const batch = pending.slice(0, 100);
+                const res = await fetch(URL_SYNC_ANSWERS, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -612,21 +748,63 @@
                         'X-CSRF-TOKEN': CSRF_TOKEN,
                     },
                     body: JSON.stringify({
-                        student_question_id: currentQuestion.student_question_id,
-                        answer: currentQuestion.student_answer,
-                        is_doubtful: Boolean(currentQuestion.is_doubtful),
+                        answers: batch.map((item) => ({
+                            student_question_id: item.student_question_id,
+                            answer: item.answer,
+                            is_doubtful: Boolean(item.is_doubtful),
+                            client_seq: item.client_seq,
+                        })),
+                        final_flush: Boolean(isFinalFlush),
                     }),
                 });
                 const data = await res.json();
+
                 if (res.status === 423 || data.locked) {
+                    syncStopped = true;
                     window.location.href = URL_KONFIRMASI;
-                    return;
+                    return false;
                 }
-                if (!res.ok || !data.ok) throw new Error(data.message || 'Gagal menyimpan');
-                setSaveStatus('✓ Tersimpan');
+
+                if (data.time_up || res.status === 403) {
+                    syncStopped = true;
+                    setSaveStatus('⚠️ ' + (data.message || 'Sesi ujian berakhir'), 'error');
+                    return false;
+                }
+
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.message || 'Gagal sinkronisasi jawaban');
+                }
+
+                const store = readLocalStore();
+                (data.receipts || []).forEach((receipt) => {
+                    const key = String(receipt.student_question_id);
+                    const existing = store[key];
+                    if (existing && Number(existing.client_seq) === Number(receipt.client_seq)) {
+                        existing.status = 'synced';
+                        existing.server_receipt = receipt.server_receipt;
+                        existing.synced_at = receipt.synced_at;
+                    }
+                });
+                writeLocalStore(store);
+
+                refreshSaveBadgeFromStore();
+                return getPendingEntries().length === 0;
             } catch (err) {
-                setSaveStatus('⚠️ Gagal simpan, coba lagi', true);
+                const count = getPendingEntries().length;
+                setSaveStatus(`⚠️ Gagal kirim — tersimpan di perangkat (${count})`, 'error');
+                return false;
+            } finally {
+                isSyncing = false;
+                if (needsResync && !syncStopped) {
+                    needsResync = false;
+                    await flushPendingAnswers(isFinalFlush);
+                }
             }
+        }
+
+        async function saveAnswerNow() {
+            persistCurrentToDevice();
+            return await flushPendingAnswers(false);
         }
 
         function toggleDoubtful() {
@@ -636,7 +814,14 @@
         }
 
         async function jumpToQuestion(aliasNum) {
-            await saveAnswerNow();
+            if (currentQuestion) {
+                const store = readLocalStore();
+                const existing = store[String(currentQuestion.student_question_id)];
+                if (!existing || existing.status === 'pending') {
+                    persistCurrentToDevice();
+                }
+            }
+            flushPendingAnswers(false);
             await loadQuestion(aliasNum);
         }
 
@@ -649,18 +834,42 @@
         }
 
         async function confirmFinishExam() {
-            if (!confirm('Apakah Anda yakin ingin mengakhiri dan mengumpulkan ujian ini?')) return;
-            await executeFinish();
+            const ok = await neoConfirm({
+                title: 'Akhiri Ujian?',
+                text: 'Apakah Anda yakin ingin mengakhiri dan mengumpulkan ujian ini?',
+                confirmText: 'Ya, Kumpulkan Ujian',
+                tone: 'success',
+            });
+            if (!ok) return;
+            await executeFinish(false);
         }
 
         async function autoFinishOnTimeUp() {
-            await executeFinish();
+            await executeFinish(true);
         }
 
-        async function executeFinish() {
+        async function executeFinish(isTimeUp = false) {
             if (isFinishing) return;
             isFinishing = true;
-            await saveAnswerNow();
+
+            if (currentQuestion) {
+                const store = readLocalStore();
+                const existing = store[String(currentQuestion.student_question_id)];
+                if (existing && existing.status === 'pending') {
+                    await flushPendingAnswers(isTimeUp);
+                }
+            }
+
+            if (getPendingEntries().length > 0) {
+                await flushPendingAnswers(isTimeUp);
+            }
+
+            const remainingPending = getPendingEntries().length;
+            if (!isTimeUp && remainingPending > 0) {
+                isFinishing = false;
+                neoAlert(`Masih ada ${remainingPending} jawaban tersimpan di perangkat yang belum diterima server. Tunggu hingga status menjadi "Tersimpan di server".`, 'warning', 'Menunggu Sinkronisasi');
+                return;
+            }
 
             try {
                 const res = await fetch(URL_FINISH, {
@@ -670,20 +879,43 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': CSRF_TOKEN,
                     },
-                    body: JSON.stringify({}),
+                    body: JSON.stringify({
+                        pending_count: remainingPending,
+                        client_answered_ids: getClientAnsweredIds(),
+                        force_on_time_up: Boolean(isTimeUp),
+                    }),
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) {
                     isFinishing = false;
-                    alert(data.message || 'Belum dapat menyelesaikan ujian.');
+                    if (data.unsynced) {
+                        await flushPendingAnswers(isTimeUp);
+                    }
+                    neoAlert(data.message || 'Belum dapat menyelesaikan ujian.', 'warning');
                     return;
                 }
+                clearCurrentLocalStore();
                 window.location.href = data.redirect_url;
             } catch (err) {
                 isFinishing = false;
-                alert('Terjadi kesalahan jaringan saat menyelesaikan ujian.');
+                neoAlert('Terjadi kesalahan jaringan saat menyelesaikan ujian.', 'error');
             }
         }
+
+        // Sinkronisasi berkala setiap 4 detik & otomatis saat koneksi kembali online
+        setInterval(() => {
+            if (!syncStopped && !isFinishing && getPendingEntries().length > 0) {
+                flushPendingAnswers(false);
+            }
+        }, 4000);
+
+        window.addEventListener('online', () => {
+            if (!syncStopped && getPendingEntries().length > 0) {
+                flushPendingAnswers(false);
+            }
+        });
+
+        clearStaleResetCaches();
 
         // Anti-cheat visibilitychange
         if (RESET_LOGIN_LOCK) {
@@ -710,5 +942,6 @@
             loadQuestion(1);
         });
     </script>
+    @include('partials._neo-dialogs')
 </body>
 </html>

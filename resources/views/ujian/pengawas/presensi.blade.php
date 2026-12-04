@@ -353,8 +353,8 @@
                                                 <span>•</span>
                                                 <form action="{{ route('ujian.administrasi.berita-acara.verifikasi', $ba->id) }}" method="POST" class="inline">
                                                     @csrf
-                                                    <button type="submit" 
-                                                            onclick="return confirm('Verifikasi dan kunci Berita Acara ini?')"
+                                                    <button type="submit"
+                                                            data-confirm="Verifikasi dan kunci Berita Acara ini?" data-confirm-tone="success" data-confirm-ok="Ya, Verifikasi"
                                                             class="text-[10px] font-black text-emerald-700 hover:underline cursor-pointer">
                                                         Verifikasi
                                                     </button>

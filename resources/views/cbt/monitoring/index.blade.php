@@ -335,9 +335,13 @@
 
         if (confirmDialog && typeof confirmDialog.showModal === 'function') {
             confirmDialog.showModal();
-        } else if (confirm(`${title}\n\n${desc}`)) {
-            actionInput.value = action;
-            form.submit();
+        } else {
+            neoConfirm({ title: title || 'Konfirmasi Aksi', text: desc || '', tone: 'warning' }).then((ok) => {
+                if (ok) {
+                    actionInput.value = action;
+                    form.submit();
+                }
+            });
         }
     }
 

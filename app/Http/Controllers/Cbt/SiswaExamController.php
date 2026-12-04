@@ -196,18 +196,29 @@ class SiswaExamController extends Controller
             ->count();
 
         $timer = $this->timerService->checkTimer($schedule, $duration);
+        $serverAnsweredCount = CbtStudentQuestion::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->where('student_id', $student->id)
+            ->get()
+            ->filter(fn (CbtStudentQuestion $sq): bool => $this->hasStudentAnswer($sq->student_answer))
+            ->count();
 
         return view('cbt.siswa.ujian', compact(
             'schedule',
             'student',
             'duration',
             'totalQuestions',
+            'serverAnsweredCount',
             'timer'
         ));
     }
 
     public function loadQuestion(Request $request, CbtSchedule $schedule, int $aliasNumber): JsonResponse
     {
+        if (! $schedule->cbt_question_bank_id) {
+            return response()->json(['ok' => false, 'message' => 'Bank soal untuk jadwal ini belum ditetapkan.'], 422);
+        }
+
         $student = $this->resolveStudent($request);
         $duration = CbtStudentDuration::query()
             ->where('cbt_schedule_id', $schedule->id)
@@ -292,8 +303,9 @@ class SiswaExamController extends Controller
             return response()->json(['ok' => false, 'locked' => true, 'message' => 'Sesi terkunci.'], 423);
         }
 
+        $graceSeconds = $request->boolean('final_flush') ? 15 : 0;
         $timer = $this->timerService->checkTimer($schedule, $duration);
-        if ($this->isExamTimeExpired($schedule, $timer)) {
+        if ($this->isExamTimeExpired($schedule, $timer, $graceSeconds, $duration)) {
             return response()->json(['ok' => false, 'time_up' => true, 'message' => 'Waktu pengerjaan ujian telah habis.'], 403);
         }
 
@@ -301,6 +313,7 @@ class SiswaExamController extends Controller
             'student_question_id' => ['required', 'integer'],
             'answer' => ['nullable', 'array'],
             'is_doubtful' => ['nullable', 'boolean'],
+            'client_seq' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $studentQuestion = CbtStudentQuestion::query()
@@ -309,19 +322,16 @@ class SiswaExamController extends Controller
             ->where('student_id', $student->id)
             ->firstOrFail();
 
-        $answerPayload = $validated['answer'] ?? null;
-        if ($answerPayload === []) {
-            $answerPayload = null;
-        }
+        $result = $this->persistSingleAnswer(
+            $studentQuestion,
+            $validated['answer'] ?? null,
+            array_key_exists('is_doubtful', $validated) ? (bool) $validated['is_doubtful'] : null,
+            isset($validated['client_seq']) ? (int) $validated['client_seq'] : null
+        );
 
-        if ($answerPayload !== null && strlen((string) json_encode($answerPayload)) > 65535) {
-            return response()->json(['ok' => false, 'message' => 'Ukuran jawaban melebihi batas.'], 422);
+        if (! $result['ok']) {
+            return response()->json(['ok' => false, 'message' => $result['message']], 422);
         }
-
-        $studentQuestion->update([
-            'student_answer' => $answerPayload,
-            'is_doubtful' => (bool) ($validated['is_doubtful'] ?? $studentQuestion->is_doubtful),
-        ]);
 
         $duration->update([
             'elapsed_seconds' => $timer['elapsed_seconds'],
@@ -330,8 +340,101 @@ class SiswaExamController extends Controller
 
         return response()->json([
             'ok' => true,
-            'answered' => $this->hasStudentAnswer($answerPayload),
-            'is_doubtful' => (bool) $studentQuestion->is_doubtful,
+            'answered' => $result['receipt']['answered'],
+            'is_doubtful' => $result['receipt']['is_doubtful'],
+            'receipt' => $result['receipt'],
+            'timer' => $timer,
+        ]);
+    }
+
+    public function syncAnswers(Request $request, CbtSchedule $schedule): JsonResponse
+    {
+        $student = $this->resolveStudent($request);
+        $duration = CbtStudentDuration::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        if (! $duration || $duration->status !== CbtStudentDuration::STATUS_IN_PROGRESS) {
+            return response()->json(['ok' => false, 'message' => 'Sesi ujian sudah berakhir.'], 403);
+        }
+
+        if ($this->isSessionLocked($schedule, $student, $request)) {
+            return response()->json(['ok' => false, 'locked' => true, 'message' => 'Sesi terkunci.'], 423);
+        }
+
+        $graceSeconds = $request->boolean('final_flush') ? 15 : 0;
+        $timer = $this->timerService->checkTimer($schedule, $duration);
+        if ($this->isExamTimeExpired($schedule, $timer, $graceSeconds, $duration)) {
+            return response()->json(['ok' => false, 'time_up' => true, 'message' => 'Waktu pengerjaan ujian telah habis.'], 403);
+        }
+
+        $validated = $request->validate([
+            'answers' => ['required', 'array', 'min:1', 'max:100'],
+            'answers.*.student_question_id' => ['required', 'integer'],
+            'answers.*.answer' => ['nullable', 'array'],
+            'answers.*.is_doubtful' => ['nullable', 'boolean'],
+            'answers.*.client_seq' => ['nullable', 'integer', 'min:0'],
+            'final_flush' => ['nullable', 'boolean'],
+        ]);
+
+        $questionIds = collect($validated['answers'])
+            ->pluck('student_question_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+
+        $questions = CbtStudentQuestion::query()
+            ->whereIn('id', $questionIds->all())
+            ->where('cbt_schedule_id', $schedule->id)
+            ->where('student_id', $student->id)
+            ->get()
+            ->keyBy('id');
+
+        // Anti-IDOR: seluruh student_question_id wajib milik siswa & jadwal ini
+        if ($questions->count() !== $questionIds->count()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Soal tidak valid untuk sesi siswa ini.',
+            ], 403);
+        }
+
+        $receipts = [];
+        $errorMsg = null;
+
+        DB::transaction(function () use ($validated, $questions, $duration, $timer, &$receipts, &$errorMsg): void {
+            foreach ($validated['answers'] as $item) {
+                /** @var CbtStudentQuestion $sq */
+                $sq = $questions->get((int) $item['student_question_id']);
+                $result = $this->persistSingleAnswer(
+                    $sq,
+                    $item['answer'] ?? null,
+                    array_key_exists('is_doubtful', $item) ? (bool) $item['is_doubtful'] : null,
+                    isset($item['client_seq']) ? (int) $item['client_seq'] : null
+                );
+
+                if (! $result['ok']) {
+                    $errorMsg = $result['message'];
+
+                    return;
+                }
+
+                $receipts[] = $result['receipt'];
+            }
+
+            $duration->update([
+                'elapsed_seconds' => $timer['elapsed_seconds'],
+                'elapsed_time' => $this->timerService->formatHms($timer['elapsed_seconds']),
+            ]);
+        });
+
+        if ($errorMsg !== null) {
+            return response()->json(['ok' => false, 'message' => $errorMsg], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'receipts' => $receipts,
             'timer' => $timer,
         ]);
     }
@@ -365,7 +468,14 @@ class SiswaExamController extends Controller
     {
         $student = $this->resolveStudent($request);
 
-        $outcome = DB::transaction(function () use ($request, $schedule, $student): array {
+        $validated = $request->validate([
+            'pending_count' => ['nullable', 'integer', 'min:0'],
+            'client_answered_ids' => ['nullable', 'array', 'max:500'],
+            'client_answered_ids.*' => ['integer'],
+            'force_on_time_up' => ['nullable', 'boolean'],
+        ]);
+
+        $outcome = DB::transaction(function () use ($request, $schedule, $student, $validated): array {
             $duration = CbtStudentDuration::query()
                 ->where('cbt_schedule_id', $schedule->id)
                 ->where('student_id', $student->id)
@@ -373,7 +483,19 @@ class SiswaExamController extends Controller
                 ->firstOrFail();
 
             if ($duration->status === CbtStudentDuration::STATUS_FINISHED) {
-                return ['already_finished' => true, 'blocked' => false, 'message' => null];
+                if (empty($duration->receipt_code)) {
+                    $answeredCount = $this->countServerAnsweredQuestions($schedule, $student);
+                    $duration->update($this->generateCompletionReceipt($schedule, $student, $duration->finished_at ?? now(), $answeredCount));
+                }
+
+                return [
+                    'already_finished' => true,
+                    'blocked' => false,
+                    'unsynced' => false,
+                    'receipt_code' => $duration->receipt_code,
+                    'receipt_hash' => $duration->receipt_hash,
+                    'message' => null,
+                ];
             }
 
             $timer = $this->timerService->checkTimer($schedule, $duration);
@@ -383,15 +505,65 @@ class SiswaExamController extends Controller
                 return [
                     'already_finished' => false,
                     'blocked' => true,
+                    'unsynced' => false,
                     'message' => "Tombol selesai baru aktif setelah {$schedule->min_finish_minutes} menit (tunggu sekitar {$waitMinutes} menit lagi).",
                 ];
             }
+
+            $allowTimeUpBypass = (bool) ($validated['force_on_time_up'] ?? false) && $this->isExamTimeExpired($schedule, $timer);
+
+            if (! $allowTimeUpBypass) {
+                $pendingCount = (int) ($validated['pending_count'] ?? 0);
+                if ($pendingCount > 0) {
+                    return [
+                        'already_finished' => false,
+                        'blocked' => true,
+                        'unsynced' => true,
+                        'message' => "Masih ada {$pendingCount} jawaban di perangkat yang belum diterima server. Tunggu hingga status Tersimpan di server.",
+                    ];
+                }
+
+                $clientAnsweredIds = collect($validated['client_answered_ids'] ?? [])
+                    ->map(fn ($id): int => (int) $id)
+                    ->unique()
+                    ->values();
+
+                if ($clientAnsweredIds->isNotEmpty()) {
+                    $serverQuestions = CbtStudentQuestion::query()
+                        ->whereIn('id', $clientAnsweredIds->all())
+                        ->where('cbt_schedule_id', $schedule->id)
+                        ->where('student_id', $student->id)
+                        ->get()
+                        ->keyBy('id');
+
+                    $missingSyncCount = $clientAnsweredIds->filter(function (int $id) use ($serverQuestions): bool {
+                        $sq = $serverQuestions->get($id);
+
+                        return ! $sq || ! $this->hasStudentAnswer($sq->student_answer);
+                    })->count();
+
+                    if ($missingSyncCount > 0) {
+                        return [
+                            'already_finished' => false,
+                            'blocked' => true,
+                            'unsynced' => true,
+                            'message' => "Ada {$missingSyncCount} jawaban belum tersinkronisasi di server. Mengirim ulang jawaban...",
+                        ];
+                    }
+                }
+            }
+
+            $finishedAt = now();
+            $answeredCount = $this->countServerAnsweredQuestions($schedule, $student);
+            $receipt = $this->generateCompletionReceipt($schedule, $student, $finishedAt, $answeredCount);
 
             $duration->update([
                 'status' => CbtStudentDuration::STATUS_FINISHED,
                 'elapsed_seconds' => $timer['elapsed_seconds'],
                 'elapsed_time' => $this->timerService->formatHms($timer['elapsed_seconds']),
-                'finished_at' => now(),
+                'finished_at' => $finishedAt,
+                'receipt_code' => $receipt['receipt_code'],
+                'receipt_hash' => $receipt['receipt_hash'],
             ]);
 
             CbtExamLog::create([
@@ -401,15 +573,23 @@ class SiswaExamController extends Controller
                 'ip_address' => $request->ip(),
                 'user_agent' => substr((string) $request->userAgent(), 0, 255),
                 'device' => $this->buildDeviceSignature($request),
-                'logged_at' => now(),
+                'logged_at' => $finishedAt,
             ]);
 
-            return ['already_finished' => false, 'blocked' => false, 'message' => null];
+            return [
+                'already_finished' => false,
+                'blocked' => false,
+                'unsynced' => false,
+                'receipt_code' => $receipt['receipt_code'],
+                'receipt_hash' => $receipt['receipt_hash'],
+                'message' => null,
+            ];
         });
 
         if ($outcome['blocked']) {
             return response()->json([
                 'ok' => false,
+                'unsynced' => (bool) ($outcome['unsynced'] ?? false),
                 'message' => $outcome['message'],
             ], 422);
         }
@@ -420,6 +600,8 @@ class SiswaExamController extends Controller
 
         return response()->json([
             'ok' => true,
+            'receipt_code' => $outcome['receipt_code'],
+            'receipt_hash' => $outcome['receipt_hash'],
             'redirect_url' => route('cbt.siswa.ujian.hasil', $schedule),
         ]);
     }
@@ -442,7 +624,14 @@ class SiswaExamController extends Controller
             ->where('student_id', $student->id)
             ->first();
 
-        return view('cbt.siswa.hasil', compact('schedule', 'student', 'duration', 'score'));
+        $studentQuestions = CbtStudentQuestion::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->where('student_id', $student->id)
+            ->get();
+        $totalQuestions = $studentQuestions->count();
+        $answeredCount = $studentQuestions->filter(fn (CbtStudentQuestion $sq): bool => $this->hasStudentAnswer($sq->student_answer))->count();
+
+        return view('cbt.siswa.hasil', compact('schedule', 'student', 'duration', 'score', 'totalQuestions', 'answeredCount'));
     }
 
     private function resolveStudent(Request $request): Student
@@ -487,11 +676,97 @@ class SiswaExamController extends Controller
     }
 
     /**
-     * @param  array{is_time_up: bool}  $timer
+     * @param  array{is_time_up: bool, elapsed_seconds: int, total_seconds: int}  $timer
      */
-    private function isExamTimeExpired(CbtSchedule $schedule, array $timer): bool
+    private function isExamTimeExpired(CbtSchedule $schedule, array $timer, int $graceSeconds = 0, ?CbtStudentDuration $duration = null): bool
     {
-        return $timer['is_time_up'] || ($schedule->end_date !== null && now()->gt($schedule->end_date));
+        if ($graceSeconds > 0 && $duration?->started_at) {
+            $rawElapsed = max((int) $duration->elapsed_seconds, (int) $duration->started_at->diffInSeconds(now(), false));
+            $timerExpired = $rawElapsed > ($timer['total_seconds'] + $graceSeconds);
+        } else {
+            $timerExpired = $graceSeconds > 0
+                ? ($timer['elapsed_seconds'] > ($timer['total_seconds'] + $graceSeconds))
+                : $timer['is_time_up'];
+        }
+
+        $scheduleExpired = $schedule->end_date !== null
+            && now()->gt($graceSeconds > 0 ? $schedule->end_date->copy()->addSeconds($graceSeconds) : $schedule->end_date);
+
+        return $timerExpired || $scheduleExpired;
+    }
+
+    /**
+     * Simpan satu jawaban siswa dan hasilkan tanda terima server.
+     *
+     * @param  array<string, mixed>|null  $answerPayload
+     * @return array{ok: bool, message?: string, receipt?: array<string, mixed>}
+     */
+    private function persistSingleAnswer(
+        CbtStudentQuestion $studentQuestion,
+        ?array $answerPayload,
+        ?bool $isDoubtful,
+        ?int $clientSeq = null
+    ): array {
+        if ($answerPayload === []) {
+            $answerPayload = null;
+        }
+
+        if ($answerPayload !== null && strlen((string) json_encode($answerPayload)) > 65535) {
+            return ['ok' => false, 'message' => 'Ukuran jawaban melebihi batas.'];
+        }
+
+        $studentQuestion->update([
+            'student_answer' => $answerPayload,
+            'is_doubtful' => $isDoubtful ?? (bool) $studentQuestion->is_doubtful,
+        ]);
+
+        return [
+            'ok' => true,
+            'receipt' => [
+                'student_question_id' => (int) $studentQuestion->id,
+                'client_seq' => $clientSeq,
+                'answered' => $this->hasStudentAnswer($answerPayload),
+                'is_doubtful' => (bool) $studentQuestion->is_doubtful,
+                'server_receipt' => 'ACK-'.strtoupper(substr(hash_hmac(
+                    'sha256',
+                    "{$studentQuestion->id}|{$studentQuestion->cbt_schedule_id}|{$studentQuestion->student_id}|".json_encode($answerPayload),
+                    (string) config('app.key')
+                ), 0, 12)),
+                'synced_at' => now()->toIso8601String(),
+            ],
+        ];
+    }
+
+    private function countServerAnsweredQuestions(CbtSchedule $schedule, Student $student): int
+    {
+        return CbtStudentQuestion::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->where('student_id', $student->id)
+            ->get()
+            ->filter(fn (CbtStudentQuestion $sq): bool => $this->hasStudentAnswer($sq->student_answer))
+            ->count();
+    }
+
+    /**
+     * @return array{receipt_code: string, receipt_hash: string}
+     */
+    private function generateCompletionReceipt(
+        CbtSchedule $schedule,
+        Student $student,
+        \DateTimeInterface $finishedAt,
+        int $answeredCount
+    ): array {
+        $code = 'CBT-'.$finishedAt->format('Ymd').'-'.strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+        $hash = hash_hmac(
+            'sha256',
+            "{$code}|{$schedule->id}|{$student->id}|{$finishedAt->format('c')}|{$answeredCount}",
+            (string) config('app.key')
+        );
+
+        return [
+            'receipt_code' => $code,
+            'receipt_hash' => $hash,
+        ];
     }
 
     /**

@@ -59,7 +59,7 @@
                                 Excel
                             </a>
                             @if($canCreate)
-                                <form method="POST" action="{{ route('cbt.manage.rekap.destroy', $recap) }}" class="inline" onsubmit="return confirm('Hapus arsip rekap nilai ini?')">
+                                <form method="POST" action="{{ route('cbt.manage.rekap.destroy', $recap) }}" class="inline" data-confirm="Hapus arsip rekap nilai ini?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="px-2.5 py-1 bg-rose-200 border border-black rounded font-bold text-[11px]">

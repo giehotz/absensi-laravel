@@ -518,9 +518,19 @@
     });
 
     document.querySelectorAll('.dirty-guard-link').forEach(link => {
-        link.addEventListener('click', function (e) {
-            if (isDirty && !isSubmitting && !confirm('Ada perubahan yang belum disimpan. Yakin ingin meninggalkan halaman ini?')) {
+        link.addEventListener('click', async function (e) {
+            if (isDirty && !isSubmitting) {
                 e.preventDefault();
+                const ok = await neoConfirm({
+                    title: 'Perubahan Belum Disimpan',
+                    text: 'Ada perubahan yang belum disimpan. Yakin ingin meninggalkan halaman ini?',
+                    confirmText: 'Ya, Tinggalkan',
+                    tone: 'warning',
+                });
+                if (ok) {
+                    isDirty = false;
+                    window.location.href = link.href;
+                }
             }
         });
     });
@@ -608,7 +618,7 @@
             const btn = e.target.closest('.remove-kompleks-btn');
             if (!btn) return;
             if (kompleksContainer.querySelectorAll('.kompleks-row').length <= 2) {
-                alert('Minimal harus terdapat 2 opsi jawaban.');
+                neoAlert('Minimal harus terdapat 2 opsi jawaban.');
                 return;
             }
             const row = btn.closest('.kompleks-row');
@@ -957,14 +967,14 @@
         });
 
         addRowBtn?.addEventListener('click', () => {
-            if (matchState.rows.length >= 20) { alert('Maksimal 20 baris.'); return; }
+            if (matchState.rows.length >= 20) { neoAlert('Maksimal 20 baris.'); return; }
             matchState.rows.push({ key: nextKey(matchState.rows, 'r'), html: '' });
             isDirty = true;
             renderAll();
         });
 
         addColBtn?.addEventListener('click', () => {
-            if (matchState.cols.length >= 20) { alert('Maksimal 20 kolom.'); return; }
+            if (matchState.cols.length >= 20) { neoAlert('Maksimal 20 kolom.'); return; }
             matchState.cols.push({ key: nextKey(matchState.cols, 'c'), html: '' });
             isDirty = true;
             renderAll();
@@ -1001,7 +1011,7 @@
         matchRoot.addEventListener('click', (e) => {
             const rmRow = e.target.closest('.remove-match-row');
             if (rmRow) {
-                if (matchState.rows.length <= 2) { alert('Minimal harus terdapat 2 baris.'); return; }
+                if (matchState.rows.length <= 2) { neoAlert('Minimal harus terdapat 2 baris.'); return; }
                 const idx = parseInt(rmRow.dataset.rowIdx, 10);
                 const removed = matchState.rows.splice(idx, 1)[0];
                 if (removed) delete matchState.pairs[removed.key];
@@ -1011,7 +1021,7 @@
             }
             const rmCol = e.target.closest('.remove-match-col');
             if (rmCol) {
-                if (matchState.cols.length <= 2) { alert('Minimal harus terdapat 2 kolom.'); return; }
+                if (matchState.cols.length <= 2) { neoAlert('Minimal harus terdapat 2 kolom.'); return; }
                 const idx = parseInt(rmCol.dataset.colIdx, 10);
                 const removed = matchState.cols.splice(idx, 1)[0];
                 if (removed) {

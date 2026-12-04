@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Models\AttendanceSetting;
 use App\Models\Cbt\CbtQuestionBank;
+use App\Models\Cbt\CbtSchedule;
 use App\Policies\CbtQuestionBankPolicy;
+use App\Policies\CbtSchedulePolicy;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -30,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Carbon::setLocale(config('app.locale', 'id'));
         Gate::policy(CbtQuestionBank::class, CbtQuestionBankPolicy::class);
+        Gate::policy(CbtSchedule::class, CbtSchedulePolicy::class);
 
         View::composer(['layouts.*', 'auth.*', 'welcome'], function ($view) {
             static $setting = false;

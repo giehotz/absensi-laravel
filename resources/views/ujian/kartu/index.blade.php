@@ -40,7 +40,7 @@
                 </button>
 
                 {{-- Tombol Bagi Ruang --}}
-                <form action="{{ route('ujian.kartu.allocate-rooms') }}" method="POST" onsubmit="return confirm('Distribusikan peserta ke ruang ujian secara otomatis?')">
+                <form action="{{ route('ujian.kartu.allocate-rooms') }}" method="POST" data-confirm="Distribusikan peserta ke ruang ujian secara otomatis?" data-confirm-tone="primary">
                     @csrf
                     <input type="hidden" name="ujian_periode_id" value="{{ $activePeriode->id }}">
                     <button type="submit" class="px-3.5 py-2 bg-[#F3D9FA] hover:bg-purple-300 text-purple-950 border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
@@ -235,7 +235,7 @@
                                    class="px-2 py-1 bg-[#20C997] hover:bg-emerald-400 text-black rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000]" title="Cetak Satuan">
                                     Cetak
                                 </a>
-                                <form action="{{ route('ujian.kartu.destroy', $p) }}" method="POST" onsubmit="return confirm('Hapus peserta ujian ini?')">
+                                <form action="{{ route('ujian.kartu.destroy', $p) }}" method="POST" data-confirm="Hapus peserta ujian ini?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="px-2 py-1 bg-[#FF6B6B] hover:bg-red-400 text-white rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer">
@@ -977,11 +977,11 @@
         renderModalSiswaTerpilih();
     }
 
-    function konfirmasiKosongkanPilihan() {
+    async function konfirmasiKosongkanPilihan() {
         const count = Object.keys(getSelectedMap()).length;
         if (count === 0) return;
 
-        if (confirm(`Apakah Anda yakin ingin mengosongkan seluruh ${count} siswa yang telah dicentang?`)) {
+        if (await neoConfirm({ text: `Apakah Anda yakin ingin mengosongkan seluruh ${count} siswa yang telah dicentang?`, tone: 'warning' })) {
             sessionStorage.removeItem(storageKey);
 
             document.querySelectorAll('.peserta-checkbox').forEach(cb => cb.checked = false);
@@ -1038,7 +1038,7 @@
         const ids = Object.keys(map);
 
         if (ids.length === 0) {
-            alert('Silakan centang minimal satu peserta yang ingin dicetak.');
+            neoAlert('Silakan centang minimal satu peserta yang ingin dicetak.');
             return;
         }
 
@@ -1050,7 +1050,7 @@
         const ids = Object.keys(map);
 
         if (ids.length === 0) {
-            alert('Silakan centang minimal satu peserta yang ingin dicetak label mejanya.');
+            neoAlert('Silakan centang minimal satu peserta yang ingin dicetak label mejanya.');
             return;
         }
 
@@ -1353,11 +1353,15 @@
         }
     }
 
-    function handleSyncStudentsSubmit(event, form) {
-        if (!confirm('Tarik seluruh data siswa aktif dari sistem absensi ke periode ujian ini?')) {
-            event.preventDefault();
+    async function handleSyncStudentsSubmit(event, form) {
+        if (form.dataset.confirmBypass === '1') {
+            return true;
+        }
+        event.preventDefault();
+        if (!await neoConfirm({ title: 'Sinkronisasi Data Siswa', text: 'Tarik seluruh data siswa aktif dari sistem absensi ke periode ujian ini?', confirmText: 'Ya, Tarik Data', tone: 'primary' })) {
             return false;
         }
+        form.dataset.confirmBypass = '1';
 
         disableSubmitButton('btnSyncStudents');
         showKartuLoadingScreen({
@@ -1367,8 +1371,9 @@
             desc: 'Sistem sedang menarik dan memperbarui daftar peserta ujian periode ini. Mohon tunggu hingga proses selesai.',
             headerClass: 'bg-[#20C997] text-black'
         });
+        form.submit();
 
-        return true;
+        return false;
     }
 
     function handleGenerateNomorSubmit(event) {

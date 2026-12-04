@@ -62,13 +62,13 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <form action="{{ route('cbt.manage.bank-soal.import.cancel', $bank) }}" method="POST"
-                          onsubmit="return confirm('Batalkan sesi pratinjau ini? Berkas sementara akan dihapus.');">
+                          data-confirm="Batalkan sesi pratinjau ini? Berkas sementara akan dihapus." data-confirm-tone="danger">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="neo-btn bg-white px-3 py-2 text-xs">Batalkan</button>
                     </form>
                     <form action="{{ route('cbt.manage.bank-soal.import.publish', $bank) }}" method="POST"
-                          onsubmit="return confirm('Simpan seluruh baris pratinjau ke bank soal?');">
+                          data-confirm="Simpan seluruh baris pratinjau ke bank soal?" data-confirm-title="Simpan ke Bank Soal" data-confirm-ok="Ya, Simpan Semua" data-confirm-tone="primary">
                         @csrf
                         <button type="submit" class="neo-btn bg-[#20C997] text-white px-4 py-2 text-xs" @disabled($hasErrors || $rows === [])>
                             Publikasikan {{ count($rows) }} Soal
@@ -177,12 +177,12 @@
 
         const file = fileInput.files && fileInput.files[0];
         if (!file) {
-            alert('Pilih berkas Word terlebih dahulu.');
+            neoAlert('Pilih berkas Word terlebih dahulu.');
             return;
         }
 
         if (typeof window.mammoth === 'undefined') {
-            alert('Konverter Word gagal dimuat. Muat ulang halaman lalu coba lagi.');
+            neoAlert('Konverter Word gagal dimuat. Muat ulang halaman lalu coba lagi.', 'error');
             return;
         }
 
@@ -195,7 +195,7 @@
             documentHtml.value = result.value || '';
             form.submit();
         } catch (error) {
-            alert('Gagal membaca dokumen Word: ' + error.message);
+            neoAlert('Gagal membaca dokumen Word: ' + error.message, 'error');
         }
     });
 })();

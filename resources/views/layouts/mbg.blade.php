@@ -62,8 +62,8 @@
                             <img src="{{ asset('storage/' . $schoolSetting->logo) }}" alt="Logo" class="max-w-full max-h-full object-contain">
                         </div>
                     @else
-                        <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#FFD43B] flex items-center justify-center text-lg font-black shrink-0 shadow-[2px_2px_0px_0px_#000]">
-                            🍱
+                        <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#FFD43B] text-black flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                            @include('partials._sidebar-icon', ['name' => 'food', 'sidebarIconClass' => 'w-5 h-5'])
                         </div>
                     @endif
                     <div class="min-w-0">

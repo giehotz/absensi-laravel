@@ -253,7 +253,7 @@
                             </td>
                             @if(auth()->user()->role === 'admin')
                                 <td class="p-2.5 text-center">
-                                    <form action="{{ route('ujian.panitia.destroy', $p) }}" method="POST" onsubmit="return confirm('Cabut status kepanitiaan guru ini?')">
+                                    <form action="{{ route('ujian.panitia.destroy', $p) }}" method="POST" data-confirm="Cabut status kepanitiaan guru ini?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="px-2 py-1 bg-[#FF6B6B] hover:bg-red-400 text-white rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer">

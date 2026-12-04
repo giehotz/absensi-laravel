@@ -99,7 +99,7 @@
                         <span>Import PDF</span>
                     </button>
                     @if($pengawasList->isNotEmpty())
-                        <form action="{{ route('ujian.pengawas.reset') }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin MENGHAPUS / MERESET seluruh ({{ $pengawasList->count() }}) data penugasan pengawas pada periode ini? Tindakan ini tidak dapat dibatalkan.')">
+                        <form action="{{ route('ujian.pengawas.reset') }}" method="POST" data-confirm="Apakah Anda yakin ingin MENGHAPUS / MERESET seluruh ({{ $pengawasList->count() }}) data penugasan pengawas pada periode ini? Tindakan ini tidak dapat dibatalkan.">
                             @csrf
                             <input type="hidden" name="ujian_periode_id" value="{{ $activePeriode->id }}">
                             <button type="submit" title="Hapus / kosongkan seluruh penugasan pengawas periode ini"

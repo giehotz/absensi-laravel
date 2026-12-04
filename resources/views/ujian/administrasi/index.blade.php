@@ -409,7 +409,7 @@
     function bukaLabelPintu() {
         const select = document.getElementById('select_ruang_identitas');
         if (!select || !select.value) {
-            alert('Silakan pilih ruang ujian terlebih dahulu.');
+            neoAlert('Silakan pilih ruang ujian terlebih dahulu.');
             return;
         }
         window.open(`/ujian/ruang-ujian/${select.value}/cetak-label-pintu?periode_id={{ $activePeriode?->id }}`, '_blank');
@@ -418,7 +418,7 @@
     function bukaDenahDuduk() {
         const select = document.getElementById('select_ruang_identitas');
         if (!select || !select.value) {
-            alert('Silakan pilih ruang ujian terlebih dahulu.');
+            neoAlert('Silakan pilih ruang ujian terlebih dahulu.');
             return;
         }
         window.open(`/ujian/ruang-ujian/${select.value}/cetak-denah?periode_id={{ $activePeriode?->id }}`, '_blank');

@@ -434,7 +434,7 @@
                     <div class="text-[11px] font-black text-slate-900">Hanya Kosongkan Data:</div>
                     <div class="text-[10px] text-slate-600">Hapus seluruh jadwal pengawas periode ini tanpa alokasi baru.</div>
                 </div>
-                <button type="button" onclick="if(confirm('Apakah Anda yakin ingin MENGHAPUS / MERESET seluruh data penugasan pengawas periode ini? Tindakan ini tidak dapat dibatalkan.')) document.getElementById('formResetPenugasan').submit();" 
+                <button type="button" form="formResetPenugasan" data-confirm="Apakah Anda yakin ingin MENGHAPUS / MERESET seluruh data penugasan pengawas periode ini? Tindakan ini tidak dapat dibatalkan." 
                         class="px-3 py-1.5 bg-[#FFE3E3] hover:bg-rose-200 text-rose-950 border-2 border-slate-900 rounded-lg text-xs font-black shadow-[1.5px_1.5px_0px_0px_#0f172a] flex items-center gap-1 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all">
                     <span>🗑️</span>
                     <span>Reset Data Saja</span>

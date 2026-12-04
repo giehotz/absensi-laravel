@@ -149,7 +149,7 @@
                                             ✏️ Edit
                                         </button>
 
-                                        <form action="{{ route('ujian.ruang.destroy', $r) }}" method="POST" onsubmit="return confirm('Hapus ruangan ini?')" class="inline">
+                                        <form action="{{ route('ujian.ruang.destroy', $r) }}" method="POST" data-confirm="Hapus ruangan ini?" class="inline">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="px-2 py-1 bg-rose-500 hover:bg-rose-600 text-white border border-black rounded text-[10px] font-bold shadow-[1px_1px_0px_0px_#000] cursor-pointer" title="Hapus">
@@ -186,7 +186,7 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <form action="{{ route('ujian.ruang.sesi.reset-default') }}" method="POST" onsubmit="return confirm('Reset pengaturan sesi ke standar bawaan (Sesi 1: 07:30 - 09:30 & Sesi 2: 10:00 - 12:00)?')" class="inline">
+                    <form action="{{ route('ujian.ruang.sesi.reset-default') }}" method="POST" data-confirm="Reset pengaturan sesi ke standar bawaan (Sesi 1: 07:30 - 09:30 & Sesi 2: 10:00 - 12:00)?" class="inline">
                         @csrf
                         <button type="submit" 
                                 class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-black border-2 border-black rounded-lg text-xs font-bold shadow-[2px_2px_0px_0px_#000] flex items-center gap-1 cursor-pointer">
@@ -260,7 +260,7 @@
                                             ✏️ Edit
                                         </button>
 
-                                        <form action="{{ route('ujian.ruang.sesi.destroy', $s) }}" method="POST" onsubmit="return confirm('Hapus sesi {{ $s->nama_sesi }}?')" class="inline">
+                                        <form action="{{ route('ujian.ruang.sesi.destroy', $s) }}" method="POST" data-confirm="Hapus sesi {{ $s->nama_sesi }}?" class="inline">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="px-2 py-1 bg-rose-500 hover:bg-rose-600 text-white border border-black rounded text-[11px] font-bold shadow-[1px_1px_0px_0px_#000] cursor-pointer" title="Hapus Sesi">

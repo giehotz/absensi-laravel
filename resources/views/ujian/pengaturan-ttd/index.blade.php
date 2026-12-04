@@ -203,7 +203,7 @@
                                         <span>✓ TTD Tersedia</span>
                                         <a href="{{ $pengaturan->signature_url }}" target="_blank" class="underline">Lihat</a>
                                     </div>
-                                    <button type="submit" form="formDeleteSignature" onclick="return confirm('Apakah Anda yakin ingin menghapus berkas tanda tangan ini? Kartu ujian untuk periode ini tidak akan menampilkan tanda tangan.')" 
+                                    <button type="submit" form="formDeleteSignature" data-confirm="Apakah Anda yakin ingin menghapus berkas tanda tangan ini? Kartu ujian untuk periode ini tidak akan menampilkan tanda tangan." 
                                             class="px-2 py-0.5 bg-[#FF6B6B] hover:bg-red-400 text-white rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer flex items-center gap-1">
                                         <span>🗑️</span>
                                         <span>Hapus TTD</span>
@@ -221,7 +221,7 @@
                                         <span>✓ Stempel Tersedia</span>
                                         <a href="{{ $pengaturan->stempel_url }}" target="_blank" class="underline">Lihat</a>
                                     </div>
-                                    <button type="submit" form="formDeleteStamp" onclick="return confirm('Apakah Anda yakin ingin menghapus berkas stempel resmi ini? Kartu ujian untuk periode ini tidak akan menampilkan stempel madrasah.')" 
+                                    <button type="submit" form="formDeleteStamp" data-confirm="Apakah Anda yakin ingin menghapus berkas stempel resmi ini? Kartu ujian untuk periode ini tidak akan menampilkan stempel madrasah." 
                                             class="px-2 py-0.5 bg-[#FF6B6B] hover:bg-red-400 text-white rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer flex items-center gap-1">
                                         <span>🗑️</span>
                                         <span>Hapus Stempel</span>

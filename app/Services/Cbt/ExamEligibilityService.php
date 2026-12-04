@@ -40,6 +40,7 @@ class ExamEligibilityService
         $schedules = CbtSchedule::query()
             ->with(['questionBank.subject', 'questionBank.teacher.user', 'ujianJenis', 'ujianPeriode'])
             ->where('is_active', true)
+            ->whereNotNull('cbt_question_bank_id')
             ->when($activeYearId, fn ($q) => $q->where('academic_year_id', $activeYearId))
             ->orderBy('start_date')
             ->orderBy('jam_ke')

@@ -114,6 +114,7 @@ Route::middleware(['auth', 'cbt.student'])
         Route::get('/ujian/{schedule}/kerjakan', [SiswaExamController::class, 'kerjakan'])->name('ujian.kerjakan');
         Route::get('/ujian/{schedule}/question/{aliasNumber}', [SiswaExamController::class, 'loadQuestion'])->whereNumber('aliasNumber')->name('ujian.question');
         Route::post('/ujian/{schedule}/answer', [SiswaExamController::class, 'saveAnswer'])->name('ujian.answer');
+        Route::post('/ujian/{schedule}/sync-answers', [SiswaExamController::class, 'syncAnswers'])->name('ujian.sync-answers');
         Route::post('/ujian/{schedule}/leave', [SiswaExamController::class, 'leaveExam'])->name('ujian.leave');
         Route::post('/ujian/{schedule}/finish', [SiswaExamController::class, 'finishExam'])->name('ujian.finish');
         Route::get('/ujian/{schedule}/hasil', [SiswaExamController::class, 'hasil'])->name('ujian.hasil');

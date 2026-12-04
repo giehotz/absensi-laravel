@@ -68,8 +68,8 @@
                             <img src="{{ asset('storage/' . $schoolSetting->logo) }}" alt="Logo" class="max-w-full max-h-full object-contain">
                         </div>
                     @else
-                        <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#5294FF] flex items-center justify-center text-lg font-black shrink-0 shadow-[2px_2px_0px_0px_#000]">
-                            🎓
+                        <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#5294FF] text-white flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                            @include('partials._sidebar-icon', ['name' => 'academic-cap', 'sidebarIconClass' => 'w-5 h-5'])
                         </div>
                     @endif
                     <div class="min-w-0">
@@ -94,13 +94,13 @@
                             <a href="{{ route('ujian.dashboard') }}"
                                class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                                {{ request()->routeIs('ujian.dashboard') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                                <span>📊</span><span>Beranda Portal Ujian</span>
+                                @include('partials._sidebar-icon', ['name' => 'dashboard'])<span>Beranda Portal Ujian</span>
                             </a>
                         @endif
                         <a href="{{ route('cbt.manage.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.index') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>🧪</span><span>Command Center CBT</span>
+                            @include('partials._sidebar-icon', ['name' => 'cbt'])<span>Command Center CBT</span>
                         </a>
                     </div>
                 </div>
@@ -113,17 +113,17 @@
                         <a href="{{ route('ujian.jenis.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.jenis.*') || request()->routeIs('ujian.periode.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>🏷️</span><span>Jenis &amp; Periode Ujian</span>
+                            @include('partials._sidebar-icon', ['name' => 'tag'])<span>Jenis &amp; Periode Ujian</span>
                         </a>
                         <a href="{{ route('ujian.ruang.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.ruang.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>🏫</span><span>Master Ruang &amp; Sesi</span>
+                            @include('partials._sidebar-icon', ['name' => 'building'])<span>Master Ruang &amp; Sesi</span>
                         </a>
                         <a href="{{ route('ujian.kartu.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.kartu.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>🪪</span><span>Peserta &amp; Cetak Kartu</span>
+                            @include('partials._sidebar-icon', ['name' => 'id-card'])<span>Peserta &amp; Cetak Kartu</span>
                         </a>
                     </div>
                 </div>
@@ -136,7 +136,7 @@
                         <a href="{{ route('cbt.manage.bank-soal.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.bank-soal.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>📚</span><span>Bank Soal &amp; Import</span>
+                            @include('partials._sidebar-icon', ['name' => 'book'])<span>Bank Soal &amp; Import</span>
                         </a>
                     </div>
                 </div>
@@ -149,12 +149,12 @@
                         <a href="{{ route('ujian.jadwal.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.jadwal.*', 'cbt.manage.jadwal.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>📅</span><span>Jadwal Ujian &amp; CBT</span>
+                            @include('partials._sidebar-icon', ['name' => 'calendar'])<span>Jadwal Ujian &amp; CBT</span>
                         </a>
                         <a href="{{ route('ujian.pengawas.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.pengawas.*') && !request()->routeIs('ujian.pengawas.presensi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>👮</span><span>Jadwal Pengawas Ruang</span>
+                            @include('partials._sidebar-icon', ['name' => 'shield'])<span>Jadwal Pengawas Ruang</span>
                         </a>
                     </div>
                 </div>
@@ -168,19 +168,19 @@
                             <a href="{{ route('cbt.manage.token.index') }}"
                                class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                                {{ request()->routeIs('cbt.manage.token.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                                <span>🔑</span><span>Token Ujian</span>
+                                @include('partials._sidebar-icon', ['name' => 'key'])<span>Token Ujian</span>
                             </a>
                         @endif
                         <a href="{{ route('cbt.manage.monitoring.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.monitoring.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>📡</span><span>Monitoring &amp; Reset</span>
+                            @include('partials._sidebar-icon', ['name' => 'signal'])<span>Monitoring &amp; Reset</span>
                         </a>
                         @if($isPanitiaOrAdmin)
                             <a href="{{ route('ujian.pengawas.presensi.index') }}"
                                class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                                {{ request()->routeIs('ujian.pengawas.presensi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                                <span>📋</span><span>Presensi Pengawas</span>
+                                @include('partials._sidebar-icon', ['name' => 'clipboard'])<span>Presensi Pengawas</span>
                             </a>
                         @endif
                     </div>
@@ -193,17 +193,17 @@
                         <a href="{{ route('cbt.manage.nilai.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.nilai.*', 'cbt.manage.koreksi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>✅</span><span>Nilai, Koreksi &amp; Katrol</span>
+                            @include('partials._sidebar-icon', ['name' => 'check'])<span>Nilai, Koreksi &amp; Katrol</span>
                         </a>
                         <a href="{{ route('cbt.manage.analisis.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.analisis.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>📈</span><span>Analisis Butir Soal</span>
+                            @include('partials._sidebar-icon', ['name' => 'chart'])<span>Analisis Butir Soal</span>
                         </a>
                         <a href="{{ route('cbt.manage.rekap.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.rekap.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>🗄️</span><span>Rekap Nilai &amp; Excel</span>
+                            @include('partials._sidebar-icon', ['name' => 'archive'])<span>Rekap Nilai &amp; Excel</span>
                         </a>
                     </div>
                 </div>
@@ -216,12 +216,12 @@
                         <a href="{{ route('ujian.pengaturan-ttd.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.pengaturan-ttd.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>✍️</span><span>Pengaturan Kop &amp; TTD</span>
+                            @include('partials._sidebar-icon', ['name' => 'pencil'])<span>Pengaturan Kop &amp; TTD</span>
                         </a>
                         <a href="{{ route('ujian.administrasi.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.administrasi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span>📁</span><span>Administrasi &amp; Cetak</span>
+                            @include('partials._sidebar-icon', ['name' => 'folder'])<span>Administrasi &amp; Cetak</span>
                         </a>
                     </div>
                 </div>
@@ -246,7 +246,7 @@
             <div class="p-3 border-t-4 border-black bg-[#1E293B] shrink-0 space-y-2.5">
                 <div class="flex items-center gap-2.5 p-2 bg-[#0F172A] border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000]">
                     <div class="w-8 h-8 rounded-md bg-[#5294FF] border-2 border-black flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-[1px_1px_0px_0px_#000]">
-                        🎓
+                        @include('partials._sidebar-icon', ['name' => 'academic-cap', 'sidebarIconClass' => 'w-4 h-4'])
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="text-xs font-bold text-white truncate">{{ $authUser?->name }}</div>
@@ -364,6 +364,7 @@
             }
         @endif
     </script>
+    @include('partials._neo-dialogs')
     @stack('scripts')
 </body>
 </html>

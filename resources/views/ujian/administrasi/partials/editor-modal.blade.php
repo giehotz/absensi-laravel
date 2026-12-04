@@ -383,7 +383,7 @@
 
     function execCmd(command, value = null) {
         if (isSourceMode) {
-            alert('Silakan keluar dari mode kode HTML terlebih dahulu untuk menggunakan tombol pemformatan.');
+            neoAlert('Silakan keluar dari mode kode HTML terlebih dahulu untuk menggunakan tombol pemformatan.');
             return;
         }
         document.getElementById('wysiwygCanvas').focus();
@@ -484,13 +484,13 @@
                     sourceEl.innerHTML = kontenFinal;
                 }
                 tutupEditorWysiwyg();
-                alert(data.message || 'Pembaruan dokumen berhasil disimpan!');
+                neoAlert(data.message || 'Pembaruan dokumen berhasil disimpan!', 'success', 'Berhasil');
             } else {
-                alert('Gagal menyimpan: ' + (data.message || 'Terjadi kesalahan sistem.'));
+                neoAlert('Gagal menyimpan: ' + (data.message || 'Terjadi kesalahan sistem.'), 'error');
             }
         } catch (err) {
             console.error(err);
-            alert('Terjadi kesalahan koneksi saat menyimpan dokumen.');
+            neoAlert('Terjadi kesalahan koneksi saat menyimpan dokumen.', 'error');
         } finally {
             btn.disabled = false;
             btn.innerHTML = originalText;
@@ -499,7 +499,7 @@
 
     async function konfirmasiResetStandar() {
         const conf = docConfigs[activeDocType];
-        if (!confirm('Apakah Anda yakin ingin mengembalikan isi ' + conf.title + ' ini ke format standar bawaan madrasah? Perubahan kustom yang belum disimpan akan hilang.')) {
+        if (!await neoConfirm({ text: 'Apakah Anda yakin ingin mengembalikan isi ' + conf.title + ' ini ke format standar bawaan madrasah? Perubahan kustom yang belum disimpan akan hilang.', tone: 'danger' })) {
             return;
         }
 
@@ -518,14 +518,14 @@
 
             const data = await response.json();
             if (response.ok && data.success) {
-                alert(data.message || 'Berhasil direset!');
+                neoAlert(data.message || 'Berhasil direset!', 'success', 'Berhasil');
                 window.location.reload();
             } else {
-                alert('Gagal mereset: ' + (data.message || 'Terjadi kesalahan sistem.'));
+                neoAlert('Gagal mereset: ' + (data.message || 'Terjadi kesalahan sistem.'), 'error');
             }
         } catch (err) {
             console.error(err);
-            alert('Terjadi kesalahan koneksi saat mereset dokumen.');
+            neoAlert('Terjadi kesalahan koneksi saat mereset dokumen.', 'error');
         }
     }
 </script>

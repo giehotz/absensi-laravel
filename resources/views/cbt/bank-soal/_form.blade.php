@@ -131,13 +131,13 @@
             </div>
 
             <div id="classList" class="flex flex-wrap gap-2">
-                @foreach($classes as $class)
-                    @php $grade = $classGradeMap[$class->id] ?? (string) $class->level; @endphp
+                @foreach($classes as $schoolClass)
+                    @php $grade = $classGradeMap[$schoolClass->id] ?? (string) $schoolClass->level; @endphp
                     <label data-grade="{{ $grade }}"
                            class="class-option inline-flex items-center gap-2 px-3 py-1.5 border-2 border-black rounded-lg bg-white shadow-[2px_2px_0px_0px_#000] cursor-pointer hover:bg-[#FFF9DB] transition-all select-none">
-                        <input type="checkbox" name="target_class_ids[]" value="{{ $class->id }}" class="class-checkbox w-4 h-4 accent-blue-600"
-                               @checked(in_array($class->id, $oldClasses, true))>
-                        <span class="text-xs font-black text-slate-900">{{ $class->name }}</span>
+                        <input type="checkbox" name="target_class_ids[]" value="{{ $schoolClass->id }}" class="class-checkbox w-4 h-4 accent-blue-600"
+                               @checked(in_array($schoolClass->id, $oldClasses, true))>
+                        <span class="text-xs font-black text-slate-900">{{ $schoolClass->name }}</span>
                     </label>
                 @endforeach
             </div>
