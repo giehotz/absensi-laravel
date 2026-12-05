@@ -51,6 +51,7 @@ Route::middleware(['web', 'auth', EnsurePanitiaUjian::class, EnsureKepalaMonitor
             Route::post('/copy', [JadwalUjianController::class, 'copySchedule'])->name('copy');
             Route::post('/sync-levels/preview', [JadwalUjianController::class, 'previewCopyLevels'])->name('sync-levels.preview');
             Route::post('/sync-levels', [JadwalUjianController::class, 'copyLevels'])->name('sync-levels');
+            Route::delete('/bulk', [JadwalUjianController::class, 'bulkDestroy'])->name('bulk-destroy');
             Route::delete('/{jadwal}', [JadwalUjianController::class, 'destroy'])->name('destroy');
             Route::get('/cetak', [JadwalUjianController::class, 'print'])->name('print');
         });

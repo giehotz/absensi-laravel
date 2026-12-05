@@ -3,6 +3,7 @@
 namespace App\Models\Ujian;
 
 use App\Models\AcademicYear;
+use App\Services\Ujian\TingkatParser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,12 @@ class UjianPeriode extends Model
             $val = $rules['by_level'][(string) $level];
 
             return in_array($val, ['tertulis', 'cbt'], true) ? $val : 'tertulis';
+        }
+
+        // Default aturan MI: Tingkat 4-6 menggunakan CBT, Tingkat 1-3 menggunakan Tertulis
+        $parsedLevel = TingkatParser::parseSingle((string) $level);
+        if ($parsedLevel !== null && in_array($parsedLevel, ['4', '5', '6'], true)) {
+            return 'cbt';
         }
 
         return 'tertulis';

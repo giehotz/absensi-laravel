@@ -5,12 +5,15 @@ namespace App\Models\Ujian;
 use App\Models\Cbt\CbtSchedule;
 use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Services\Ujian\ClassLabelResolver;
+use App\Services\Ujian\TingkatParser;
 use App\Services\Ujian\UjianJadwalSyncService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use InvalidArgumentException;
 
 class UjianJadwal extends Model
 {
@@ -36,6 +39,27 @@ class UjianJadwal extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (UjianJadwal $jadwal): void {
+            if ($jadwal->school_class_id) {
+                $schoolClass = $jadwal->schoolClass ?? SchoolClass::query()->find($jadwal->school_class_id);
+                if ($schoolClass) {
+                    $resolved = ClassLabelResolver::levelFromName($schoolClass->name)
+                        ?? TingkatParser::parseSingle((string) $schoolClass->level);
+                    if ($resolved !== null) {
+                        $jadwal->tingkat = $resolved;
+                    }
+                }
+            } elseif ($jadwal->tingkat !== null && trim((string) $jadwal->tingkat) !== '') {
+                $parsed = TingkatParser::parse((string) $jadwal->tingkat);
+                if (count($parsed) > 1) {
+                    throw new InvalidArgumentException("Kolom tingkat pada ujian_jadwal harus atomik (1 tingkat per baris), diterima: '{$jadwal->tingkat}'.");
+                }
+                if (count($parsed) === 1) {
+                    $jadwal->tingkat = $parsed[0];
+                }
+            }
+        });
+
         static::creating(function (UjianJadwal $jadwal): void {
             if (empty($jadwal->metode_ujian)) {
                 $jadwal->metode_ujian = app(UjianJadwalSyncService::class)->resolveMetodeForJadwal($jadwal);

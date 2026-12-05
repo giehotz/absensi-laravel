@@ -19,11 +19,13 @@ use App\Services\Ujian\JadwalExcelImportService;
 use App\Services\Ujian\JadwalExcelTemplateService;
 use App\Services\Ujian\JadwalLevelSyncService;
 use App\Services\Ujian\JadwalPdfParserService;
+use App\Services\Ujian\TingkatParser;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -143,17 +145,8 @@ class JadwalUjianController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $tingkatInput = $request->input('tingkat');
-        $rawLevels = [];
-        if (is_array($tingkatInput)) {
-            $rawLevels = array_values(array_filter(array_map('trim', $tingkatInput)));
-            sort($rawLevels, SORT_NATURAL);
-            $request->merge(['tingkat' => ! empty($rawLevels) ? implode(', ', $rawLevels) : null]);
-        } else {
-            $cleaned = trim((string) $tingkatInput);
-            $rawLevels = $cleaned !== '' ? array_values(array_filter(array_map('trim', explode(',', $cleaned)))) : [];
-            $request->merge(['tingkat' => $cleaned ?: null]);
-        }
+        $rawTingkatInput = $request->input('tingkat_list', $request->input('tingkat'));
+        $rawLevels = TingkatParser::parse($rawTingkatInput);
 
         $resolveJenisSoal = function (?string $val, ?string $kustom = null): string {
             $val = trim($val ?? '');
@@ -164,20 +157,8 @@ class JadwalUjianController extends Controller
             return $val;
         };
 
-        $bawahLevels = array_values(array_intersect($rawLevels, ['1', '2', '3']));
-        $atasLevels = array_values(array_intersect($rawLevels, ['4', '5', '6']));
-        $isMixed = ! empty($bawahLevels) && ! empty($atasLevels);
-
-        $jenisSoalBawah = $resolveJenisSoal(
-            $request->input('jenis_soal_bawah', $request->input('jenis_soal')),
-            $request->input('jenis_soal_bawah_kustom', $request->input('jenis_soal_kustom'))
-        );
-        $jenisSoalAtas = $resolveJenisSoal(
-            $request->input('jenis_soal_atas', $request->input('jenis_soal')),
-            $request->input('jenis_soal_atas_kustom', $request->input('jenis_soal_kustom'))
-        );
         $jenisSoalDefault = $resolveJenisSoal(
-            $request->input('jenis_soal', $jenisSoalBawah),
+            $request->input('jenis_soal'),
             $request->input('jenis_soal_kustom')
         );
 
@@ -190,7 +171,6 @@ class JadwalUjianController extends Controller
             'subject_id' => ['nullable', 'exists:subjects,id'],
             'nama_mapel_kustom' => ['nullable', 'string', 'max:150'],
             'school_class_id' => ['nullable', 'exists:school_classes,id'],
-            'tingkat' => ['nullable', 'string', 'max:30'],
             'tanggal_ujian' => ['required', 'date'],
             'jam_mulai' => ['required', 'date_format:H:i'],
             'jam_selesai' => ['required', 'date_format:H:i', 'after:jam_mulai'],
@@ -205,107 +185,98 @@ class JadwalUjianController extends Controller
             return back()->withInput()->with('error', 'Pilih mata pelajaran atau isi nama mata pelajaran kustom.');
         }
 
-        if (empty($validated['metode_ujian'])) {
-            unset($validated['metode_ujian']);
+        $schoolClassId = ! empty($validated['school_class_id']) ? (int) $validated['school_class_id'] : null;
+
+        if ($schoolClassId === null && $rawLevels === []) {
+            return back()->withInput()->with('error', 'Pilih minimal 1 tingkat kelas atau pilih rombel spesifik.');
         }
 
-        $periodeObj = UjianPeriode::query()->find((int) $validated['ujian_periode_id']);
-        $metodeBawah = $periodeObj && collect($bawahLevels)->contains(fn ($l) => $periodeObj->resolveMetodeFor($l) === 'cbt') ? 'cbt' : 'tertulis';
-        $metodeAtas = $periodeObj && collect($atasLevels)->contains(fn ($l) => $periodeObj->resolveMetodeFor($l) === 'cbt') ? 'cbt' : 'tertulis';
-        $shouldSplitByMetode = empty($validated['metode_ujian']) && $metodeBawah !== $metodeAtas;
+        $periodeObj = UjianPeriode::query()->findOrFail((int) $validated['ujian_periode_id']);
+        $manualMetode = ! empty($validated['metode_ujian']) ? $validated['metode_ujian'] : null;
 
-        // Jika tingkat campuran dan bentuk ujian atau aturan metode kelas bawah vs atas berbeda -> Split 2 slot otomatis
-        if ($isMixed && empty($validated['school_class_id']) && ($jenisSoalBawah !== $jenisSoalAtas || $shouldSplitByMetode)) {
-            $tingkatBawahStr = implode(', ', $bawahLevels);
-            $tingkatAtasStr = implode(', ', $atasLevels);
-
-            // Validasi bentrok kelas bawah
-            $conflictBawah = $this->conflictService->checkClassScheduleConflict(
+        // Jika rombel spesifik dipilih -> 1 baris atomik untuk rombel tersebut
+        if ($schoolClassId !== null) {
+            $conflict = $this->conflictService->checkClassScheduleConflict(
                 (int) $validated['ujian_periode_id'],
+                $schoolClassId,
                 null,
-                $tingkatBawahStr,
                 $validated['tanggal_ujian'],
                 $validated['jam_mulai'],
                 $validated['jam_selesai']
             );
-            if ($conflictBawah) {
+
+            if ($conflict) {
                 return back()->withInput()->with(
                     'error',
-                    "Bentrok Jadwal Kelas Bawah (Tingkat {$tingkatBawahStr}): sudah ada jadwal '{$conflictBawah->nama_mapel}' pada slot waktu tersebut."
+                    "Bentrok Jadwal: Rombel tersebut sudah memiliki jadwal '{$conflict->nama_mapel}' pada tanggal {$conflict->tanggal_ujian->format('d/m/Y')} pukul {$conflict->jam_mulai} - {$conflict->jam_selesai}."
                 );
             }
 
-            // Validasi bentrok kelas atas
-            $conflictAtas = $this->conflictService->checkClassScheduleConflict(
+            $payload = $validated;
+            $payload['school_class_id'] = $schoolClassId;
+            if ($manualMetode === null) {
+                unset($payload['metode_ujian']);
+            }
+            UjianJadwal::create($payload);
+
+            return back()->with('success', 'Jadwal Ujian berhasil ditambahkan.');
+        }
+
+        // Cek bentrok SELURUH tingkat terlebih dahulu sebelum insert apa pun
+        $conflictErrors = [];
+        foreach ($rawLevels as $lvl) {
+            $conflict = $this->conflictService->checkClassScheduleConflict(
                 (int) $validated['ujian_periode_id'],
                 null,
-                $tingkatAtasStr,
+                $lvl,
                 $validated['tanggal_ujian'],
                 $validated['jam_mulai'],
                 $validated['jam_selesai']
             );
-            if ($conflictAtas) {
-                return back()->withInput()->with(
-                    'error',
-                    "Bentrok Jadwal Kelas Atas (Tingkat {$tingkatAtasStr}): sudah ada jadwal '{$conflictAtas->nama_mapel}' pada slot waktu tersebut."
-                );
+            if ($conflict) {
+                $conflictErrors[] = "Tingkat {$lvl} bentrok dengan '{$conflict->nama_mapel}' ({$conflict->jam_mulai}–{$conflict->jam_selesai})";
             }
-
-            // Simpan slot Kelas Bawah
-            $dataBawah = $validated;
-            $dataBawah['tingkat'] = $tingkatBawahStr;
-            $dataBawah['jenis_soal'] = $jenisSoalBawah;
-            UjianJadwal::create($dataBawah);
-
-            // Simpan slot Kelas Atas
-            $dataAtas = $validated;
-            $dataAtas['tingkat'] = $tingkatAtasStr;
-            $dataAtas['jenis_soal'] = $jenisSoalAtas;
-            UjianJadwal::create($dataAtas);
-
-            return back()->with(
-                'success',
-                "2 Slot Jadwal Ujian berhasil dibuat (Kelas Bawah {$tingkatBawahStr}: {$jenisSoalBawah}, Kelas Atas {$tingkatAtasStr}: {$jenisSoalAtas})."
-            );
         }
 
-        // Jika tingkat campuran tapi bentuk ujian sama, gunakan bentuk ujian tersebut
-        if ($isMixed && empty($validated['school_class_id'])) {
-            $validated['jenis_soal'] = $jenisSoalBawah;
+        if ($conflictErrors !== []) {
+            return back()->withInput()->with('error', 'Bentrok Jadwal: '.implode('; ', $conflictErrors).'.');
         }
 
-        // Cek Bentrok Jadwal Kelas normal
-        $conflict = $this->conflictService->checkClassScheduleConflict(
-            (int) $validated['ujian_periode_id'],
-            ! empty($validated['school_class_id']) ? (int) $validated['school_class_id'] : null,
-            $validated['tingkat'] ?? null,
-            $validated['tanggal_ujian'],
-            $validated['jam_mulai'],
-            $validated['jam_selesai']
+        $createdCount = 0;
+        $cbtCount = 0;
+
+        DB::transaction(function () use ($validated, $rawLevels, $periodeObj, $manualMetode, &$createdCount, &$cbtCount): void {
+            foreach ($rawLevels as $lvl) {
+                $metode = $manualMetode ?? $periodeObj->resolveMetodeFor($lvl, null);
+                $rowPayload = $validated;
+                $rowPayload['school_class_id'] = null;
+                $rowPayload['tingkat'] = $lvl;
+                $rowPayload['metode_ujian'] = $metode;
+
+                UjianJadwal::create($rowPayload);
+                $createdCount++;
+                if ($metode === 'cbt') {
+                    $cbtCount++;
+                }
+            }
+        });
+
+        $tertulisCount = $createdCount - $cbtCount;
+
+        return back()->with(
+            'success',
+            "{$createdCount} jadwal atomik berhasil dibuat ({$tertulisCount} Tertulis, {$cbtCount} CBT otomatis tersinkron)."
         );
-
-        if ($conflict) {
-            return back()->withInput()->with(
-                'error',
-                "Bentrok Jadwal: Rombel/Tingkat tersebut sudah memiliki jadwal '{$conflict->nama_mapel}' pada tanggal {$conflict->tanggal_ujian->format('d/m/Y')} pukul {$conflict->jam_mulai} - {$conflict->jam_selesai}."
-            );
-        }
-
-        UjianJadwal::create($validated);
-
-        return back()->with('success', 'Jadwal Ujian berhasil ditambahkan.');
     }
 
     public function update(Request $request, UjianJadwal $jadwal): RedirectResponse
     {
         $tingkatInput = $request->input('tingkat');
-        if (is_array($tingkatInput)) {
-            $cleaned = array_filter(array_map('trim', $tingkatInput));
-            sort($cleaned, SORT_NATURAL);
-            $request->merge(['tingkat' => ! empty($cleaned) ? implode(', ', $cleaned) : null]);
-        } else {
-            $request->merge(['tingkat' => $tingkatInput ?: null]);
+        $parsedLevels = TingkatParser::parse($tingkatInput);
+        if (count($parsedLevels) > 1 && empty($request->input('school_class_id'))) {
+            return back()->withInput()->with('error', 'Mode edit hanya mendukung 1 tingkat per baris jadwal.');
         }
+        $request->merge(['tingkat' => $parsedLevels[0] ?? null]);
 
         $val = trim($request->input('jenis_soal') ?? '');
         $kustom = trim($request->input('jenis_soal_kustom') ?? '');
@@ -336,7 +307,10 @@ class JadwalUjianController extends Controller
         }
 
         if (empty($validated['metode_ujian'])) {
-            unset($validated['metode_ujian']);
+            $periode = $jadwal->periode ?? UjianPeriode::query()->find($jadwal->ujian_periode_id);
+            $validated['metode_ujian'] = $periode
+                ? $periode->resolveMetodeFor($validated['tingkat'] ?? null, ! empty($validated['school_class_id']) ? (int) $validated['school_class_id'] : null)
+                : 'tertulis';
         }
 
         $conflict = $this->conflictService->checkClassScheduleConflict(
@@ -464,6 +438,46 @@ class JadwalUjianController extends Controller
         $jadwal->delete();
 
         return back()->with('success', 'Jadwal Ujian berhasil dihapus.');
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'jadwal_ids' => ['required', 'array', 'min:1'],
+            'jadwal_ids.*' => ['integer', 'exists:ujian_jadwal,id'],
+        ]);
+
+        $jadwals = UjianJadwal::query()
+            ->with(['cbtSchedule' => fn ($q) => $q->withExists('studentDurations')])
+            ->whereIn('id', $validated['jadwal_ids'])
+            ->get();
+
+        $deletedCount = 0;
+        $skippedCount = 0;
+
+        DB::transaction(function () use ($jadwals, &$deletedCount, &$skippedCount): void {
+            foreach ($jadwals as $jadwal) {
+                if ($jadwal->cbtSchedule && $jadwal->cbtSchedule->student_durations_exists) {
+                    $skippedCount++;
+
+                    continue;
+                }
+
+                $jadwal->delete();
+                $deletedCount++;
+            }
+        });
+
+        if ($deletedCount === 0 && $skippedCount > 0) {
+            return back()->with('error', "Semua ({$skippedCount}) jadwal yang dipilih tidak dapat dihapus karena sudah dikerjakan peserta CBT.");
+        }
+
+        $message = "{$deletedCount} jadwal ujian berhasil dihapus.";
+        if ($skippedCount > 0) {
+            $message .= " {$skippedCount} jadwal dilewati karena sudah dikerjakan peserta CBT.";
+        }
+
+        return back()->with('success', $message);
     }
 
     public function print(Request $request): View

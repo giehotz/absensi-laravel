@@ -59,6 +59,8 @@ class JadwalExcelImportService
                 $modeJadwal = $metaData['mode_jadwal'] ?? '';
                 if ($modeJadwal === 'per_rombel') {
                     $format = 'v2_per_rombel';
+                } elseif ($modeJadwal === 'per_tingkat_matrix') {
+                    $format = 'v2_per_tingkat_matrix';
                 } elseif ($modeJadwal === 'per_tingkat') {
                     $format = 'v2_per_tingkat';
                 } else {
@@ -76,6 +78,7 @@ class JadwalExcelImportService
         // 3. Eksekusi parser sesuai format
         return match ($format) {
             'v2_per_rombel' => $this->importPerRombel($sheet, $periodeId),
+            'v2_per_tingkat_matrix' => $this->importPerTingkatMatrix($sheet, $periodeId),
             'v2_per_tingkat' => $this->importPerTingkat($sheet, $periodeId),
             'legacy' => $this->importLegacy($sheet, $periodeId),
             default => throw new \InvalidArgumentException('Format file Excel tidak dikenali.'),
@@ -252,6 +255,10 @@ class JadwalExcelImportService
             && str_contains($h5, 'jam');
 
         if ($isV2Base) {
+            if (preg_match('/^mapel\s*(?:kelas|tingkat)?\s*[1-6]$/i', trim((string) $sheet->getCell('F1')->getValue()))) {
+                return 'v2_per_tingkat_matrix';
+            }
+
             if (str_contains($h6, 'mata pelajaran') || $h6 === 'mapel') {
                 return 'v2_per_tingkat';
             }
@@ -424,6 +431,7 @@ class JadwalExcelImportService
         $replacedCount = 0;
         $skipped = [];
 
+        $periode = UjianPeriode::findOrFail($periodeId);
         $allClasses = SchoolClass::all();
         $allSubjects = Subject::all();
         $activeSessions = UjianSesi::where('is_active', true)->orderBy('sesi_ke')->get()->keyBy('sesi_ke');
@@ -434,17 +442,15 @@ class JadwalExcelImportService
         DB::transaction(function () use (
             $sheet,
             $periodeId,
+            $periode,
             $highestRow,
             $allClasses,
             $allSubjects,
             $activeSessions,
-            $scope,
             &$replacedCount,
             &$importedCount,
             &$skipped
         ) {
-            $replacedCount = $this->clearExistingSchedules($periodeId, $scope['class_ids'], $scope['levels'], $allClasses);
-
             for ($row = 2; $row <= $highestRow; $row++) {
                 $noRaw = trim((string) $sheet->getCell("A{$row}")->getValue());
                 $tanggalRaw = $sheet->getCell("C{$row}")->getValue();
@@ -453,6 +459,7 @@ class JadwalExcelImportService
                 $mapelRaw = trim((string) $sheet->getCell("F{$row}")->getValue());
                 $tingkatRaw = trim((string) $sheet->getCell("G{$row}")->getValue());
                 $jenisSoalRaw = trim((string) $sheet->getCell("H{$row}")->getValue());
+                $metodeRaw = strtolower(trim((string) $sheet->getCell("I{$row}")->getValue()));
 
                 if ($noRaw === '' && $mapelRaw === '') {
                     continue;
@@ -472,7 +479,7 @@ class JadwalExcelImportService
                 }
 
                 $sesiKe = max(1, (int) preg_replace('/\D/', '', $sesiRaw));
-                [$jamMulai, $jamSelesai, $durasiMenit] = $this->parseJam($jamRaw, $sesiKe, $activeSessions);
+                [$jamMulai, $jamSelesai, $durasiMenit] = $this->parseJam($jamRaw, $sesiKe, $activeSessions, $row);
 
                 $matchedSubject = $allSubjects->first(function ($s) use ($mapelRaw) {
                     return strcasecmp($s->name, $mapelRaw) === 0 || strcasecmp($s->code ?? '', $mapelRaw) === 0;
@@ -481,53 +488,112 @@ class JadwalExcelImportService
                 $subjectId = $matchedSubject?->id;
                 $namaMapelKustom = $matchedSubject ? null : $mapelRaw;
 
-                // Resolusi Target Tingkat
-                $schoolClassId = null;
-                $tingkat = null;
+                $jenisSoal = in_array(strtolower($jenisSoalRaw), ['praktik', 'lisan', 'tertulis', 'cbt / digital', 'cbt'], true)
+                    ? (str_contains(strtolower($jenisSoalRaw), 'cbt') ? 'CBT / Digital' : ucfirst(strtolower($jenisSoalRaw)))
+                    : 'Tertulis';
+
+                $manualMetode = in_array($metodeRaw, ['tertulis', 'cbt'], true) ? $metodeRaw : null;
 
                 $matchedClass = ClassLabelResolver::resolveClassByLabel($tingkatRaw, $allClasses);
                 if ($matchedClass) {
                     $schoolClassId = $matchedClass->id;
-                    $tingkat = null;
-                } else {
-                    $tingkat = $tingkatRaw !== '' ? $tingkatRaw : '3, 4, 5, 6';
+                    $resolvedLevel = ClassLabelResolver::levelFromName($matchedClass->name)
+                        ?? TingkatParser::parseSingle((string) $matchedClass->level);
+
+                    $conflict = $this->conflictService->checkClassScheduleConflict(
+                        $periodeId,
+                        $schoolClassId,
+                        $resolvedLevel,
+                        $tanggalUjian->format('Y-m-d'),
+                        $jamMulai,
+                        $jamSelesai
+                    );
+
+                    if ($conflict) {
+                        $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
+                        throw new DomainException("Impor dibatalkan: Baris {$row} bentrok secara internal dengan baris jadwal lain di file Excel ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} {$jamMulai}-{$jamSelesai}).");
+                    }
+
+                    UjianJadwal::create([
+                        'ujian_periode_id' => $periodeId,
+                        'subject_id' => $subjectId,
+                        'nama_mapel_kustom' => $namaMapelKustom,
+                        'school_class_id' => $schoolClassId,
+                        'tingkat' => $resolvedLevel,
+                        'tanggal_ujian' => $tanggalUjian->format('Y-m-d'),
+                        'jam_mulai' => $jamMulai,
+                        'jam_selesai' => $jamSelesai,
+                        'sesi_ke' => $sesiKe,
+                        'durasi_menit' => $durasiMenit,
+                        'jenis_soal' => $jenisSoal,
+                        'metode_ujian' => $manualMetode ?? $periode->resolveMetodeFor($resolvedLevel, $schoolClassId),
+                        'catatan' => 'Import Template Excel v2',
+                    ]);
+
+                    $importedCount++;
+
+                    continue;
                 }
 
-                $jenisSoal = in_array(strtolower($jenisSoalRaw), ['praktik', 'lisan', 'tertulis'])
-                    ? ucfirst(strtolower($jenisSoalRaw))
-                    : 'Tertulis';
+                $parsedLevels = TingkatParser::parse($tingkatRaw !== '' ? $tingkatRaw : '3, 4, 5, 6');
+                if ($parsedLevels === []) {
+                    $skipped[] = "Baris {$row}: Nilai tingkat '{$tingkatRaw}' tidak valid, dilewati.";
 
-                // Cek Bentrok
-                $conflict = $this->conflictService->checkClassScheduleConflict(
-                    $periodeId,
-                    $schoolClassId,
-                    $tingkat,
-                    $tanggalUjian->format('Y-m-d'),
-                    $jamMulai,
-                    $jamSelesai
-                );
-
-                if ($conflict) {
-                    $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
-                    throw new DomainException("Impor dibatalkan: Baris {$row} bentrok secara internal dengan baris jadwal lain di file Excel ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} {$jamMulai}-{$jamSelesai}).");
+                    continue;
                 }
 
-                UjianJadwal::create([
-                    'ujian_periode_id' => $periodeId,
-                    'subject_id' => $subjectId,
-                    'nama_mapel_kustom' => $namaMapelKustom,
-                    'school_class_id' => $schoolClassId,
-                    'tingkat' => $tingkat,
-                    'tanggal_ujian' => $tanggalUjian->format('Y-m-d'),
-                    'jam_mulai' => $jamMulai,
-                    'jam_selesai' => $jamSelesai,
-                    'sesi_ke' => $sesiKe,
-                    'durasi_menit' => $durasiMenit,
-                    'jenis_soal' => $jenisSoal,
-                    'catatan' => 'Import Template Excel v2 (Atas)',
-                ]);
+                $tanggalStr = $tanggalUjian->format('Y-m-d');
+                $jamMulaiNorm = $this->conflictService->normalizeTime($jamMulai);
+                $jamSelesaiNorm = $this->conflictService->normalizeTime($jamSelesai);
 
-                $importedCount++;
+                foreach ($parsedLevels as $lvl) {
+                    $duplicateExists = UjianJadwal::query()
+                        ->where('ujian_periode_id', $periodeId)
+                        ->whereDate('tanggal_ujian', $tanggalStr)
+                        ->where('jam_mulai', $jamMulaiNorm)
+                        ->where('jam_selesai', $jamSelesaiNorm)
+                        ->where('tingkat', $lvl)
+                        ->whereNull('school_class_id')
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        $skipped[] = "Baris {$row} (Tingkat {$lvl}): Slot jadwal duplikat pada {$tanggalStr} {$jamMulai}-{$jamSelesai}, dilewati.";
+
+                        continue;
+                    }
+
+                    $conflict = $this->conflictService->checkClassScheduleConflict(
+                        $periodeId,
+                        null,
+                        $lvl,
+                        $tanggalStr,
+                        $jamMulai,
+                        $jamSelesai
+                    );
+
+                    if ($conflict) {
+                        $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
+                        throw new DomainException("Impor dibatalkan: Baris {$row} (Tingkat {$lvl}) bentrok secara internal dengan baris jadwal lain ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} {$jamMulai}-{$jamSelesai}).");
+                    }
+
+                    UjianJadwal::create([
+                        'ujian_periode_id' => $periodeId,
+                        'subject_id' => $subjectId,
+                        'nama_mapel_kustom' => $namaMapelKustom,
+                        'school_class_id' => null,
+                        'tingkat' => $lvl,
+                        'tanggal_ujian' => $tanggalStr,
+                        'jam_mulai' => $jamMulaiNorm,
+                        'jam_selesai' => $jamSelesaiNorm,
+                        'sesi_ke' => $sesiKe,
+                        'durasi_menit' => $durasiMenit,
+                        'jenis_soal' => $jenisSoal,
+                        'metode_ujian' => $manualMetode ?? $periode->resolveMetodeFor($lvl, null),
+                        'catatan' => 'Import Template Excel v2',
+                    ]);
+
+                    $importedCount++;
+                }
             }
         });
 
@@ -536,6 +602,175 @@ class JadwalExcelImportService
             'replaced' => $replacedCount,
             'skipped' => $skipped,
             'format' => 'Template v2 Kelas Atas',
+        ];
+    }
+
+    /**
+     * Parser Template v2: Kelas Atas Matriks per Tingkat (Mapel Kelas X | Metode Kelas X).
+     */
+    protected function importPerTingkatMatrix(Worksheet $sheet, int $periodeId): array
+    {
+        $importedCount = 0;
+        $skipped = [];
+
+        $periode = UjianPeriode::findOrFail($periodeId);
+        $allSubjects = Subject::all();
+        $activeSessions = UjianSesi::where('is_active', true)->orderBy('sesi_ke')->get()->keyBy('sesi_ke');
+        $highestColIndex = Coordinate::columnIndexFromString($sheet->getHighestColumn());
+        $highestRow = $sheet->getHighestRow();
+
+        /** @var array<string, array{mapel?: string, metode?: string}> $levelColumns */
+        $levelColumns = [];
+        $lastMappedLevel = null;
+
+        for ($col = 6; $col <= $highestColIndex; $col++) {
+            $colLetter = Coordinate::stringFromColumnIndex($col);
+            $rawHeader = trim((string) $sheet->getCell([$col, 1])->getValue());
+            if ($rawHeader === '') {
+                continue;
+            }
+
+            if (preg_match('/^(?:mapel|mata\s*pelajaran)\s*(?:kelas|tingkat)?\s*([1-6])$/i', $rawHeader, $m)) {
+                $lvl = $m[1];
+                $levelColumns[$lvl]['mapel'] = $colLetter;
+                $lastMappedLevel = $lvl;
+
+                continue;
+            }
+
+            if (preg_match('/^(?:metode|jenis\s*ujian)\s*(?:kelas|tingkat)?\s*([1-6])$/i', $rawHeader, $m)) {
+                $lvl = $m[1];
+                $levelColumns[$lvl]['metode'] = $colLetter;
+
+                continue;
+            }
+
+            if ($lastMappedLevel !== null && str_contains(mb_strtolower($rawHeader), 'metode') && ! isset($levelColumns[$lastMappedLevel]['metode'])) {
+                $levelColumns[$lastMappedLevel]['metode'] = $colLetter;
+            }
+        }
+
+        if ($levelColumns === []) {
+            throw new \InvalidArgumentException('Kolom matriks per tingkat (Mapel Kelas 3–6) tidak ditemukan pada baris header.');
+        }
+
+        DB::transaction(function () use (
+            $sheet,
+            $periodeId,
+            $periode,
+            $highestRow,
+            $levelColumns,
+            $allSubjects,
+            $activeSessions,
+            &$importedCount,
+            &$skipped
+        ) {
+            for ($row = 2; $row <= $highestRow; $row++) {
+                $noRaw = trim((string) $sheet->getCell("A{$row}")->getValue());
+                $tanggalRaw = $sheet->getCell("C{$row}")->getValue();
+                $sesiRaw = trim((string) $sheet->getCell("D{$row}")->getValue());
+                $jamRaw = trim((string) $sheet->getCell("E{$row}")->getValue());
+
+                if ($noRaw === '' && $tanggalRaw === null) {
+                    continue;
+                }
+
+                $tanggalUjian = $this->parseDate($tanggalRaw);
+                if (! $tanggalUjian) {
+                    $skipped[] = "Baris {$row}: Format tanggal '{$tanggalRaw}' tidak valid.";
+
+                    continue;
+                }
+
+                $sesiKe = max(1, (int) preg_replace('/\D/', '', $sesiRaw));
+                [$jamMulai, $jamSelesai, $durasiMenit] = $this->parseJam($jamRaw, $sesiKe, $activeSessions);
+                $tanggalStr = $tanggalUjian->format('Y-m-d');
+                $jamMulaiNorm = $this->conflictService->normalizeTime($jamMulai);
+                $jamSelesaiNorm = $this->conflictService->normalizeTime($jamSelesai);
+
+                foreach ($levelColumns as $lvl => $cols) {
+                    if (empty($cols['mapel'])) {
+                        continue;
+                    }
+
+                    $mapelRaw = trim((string) $sheet->getCell("{$cols['mapel']}{$row}")->getValue());
+                    if ($mapelRaw === '') {
+                        continue;
+                    }
+
+                    $matchedSubject = $allSubjects->first(function ($s) use ($mapelRaw) {
+                        return strcasecmp($s->name, $mapelRaw) === 0 || strcasecmp($s->code ?? '', $mapelRaw) === 0;
+                    });
+                    $subjectId = $matchedSubject?->id;
+                    $namaMapelKustom = $matchedSubject ? null : $mapelRaw;
+
+                    $metodeRaw = ! empty($cols['metode'])
+                        ? mb_strtolower(trim((string) $sheet->getCell("{$cols['metode']}{$row}")->getValue()))
+                        : '';
+
+                    if (str_contains($metodeRaw, 'cbt')) {
+                        $metode = 'cbt';
+                    } elseif (str_contains($metodeRaw, 'tertulis')) {
+                        $metode = 'tertulis';
+                    } else {
+                        $metode = $periode->resolveMetodeFor($lvl, null);
+                    }
+
+                    $duplicateExists = UjianJadwal::query()
+                        ->where('ujian_periode_id', $periodeId)
+                        ->whereDate('tanggal_ujian', $tanggalStr)
+                        ->where('jam_mulai', $jamMulaiNorm)
+                        ->where('jam_selesai', $jamSelesaiNorm)
+                        ->where('tingkat', (string) $lvl)
+                        ->whereNull('school_class_id')
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        $skipped[] = "Baris {$row} (Kelas {$lvl}): Slot jadwal duplikat pada {$tanggalStr} {$jamMulai}-{$jamSelesai}, dilewati.";
+
+                        continue;
+                    }
+
+                    $conflict = $this->conflictService->checkClassScheduleConflict(
+                        $periodeId,
+                        null,
+                        (string) $lvl,
+                        $tanggalStr,
+                        $jamMulai,
+                        $jamSelesai
+                    );
+
+                    if ($conflict) {
+                        $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
+                        throw new DomainException("Impor dibatalkan: Baris {$row} (Kelas {$lvl}) bentrok dengan jadwal lain ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} {$jamMulai}-{$jamSelesai}).");
+                    }
+
+                    UjianJadwal::create([
+                        'ujian_periode_id' => $periodeId,
+                        'subject_id' => $subjectId,
+                        'nama_mapel_kustom' => $namaMapelKustom,
+                        'school_class_id' => null,
+                        'tingkat' => (string) $lvl,
+                        'tanggal_ujian' => $tanggalStr,
+                        'jam_mulai' => $jamMulaiNorm,
+                        'jam_selesai' => $jamSelesaiNorm,
+                        'sesi_ke' => $sesiKe,
+                        'durasi_menit' => $durasiMenit,
+                        'jenis_soal' => $metode === 'cbt' ? 'CBT' : 'Tertulis',
+                        'metode_ujian' => $metode,
+                        'catatan' => 'Import Template Excel v2 Matriks Atas',
+                    ]);
+
+                    $importedCount++;
+                }
+            }
+        });
+
+        return [
+            'imported' => $importedCount,
+            'replaced' => 0,
+            'skipped' => $skipped,
+            'format' => 'Template v2 Kelas Atas (Matriks per Tingkat)',
         ];
     }
 
@@ -618,53 +853,103 @@ class JadwalExcelImportService
 
                 if ($matchedClass) {
                     $schoolClassId = $matchedClass->id;
-                    $tingkat = null;
-                } else {
-                    $cleanStr = strtolower(trim($kelasRaw));
-                    if (in_array($cleanStr, ['123456', 'semua', 'semua kelas', '1-6'], true)) {
-                        $tingkat = '1, 2, 3, 4, 5, 6';
-                    } elseif (in_array($cleanStr, ['123', '1-3', 'rendah'], true)) {
-                        $tingkat = '1, 2, 3';
-                    } elseif (in_array($cleanStr, ['456', '4-6', 'atas'], true)) {
-                        $tingkat = '4, 5, 6';
-                    } else {
-                        preg_match_all('/[1-6]/', $cleanStr, $digits);
-                        $uniqueDigits = array_unique($digits[0] ?? []);
-                        sort($uniqueDigits, SORT_NATURAL);
-                        $tingkat = ! empty($uniqueDigits) ? implode(', ', $uniqueDigits) : $kelasRaw;
+                    $resolvedLevel = ClassLabelResolver::levelFromName($matchedClass->name)
+                        ?? TingkatParser::parseSingle((string) $matchedClass->level);
+
+                    $conflict = $this->conflictService->checkClassScheduleConflict(
+                        $periodeId,
+                        $schoolClassId,
+                        $resolvedLevel,
+                        $tanggalUjian->format('Y-m-d'),
+                        $jamMulai,
+                        $jamSelesai
+                    );
+
+                    if ($conflict) {
+                        $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
+                        throw new DomainException("Impor dibatalkan: Baris {$row} bentrok secara internal dengan baris jadwal lain di file Excel ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} ({$jamMulai}-{$jamSelesai}).");
                     }
+
+                    UjianJadwal::create([
+                        'ujian_periode_id' => $periodeId,
+                        'subject_id' => $subjectId,
+                        'nama_mapel_kustom' => $namaMapelKustom,
+                        'school_class_id' => $schoolClassId,
+                        'tingkat' => $resolvedLevel,
+                        'tanggal_ujian' => $tanggalUjian->format('Y-m-d'),
+                        'jam_mulai' => $jamMulai,
+                        'jam_selesai' => $jamSelesai,
+                        'sesi_ke' => $sesiKe,
+                        'durasi_menit' => $durasiMenit,
+                        'jenis_soal' => 'Tertulis',
+                        'catatan' => 'Import Template Excel',
+                    ]);
+
+                    $importedCount++;
+
+                    continue;
                 }
 
-                $conflict = $this->conflictService->checkClassScheduleConflict(
-                    $periodeId,
-                    $schoolClassId,
-                    $tingkat,
-                    $tanggalUjian->format('Y-m-d'),
-                    $jamMulai,
-                    $jamSelesai
-                );
+                $parsedLevels = TingkatParser::parse($kelasRaw);
+                if ($parsedLevels === []) {
+                    $skipped[] = "Baris {$row}: Target kelas/tingkat '{$kelasRaw}' tidak valid, dilewati.";
 
-                if ($conflict) {
-                    $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
-                    throw new DomainException("Impor dibatalkan: Baris {$row} bentrok secara internal dengan baris jadwal lain di file Excel ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} ({$jamMulai}-{$jamSelesai}).");
+                    continue;
                 }
 
-                UjianJadwal::create([
-                    'ujian_periode_id' => $periodeId,
-                    'subject_id' => $subjectId,
-                    'nama_mapel_kustom' => $namaMapelKustom,
-                    'school_class_id' => $schoolClassId,
-                    'tingkat' => $tingkat,
-                    'tanggal_ujian' => $tanggalUjian->format('Y-m-d'),
-                    'jam_mulai' => $jamMulai,
-                    'jam_selesai' => $jamSelesai,
-                    'sesi_ke' => $sesiKe,
-                    'durasi_menit' => $durasiMenit,
-                    'jenis_soal' => 'Tertulis',
-                    'catatan' => 'Import Template Excel',
-                ]);
+                $periode = UjianPeriode::find($periodeId);
+                $tanggalStr = $tanggalUjian->format('Y-m-d');
+                $jamMulaiNorm = $this->conflictService->normalizeTime($jamMulai);
+                $jamSelesaiNorm = $this->conflictService->normalizeTime($jamSelesai);
 
-                $importedCount++;
+                foreach ($parsedLevels as $lvl) {
+                    $duplicateExists = UjianJadwal::query()
+                        ->where('ujian_periode_id', $periodeId)
+                        ->whereDate('tanggal_ujian', $tanggalStr)
+                        ->where('jam_mulai', $jamMulaiNorm)
+                        ->where('jam_selesai', $jamSelesaiNorm)
+                        ->where('tingkat', $lvl)
+                        ->whereNull('school_class_id')
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        $skipped[] = "Baris {$row} (Tingkat {$lvl}): Slot jadwal duplikat, dilewati.";
+
+                        continue;
+                    }
+
+                    $conflict = $this->conflictService->checkClassScheduleConflict(
+                        $periodeId,
+                        null,
+                        $lvl,
+                        $tanggalStr,
+                        $jamMulai,
+                        $jamSelesai
+                    );
+
+                    if ($conflict) {
+                        $targetStr = $conflict->schoolClass?->name ?? ($conflict->tingkat ? "Tingkat {$conflict->tingkat}" : 'Semua');
+                        throw new DomainException("Impor dibatalkan: Baris {$row} (Tingkat {$lvl}) bentrok secara internal dengan baris jadwal lain ({$conflict->nama_mapel} - {$targetStr} pada {$tanggalUjian->format('d/m/Y')} {$jamMulai}-{$jamSelesai}).");
+                    }
+
+                    UjianJadwal::create([
+                        'ujian_periode_id' => $periodeId,
+                        'subject_id' => $subjectId,
+                        'nama_mapel_kustom' => $namaMapelKustom,
+                        'school_class_id' => null,
+                        'tingkat' => $lvl,
+                        'tanggal_ujian' => $tanggalStr,
+                        'jam_mulai' => $jamMulai,
+                        'jam_selesai' => $jamSelesai,
+                        'sesi_ke' => $sesiKe,
+                        'durasi_menit' => $durasiMenit,
+                        'jenis_soal' => 'Tertulis',
+                        'metode_ujian' => $periode?->resolveMetodeFor($lvl, null) ?? 'tertulis',
+                        'catatan' => 'Import Template Excel',
+                    ]);
+
+                    $importedCount++;
+                }
             }
         });
 
@@ -710,21 +995,17 @@ class JadwalExcelImportService
     /**
      * Parsing rentang jam ujian (contoh: "07:30 - 09:00").
      */
-    protected function parseJam(string $jamRaw, int $sesiKe, $activeSessions): array
+    protected function parseJam(string $jamRaw, int $sesiKe, $activeSessions, int $row = 0): array
     {
         if (preg_match('/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/', $jamRaw, $m)) {
             $mulai = str_pad($m[1], 5, '0', STR_PAD_LEFT);
             $selesai = str_pad($m[2], 5, '0', STR_PAD_LEFT);
-            $durasi = 90;
-            try {
-                $t1 = Carbon::createFromFormat('H:i', $mulai);
-                $t2 = Carbon::createFromFormat('H:i', $selesai);
-                if ($t2->gt($t1)) {
-                    $durasi = $t1->diffInMinutes($t2);
-                }
-            } catch (\Throwable) {
-                $durasi = 90;
+            $t1 = Carbon::createFromFormat('H:i', $mulai);
+            $t2 = Carbon::createFromFormat('H:i', $selesai);
+            if (! $t1 || ! $t2 || $t2->lte($t1)) {
+                throw new DomainException("Impor dibatalkan: Baris {$row} memiliki Jam Selesai ({$selesai}) yang tidak lebih besar dari Jam Mulai ({$mulai}).");
             }
+            $durasi = (int) $t1->diffInMinutes($t2);
 
             return [$mulai, $selesai, $durasi];
         }

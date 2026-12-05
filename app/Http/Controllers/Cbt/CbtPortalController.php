@@ -114,8 +114,17 @@ class CbtPortalController extends Controller
         }
 
         $student = $request->user()?->student()->with(['user', 'schoolClass'])->firstOrFail();
-        $examItems = $this->eligibilityService->getEligibleSchedulesForStudent($student);
+        $portalData = $this->eligibilityService->getStudentPortalScheduleData($student);
 
-        return view('cbt.siswa.index', compact('student', 'examItems'));
+        return view('cbt.siswa.index', [
+            'student' => $student,
+            'examItems' => $portalData['items'],
+            'periode' => $portalData['periode'],
+            'peserta' => $portalData['peserta'],
+            'sesi' => $portalData['sesi'],
+            'groupedByDate' => $portalData['grouped_by_date'],
+            'counts' => $portalData['counts'],
+            'defaultTab' => $portalData['default_tab'],
+        ]);
     }
 }

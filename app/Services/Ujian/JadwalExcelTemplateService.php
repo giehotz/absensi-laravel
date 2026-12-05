@@ -215,7 +215,8 @@ class JadwalExcelTemplateService
         $refSheet->setCellValue('C1', 'Petunjuk Pengisian');
         $refSheet->setCellValue('D1', 'Daftar Rombel');
         $refSheet->setCellValue('E1', 'Jenis Soal');
-        $refSheet->getStyle('A1:E1')->getFont()->setBold(true);
+        $refSheet->setCellValue('F1', 'Metode Ujian');
+        $refSheet->getStyle('A1:F1')->getFont()->setBold(true);
 
         $refRow = 2;
         foreach ($subjects as $sName) {
@@ -233,8 +234,9 @@ class JadwalExcelTemplateService
         $petunjuk = [
             '1. Kolom abu-abu (No, Hari, Tanggal, Sesi, Jam) terisi otomatis dari kalender.',
             '2. Pilih mata pelajaran dari dropdown pilihan atau ketik nama mapel.',
-            '3. Format tanggal adalah YYYY-MM-DD.',
-            '4. Jangan mengubah sheet _Meta yang tersembunyi agar file dikenali saat import.',
+            '3. Untuk Kelompok Atas, setiap tingkat (3–6) memiliki kolom Mapel & Metode (Tertulis / CBT) masing-masing.',
+            '4. Kosongkan kolom Mapel pada tingkat yang tidak memiliki ujian pada slot tersebut.',
+            '5. Jangan mengubah sheet _Meta yang tersembunyi agar file dikenali saat import.',
         ];
         foreach ($petunjuk as $pIdx => $pText) {
             $refSheet->setCellValue('C'.($pIdx + 2), $pText);
@@ -251,7 +253,12 @@ class JadwalExcelTemplateService
             $refSheet->setCellValue('E'.($jIdx + 2), $jVal);
         }
 
-        foreach (range('A', 'E') as $cCol) {
+        $metodeList = ['Tertulis', 'CBT'];
+        foreach ($metodeList as $mIdx => $mVal) {
+            $refSheet->setCellValue('F'.($mIdx + 2), $mVal);
+        }
+
+        foreach (range('A', 'F') as $cCol) {
             $refSheet->getColumnDimension($cCol)->setAutoSize(true);
         }
 
@@ -324,16 +331,33 @@ class JadwalExcelTemplateService
                 $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($c))->setAutoSize(true);
             }
         } else {
-            // Layout Atas: Seragam Tingkat
+            // Layout Atas: Matriks Horizontal per Tingkat (setiap tingkat berdiri sendiri: Mapel & Metode)
             $sheet->setCellValue('A1', 'No');
             $sheet->setCellValue('B1', 'Hari');
             $sheet->setCellValue('C1', 'Tanggal');
             $sheet->setCellValue('D1', 'Sesi');
             $sheet->setCellValue('E1', 'Jam');
-            $sheet->setCellValue('F1', 'Mata Pelajaran');
-            $sheet->setCellValue('G1', 'Target Tingkat');
-            $sheet->setCellValue('H1', 'Jenis Soal');
-            $lastColLetter = 'H';
+
+            $levels = TingkatParser::parse($config->tingkat_list ?? ['3', '4', '5', '6']);
+            if ($levels === []) {
+                $levels = ['3', '4', '5', '6'];
+            }
+
+            $colIndex = 6; // Mulai dari kolom F
+            $levelColumns = [];
+            foreach ($levels as $lvl) {
+                $mapelCol = Coordinate::stringFromColumnIndex($colIndex++);
+                $metodeCol = Coordinate::stringFromColumnIndex($colIndex++);
+                $sheet->setCellValue("{$mapelCol}1", "Mapel Kelas {$lvl}");
+                $sheet->setCellValue("{$metodeCol}1", "Metode Kelas {$lvl}");
+                $levelColumns[$lvl] = [
+                    'mapel' => $mapelCol,
+                    'metode' => $metodeCol,
+                ];
+            }
+
+            $lastColIndex = max(5, $colIndex - 1);
+            $lastColLetter = Coordinate::stringFromColumnIndex($lastColIndex);
 
             $rowNum = 2;
             foreach ($slots as $idx => $slot) {
@@ -342,27 +366,31 @@ class JadwalExcelTemplateService
                 $sheet->setCellValue("C{$rowNum}", $slot['tanggal']);
                 $sheet->setCellValue("D{$rowNum}", $slot['sesi_ke']);
                 $sheet->setCellValue("E{$rowNum}", "{$slot['jam_mulai']} - {$slot['jam_selesai']}");
-                $sheet->setCellValue("G{$rowNum}", '3, 4, 5, 6');
-                $sheet->setCellValue("H{$rowNum}", 'Tertulis');
 
-                // Dropdown Mapel di Kolom F
-                if (! empty($subjects)) {
-                    $valMapel = $sheet->getCell("F{$rowNum}")->getDataValidation();
-                    $valMapel->setType(DataValidation::TYPE_LIST);
-                    $valMapel->setErrorStyle(DataValidation::STYLE_INFORMATION);
-                    $valMapel->setAllowBlank(true);
-                    $valMapel->setShowDropDown(true);
-                    $valMapel->setErrorTitle('Pilihan Mata Pelajaran');
-                    $valMapel->setError('Pilih mata pelajaran dari daftar.');
-                    $valMapel->setFormula1("Referensi!\$A\$2:\$A\${$maxSubjectRow}");
+                foreach ($levelColumns as $lvl => $cols) {
+                    $defaultMetode = $periode->resolveMetodeFor($lvl, null) === 'cbt' ? 'CBT' : 'Tertulis';
+                    $sheet->setCellValue("{$cols['metode']}{$rowNum}", $defaultMetode);
+
+                    if (! empty($subjects)) {
+                        $valMapel = $sheet->getCell("{$cols['mapel']}{$rowNum}")->getDataValidation();
+                        $valMapel->setType(DataValidation::TYPE_LIST);
+                        $valMapel->setErrorStyle(DataValidation::STYLE_INFORMATION);
+                        $valMapel->setAllowBlank(true);
+                        $valMapel->setShowDropDown(true);
+                        $valMapel->setErrorTitle('Pilihan Mata Pelajaran');
+                        $valMapel->setError('Pilih mata pelajaran dari daftar atau ketik nama mapel.');
+                        $valMapel->setFormula1("Referensi!\$A\$2:\$A\${$maxSubjectRow}");
+                    }
+
+                    $valMetode = $sheet->getCell("{$cols['metode']}{$rowNum}")->getDataValidation();
+                    $valMetode->setType(DataValidation::TYPE_LIST);
+                    $valMetode->setErrorStyle(DataValidation::STYLE_STOP);
+                    $valMetode->setAllowBlank(false);
+                    $valMetode->setShowDropDown(true);
+                    $valMetode->setErrorTitle('Pilihan Metode Ujian');
+                    $valMetode->setError('Pilih metode ujian: Tertulis atau CBT.');
+                    $valMetode->setFormula1('Referensi!$F$2:$F$3');
                 }
-
-                // Dropdown Jenis Soal di Kolom H
-                $valJenis = $sheet->getCell("H{$rowNum}")->getDataValidation();
-                $valJenis->setType(DataValidation::TYPE_LIST);
-                $valJenis->setErrorStyle(DataValidation::STYLE_INFORMATION);
-                $valJenis->setShowDropDown(true);
-                $valJenis->setFormula1('Referensi!$E$2:$E$4');
 
                 $rowNum++;
             }
@@ -371,20 +399,27 @@ class JadwalExcelTemplateService
             $this->applyHeaderStyle($sheet, "A1:{$lastColLetter}1");
             $this->applyDataBorders($sheet, "A2:{$lastColLetter}{$lastRow}");
 
-            // Kolom A-E abu-abu, F-H putih
+            // Kolom A-E abu-abu muda
             $sheet->getStyle("A2:E{$lastRow}")->getFill()
                 ->setFillType(Fill::FILL_SOLID)
                 ->getStartColor()->setRGB('E9ECEF');
             $sheet->getStyle("A2:A{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("C2:E{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("G2:H{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-            $sheet->getStyle("F2:H{$lastRow}")->getFill()
-                ->setFillType(Fill::FILL_SOLID)
-                ->getStartColor()->setRGB('FFFFFF');
+            // Warna selang-seling halus per blok tingkat agar terstruktur
+            $pairIdx = 0;
+            foreach ($levelColumns as $cols) {
+                $bgColor = $pairIdx % 2 === 0 ? 'FFFFFF' : 'F8FAFC';
+                $sheet->getStyle("{$cols['mapel']}2:{$cols['metode']}{$lastRow}")->getFill()
+                    ->setFillType(Fill::FILL_SOLID)
+                    ->getStartColor()->setRGB($bgColor);
+                $sheet->getStyle("{$cols['metode']}2:{$cols['metode']}{$lastRow}")->getAlignment()
+                    ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $pairIdx++;
+            }
 
-            foreach (range('A', 'H') as $col) {
-                $sheet->getColumnDimension($col)->setAutoSize(true);
+            for ($c = 1; $c <= $lastColIndex; $c++) {
+                $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($c))->setAutoSize(true);
             }
         }
 
@@ -398,7 +433,7 @@ class JadwalExcelTemplateService
         $metaData = [
             ['template_version', 'v2'],
             ['kelompok', $kelompok],
-            ['mode_jadwal', $config->mode_jadwal ?? ($kelompok === 'bawah' ? 'per_rombel' : 'per_tingkat')],
+            ['mode_jadwal', $kelompok === 'bawah' ? 'per_rombel' : 'per_tingkat_matrix'],
             ['ujian_periode_id', (string) $periode->id],
             ['ujian_periode_nama', $periode->nama_periode],
             ['tingkat_list', json_encode($config->tingkat_list ?? ($kelompok === 'bawah' ? ['1', '2'] : ['3', '4', '5', '6']))],

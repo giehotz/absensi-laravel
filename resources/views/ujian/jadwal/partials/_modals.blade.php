@@ -38,11 +38,18 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-slate-700 font-bold mb-1">Ditetapkan di Tingkat Ini (Bisa Pilih > 1 Tingkat)</label>
+                    <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+                        <label class="text-slate-700 font-bold">Ditetapkan di Tingkat Ini (Otomatis dipecah 1 baris/tingkat)</label>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" onclick="selectAddTingkatPreset([1,2])" class="px-1.5 py-0.5 bg-slate-100 hover:bg-amber-100 border border-black rounded text-[10px] font-black cursor-pointer">1–2 (Tertulis)</button>
+                            <button type="button" onclick="selectAddTingkatPreset([3,4,5,6])" class="px-1.5 py-0.5 bg-slate-100 hover:bg-amber-100 border border-black rounded text-[10px] font-black cursor-pointer">3–6 (Mapel Sama)</button>
+                            <button type="button" onclick="selectAddTingkatPreset([4,5,6])" class="px-1.5 py-0.5 bg-blue-100 hover:bg-blue-200 border border-black rounded text-[10px] font-black cursor-pointer">4–6 (CBT)</button>
+                        </div>
+                    </div>
                     <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-2 bg-slate-50 border-2 border-black rounded-lg">
                         @for($t = 1; $t <= 6; $t++)
                             <label class="flex items-center justify-center gap-1.5 px-2 py-1.5 bg-white border border-black rounded cursor-pointer hover:bg-amber-100 text-[11px] font-bold">
-                                <input type="checkbox" name="tingkat[]" value="{{ $t }}" onchange="updateBentukUjianAddForm()" class="rounded border-black accent-black">
+                                <input type="checkbox" name="tingkat_list[]" value="{{ $t }}" onchange="updateBentukUjianAddForm()" class="add-tingkat-cb rounded border-black accent-black">
                                 <span>Kls {{ $t }}</span>
                             </label>
                         @endfor
@@ -432,7 +439,7 @@
                 @endif
 
                 <p class="text-[11px] text-slate-600 font-medium leading-relaxed">
-                    Sistem otomatis mendeteksi format template (v2 Bawah per rombel, v2 Atas per tingkat, atau template lama).
+                    Sistem otomatis mendeteksi format template (v2 Bawah per rombel, v2 Atas matriks per tingkat dengan pilihan Tertulis/CBT, atau template lama).
                 </p>
 
                 <div class="p-2.5 bg-blue-50 border-2 border-black rounded-lg text-[11px] text-blue-950 flex items-start gap-2">

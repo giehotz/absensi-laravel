@@ -64,7 +64,7 @@
             <div class="space-y-1.5">
                 <label for="login_identifier" class="block font-heading font-black text-xs uppercase text-black flex items-center justify-between">
                     <span class="flex items-center gap-1">
-                        <span>Email / NIP / NIS</span>
+                        <span>Email / NIP / NISN / NIS</span>
                         <span class="text-rose-600">*</span>
                     </span>
                     <span class="text-[10px] font-mono text-blue-900 bg-[#E7F5FF] border border-black px-1.5 py-0.2 font-bold rounded">
@@ -77,7 +77,7 @@
                         id="login_identifier" 
                         name="login_identifier" 
                         value="{{ old('login_identifier') }}" 
-                        placeholder="Contoh: 12345 (NIS) / NIP / Email"
+                        placeholder="Contoh: 3186929819 (NISN) / NIP / Email"
                         required 
                         autofocus
                         class="w-full px-3.5 py-2.5 neo-input bg-slate-50 font-medium text-xs sm:text-sm text-black placeholder:text-slate-400 @error('login_identifier') border-rose-600 bg-rose-50 @enderror"
@@ -118,6 +118,9 @@
                         <span>⚠</span> {{ $message }}
                     </p>
                 @enderror
+                <p class="text-[11px] font-semibold text-slate-500">
+                    Siswa (default): gunakan <strong>NISN</strong> sebagai Username dan Kata Sandi.
+                </p>
             </div>
 
             <!-- Remember Me & Hint -->

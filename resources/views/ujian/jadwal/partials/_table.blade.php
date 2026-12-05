@@ -57,10 +57,32 @@
         </div>
     </div>
 
+    <div id="bulk_jadwal_bar" class="hidden mb-3 p-3 bg-[#FFE3E3] border-2 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-black text-rose-950">
+            <span class="px-2.5 py-0.5 bg-white border-2 border-black rounded-lg text-black" id="bulk_selected_count">0</span>
+            <span>jadwal dipilih</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" onclick="clearBulkJadwalSelection()"
+                    class="px-3 py-1.5 bg-white hover:bg-slate-100 text-black text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                Batal Pilih
+            </button>
+            <button type="button" onclick="openBulkDeleteModal()"
+                    class="px-3 py-1.5 bg-[#FF6B6B] hover:bg-red-500 text-white text-xs font-black border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                🗑️ Hapus Terpilih
+            </button>
+        </div>
+    </div>
+
     <div class="overflow-x-auto">
         <table class="w-full text-xs text-left border-collapse border-2 border-black">
             <thead class="bg-slate-100 uppercase font-black text-black border-b-2 border-black">
                 <tr>
+                    <th class="p-2.5 border-r border-black w-10 text-center">
+                        <input type="checkbox" id="select_all_jadwal" onchange="toggleSelectAllJadwal(this)"
+                               aria-label="Pilih semua jadwal yang tampil"
+                               class="w-4 h-4 accent-black border-2 border-black rounded cursor-pointer">
+                    </th>
                     <th class="p-2.5 border-r border-black w-12 text-center">No</th>
                     <th class="p-2.5 border-r border-black">Tanggal</th>
                     <th class="p-2.5 border-r border-black text-center w-20">Sesi Ke-</th>
@@ -79,6 +101,12 @@
                     <tr class="jadwal-row hover:bg-amber-50/50"
                         data-jenis-soal="{{ strtolower($j->jenis_soal) }}"
                         data-search="{{ strtolower($j->nama_mapel . ' ' . $j->target_kelas . ' ' . $j->jenis_soal . ' ' . $j->tanggal_ujian->format('d/m/Y')) }}">
+                        <td class="p-2.5 border-r border-black text-center">
+                            <input type="checkbox" class="jadwal-checkbox w-4 h-4 accent-black border-2 border-black rounded cursor-pointer"
+                                   value="{{ $j->id }}"
+                                   onchange="updateBulkJadwalState()"
+                                   aria-label="Pilih jadwal {{ $j->nama_mapel }} {{ $j->target_kelas }}">
+                        </td>
                         <td class="p-2.5 border-r border-black text-center font-bold">{{ $idx + 1 }}</td>
                         <td class="p-2.5 border-r border-black font-bold text-black whitespace-nowrap">
                             <div>{{ $j->tanggal_ujian->locale('id')->translatedFormat('l') }}</div>
@@ -169,13 +197,13 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="11" class="p-6 text-center text-slate-500 italic">
+                        <td colspan="12" class="p-6 text-center text-slate-500 italic">
                             Belum ada slot jadwal ujian untuk periode ini. Klik <strong>+ Tambah Slot Jadwal</strong> untuk mulai menyusun.
                         </td>
                     </tr>
                 @endforelse
                 <tr id="empty_search_row" style="display: none;">
-                    <td colspan="11" class="p-6 text-center text-slate-500 font-bold italic">
+                    <td colspan="12" class="p-6 text-center text-slate-500 font-bold italic">
                         Tidak ada jadwal ujian yang cocok dengan pencarian atau filter bentuk ujian.
                     </td>
                 </tr>
@@ -183,3 +211,36 @@
         </table>
     </div>
 </div>
+
+<style>
+    dialog#modalBulkDeleteJadwal:modal {
+        overscroll-behavior: contain;
+    }
+    dialog#modalBulkDeleteJadwal::backdrop {
+        background: rgba(15, 23, 42, 0.55);
+        overflow: hidden;
+        overscroll-behavior: contain;
+    }
+</style>
+
+<dialog id="modalBulkDeleteJadwal" aria-labelledby="bulk-delete-title"
+        class="m-auto w-full max-w-md bg-white border-4 border-black rounded-2xl p-5 shadow-[6px_6px_0px_0px_#000] text-slate-900">
+    <h1 id="bulk-delete-title" class="text-base font-black text-black">Konfirmasi Hapus Massal Jadwal</h1>
+    <p class="mt-2 text-xs font-bold text-slate-700 leading-relaxed">
+        Anda akan menghapus <span id="bulk_modal_count" class="px-1.5 py-0.5 bg-[#FFE3E3] border border-black rounded text-rose-950 font-black">0</span> jadwal ujian terpilih.
+        Jadwal yang sudah dikerjakan peserta CBT akan otomatis dilewati agar data ujian tetap aman.
+    </p>
+    <form id="formBulkDeleteJadwal" action="{{ route('ujian.jadwal.bulk-destroy') }}" method="POST" class="mt-5 flex items-center justify-end gap-2">
+        @csrf
+        @method('DELETE')
+        <div id="bulk_delete_inputs"></div>
+        <button type="button" autofocus onclick="closeBulkDeleteModal()"
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-black text-xs font-black border-2 border-black rounded-xl shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+            Batal
+        </button>
+        <button type="submit"
+                class="px-4 py-2 bg-[#FF6B6B] hover:bg-red-500 text-white text-xs font-black border-2 border-black rounded-xl shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+            Ya, Hapus Jadwal
+        </button>
+    </form>
+</dialog>

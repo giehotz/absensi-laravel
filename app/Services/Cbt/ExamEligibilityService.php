@@ -3,11 +3,17 @@
 namespace App\Services\Cbt;
 
 use App\Models\AcademicYear;
+use App\Models\Cbt\CbtQuestionBank;
 use App\Models\Cbt\CbtSchedule;
 use App\Models\Cbt\CbtStudentDuration;
 use App\Models\Student;
+use App\Models\Ujian\UjianJadwal;
+use App\Models\Ujian\UjianPeriode;
 use App\Models\Ujian\UjianPeserta;
 use App\Models\Ujian\UjianSesi;
+use App\Services\Ujian\ClassLabelResolver;
+use App\Services\Ujian\TingkatParser;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class ExamEligibilityService
@@ -28,6 +34,12 @@ class ExamEligibilityService
 
     public const STATE_START = 'KERJAKAN';
 
+    public const STATE_NOT_ELIGIBLE = 'TIDAK_ELIGIBLE';
+
+    public const STATE_PREPARATION = 'PERSIAPAN';
+
+    public const STATE_INACTIVE = 'NONAKTIF';
+
     /**
      * Ambil seluruh jadwal CBT aktif yang berhak diikuti siswa beserta status tombolnya.
      *
@@ -38,7 +50,7 @@ class ExamEligibilityService
         $activeYearId = $academicYearId ?? AcademicYear::activeSemester()?->id;
 
         $schedules = CbtSchedule::query()
-            ->with(['questionBank.subject', 'questionBank.teacher.user', 'ujianJenis', 'ujianPeriode'])
+            ->with(['questionBank.subject', 'questionBank.teacher.user', 'ujianJenis', 'ujianPeriode', 'ujianJadwal'])
             ->where('is_active', true)
             ->whereNotNull('cbt_question_bank_id')
             ->when($activeYearId, fn ($q) => $q->where('academic_year_id', $activeYearId))
@@ -71,9 +83,7 @@ class ExamEligibilityService
                 return false;
             }
 
-            // 1. Cek kelas sasaran
-            $targetClassIds = array_map('intval', $bank->target_class_ids ?? []);
-            if (! empty($targetClassIds) && ! in_array((int) $student->school_class_id, $targetClassIds, true)) {
+            if (! $this->matchesStudentTarget($student, $schedule->ujianJadwal, $bank)) {
                 return false;
             }
 
@@ -86,16 +96,7 @@ class ExamEligibilityService
                 }
             }
 
-            // 3. Filter agama (soal_agama / religion_filter)
-            $religionFilter = mb_strtolower(trim((string) ($bank->religion_filter ?? '')));
-            if (! in_array($religionFilter, ['', '-', '0', 'umum', 'semua'], true)) {
-                $studentReligion = mb_strtolower(trim((string) ($student->religion ?? '')));
-                if ($studentReligion === '' || $studentReligion !== $religionFilter) {
-                    return false;
-                }
-            }
-
-            return true;
+            return $this->matchesReligionFilter($student, $bank);
         })->values();
 
         if ($eligibleSchedules->isEmpty()) {
@@ -268,5 +269,298 @@ class ExamEligibilityService
     {
         return $this->getEligibleSchedulesForStudent($student, (int) $schedule->academic_year_id)
             ->first(fn (array $item): bool => (int) $item['schedule']->id === (int) $schedule->id);
+    }
+
+    /**
+     * Ambil data jadwal lengkap untuk portal /cbt/siswa yang bersumber dari UjianJadwal (tab CBT)
+     * beserta jadwal CBT mandiri/susulan yang aktif.
+     *
+     * @return array{
+     *   periode: ?UjianPeriode,
+     *   peserta: ?UjianPeserta,
+     *   sesi: ?UjianSesi,
+     *   items: Collection<int, array<string, mixed>>,
+     *   grouped_by_date: Collection<string, array<string, mixed>>,
+     *   counts: array{all: int, today: int, upcoming: int, finished: int, ready: int},
+     *   default_tab: string
+     * }
+     */
+    public function getStudentPortalScheduleData(Student $student): array
+    {
+        $activePeriode = UjianPeriode::query()
+            ->with('jenis')
+            ->where('is_active', true)
+            ->orderByDesc('id')
+            ->first();
+
+        $sesiMap = UjianSesi::query()
+            ->where('is_active', true)
+            ->get()
+            ->keyBy('sesi_ke');
+
+        $peserta = null;
+        $sesi = null;
+        if ($activePeriode) {
+            $peserta = UjianPeserta::with('ruang')
+                ->where('student_id', $student->id)
+                ->where('ujian_periode_id', $activePeriode->id)
+                ->first();
+
+            if ($peserta && $peserta->sesi) {
+                $sesi = $sesiMap->get((int) $peserta->sesi);
+            }
+        }
+
+        $cbtJadwals = collect();
+        if ($activePeriode) {
+            $cbtJadwals = UjianJadwal::query()
+                ->with([
+                    'subject',
+                    'schoolClass',
+                    'cbtSchedule.questionBank.subject',
+                    'cbtSchedule.ujianJenis',
+                    'cbtSchedule.ujianPeriode',
+                ])
+                ->where('ujian_periode_id', $activePeriode->id)
+                ->where('metode_ujian', 'cbt')
+                ->orderBy('tanggal_ujian')
+                ->orderBy('jam_mulai')
+                ->orderBy('sesi_ke')
+                ->orderBy('id')
+                ->get()
+                ->filter(function (UjianJadwal $jadwal) use ($student): bool {
+                    $bank = $jadwal->cbtSchedule?->questionBank;
+
+                    return $this->matchesStudentTarget($student, $jadwal, $bank)
+                        && $this->matchesReligionFilter($student, $bank);
+                })
+                ->values();
+        }
+
+        $eligibleStandalone = $this->getEligibleSchedulesForStudent($student);
+        $linkedScheduleIds = $cbtJadwals->pluck('cbtSchedule.id')->filter()->map(fn ($id): int => (int) $id)->all();
+
+        $standaloneItems = $eligibleStandalone->filter(function (array $entry) use ($linkedScheduleIds): bool {
+            /** @var CbtSchedule $sch */
+            $sch = $entry['schedule'];
+
+            return ! in_array((int) $sch->id, $linkedScheduleIds, true);
+        })->values();
+
+        $allScheduleIds = $cbtJadwals->pluck('cbtSchedule.id')
+            ->merge($standaloneItems->pluck('schedule.id'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $durationsBySchedule = $allScheduleIds->isEmpty()
+            ? collect()
+            : CbtStudentDuration::query()
+                ->where('student_id', $student->id)
+                ->whereIn('cbt_schedule_id', $allScheduleIds)
+                ->get()
+                ->keyBy('cbt_schedule_id');
+
+        $activeSchedulesForOrdering = $cbtJadwals->pluck('cbtSchedule')
+            ->filter(fn (?CbtSchedule $s): bool => $s instanceof CbtSchedule && $s->is_active && $s->cbt_question_bank_id !== null)
+            ->merge($standaloneItems->pluck('schedule'))
+            ->unique('id')
+            ->values();
+
+        $todayKey = now()->toDateString();
+        $items = collect();
+
+        foreach ($cbtJadwals as $jadwal) {
+            /** @var CbtSchedule|null $sch */
+            $sch = $jadwal->cbtSchedule;
+            $bank = $sch?->questionBank;
+
+            if (! $peserta || ! $peserta->is_eligible) {
+                $state = [
+                    'code' => self::STATE_NOT_ELIGIBLE,
+                    'label' => 'BELUM ELIGIBLE',
+                    'can_enter' => false,
+                    'badge_class' => 'bg-rose-200 text-rose-950 border-black',
+                    'reason' => $peserta
+                        ? 'Status peserta Anda pada periode ini belum dinyatakan eligible.'
+                        : 'Anda belum terdaftar sebagai peserta pada periode ujian ini.',
+                ];
+            } elseif (! $sch || ! $sch->cbt_question_bank_id || ! $bank) {
+                $state = [
+                    'code' => self::STATE_PREPARATION,
+                    'label' => 'MENUNGGU BANK SOAL',
+                    'can_enter' => false,
+                    'badge_class' => 'bg-[#FFF3BF] text-amber-950 border-black',
+                    'reason' => 'Jadwal CBT sudah terjadwal. Menunggu panitia menautkan bank soal.',
+                ];
+            } elseif (! $bank->is_active) {
+                $state = [
+                    'code' => self::STATE_PREPARATION,
+                    'label' => 'BANK SOAL NONAKTIF',
+                    'can_enter' => false,
+                    'badge_class' => 'bg-slate-200 text-slate-800 border-black',
+                    'reason' => "Bank soal ({$bank->bank_code}) sedang dinonaktifkan.",
+                ];
+            } elseif (! $bank->is_questions_ready) {
+                $state = [
+                    'code' => self::STATE_PREPARATION,
+                    'label' => 'BANK SOAL DRAFT',
+                    'can_enter' => false,
+                    'badge_class' => 'bg-[#FFF3BF] text-amber-950 border-black',
+                    'reason' => "Bank soal ({$bank->bank_code}) sudah tertaut, namun belum dipublikasikan oleh guru/panitia.",
+                ];
+            } elseif (! $sch->is_active) {
+                $state = [
+                    'code' => self::STATE_INACTIVE,
+                    'label' => 'BELUM DIAKTIFKAN',
+                    'can_enter' => false,
+                    'badge_class' => 'bg-slate-200 text-slate-800 border-black',
+                    'reason' => 'Bank soal sudah tertaut, menunggu jadwal CBT diaktifkan oleh panitia.',
+                ];
+            } else {
+                $state = $this->resolveButtonState($sch, $student, $peserta, $sesi, $activeSchedulesForOrdering, $durationsBySchedule);
+            }
+
+            $dateKey = $jadwal->tanggal_ujian?->toDateString() ?? ($sch?->start_date?->toDateString() ?? $todayKey);
+            $jamMulai = $jadwal->jam_mulai ? substr((string) $jadwal->jam_mulai, 0, 5) : ($sch?->start_date?->format('H:i') ?? '00:00');
+            $jamSelesai = $jadwal->jam_selesai ? substr((string) $jadwal->jam_selesai, 0, 5) : ($sch?->end_date?->format('H:i') ?? '00:00');
+
+            $items->push([
+                'ujian_jadwal' => $jadwal,
+                'schedule' => $sch,
+                'peserta' => $peserta,
+                'sesi' => $sesi,
+                'duration' => $sch ? $durationsBySchedule->get($sch->id) : null,
+                'date_key' => $dateKey,
+                'time_start' => $jamMulai,
+                'time_range' => "{$jamMulai} - {$jamSelesai}",
+                'jam_ke' => (int) ($jadwal->sesi_ke ?? $sch?->jam_ke ?? 1),
+                'duration_minutes' => (int) ($sch?->duration_minutes ?? $jadwal->durasi_menit ?? 0),
+                'mapel_name' => $jadwal->nama_mapel ?: ($bank?->subject?->name ?? 'Mata Pelajaran'),
+                'jenis_name' => $activePeriode?->jenis?->nama_jenis ?? $sch?->ujianJenis?->nama_jenis ?? 'Ujian CBT',
+                'target_label' => $jadwal->target_kelas,
+                'require_token' => (bool) ($sch?->require_token ?? false),
+                'show_result' => (bool) ($sch?->show_result ?? false),
+                'state' => $state,
+                'bucket' => $this->resolveBucket($state['code'], $dateKey, $todayKey),
+            ]);
+        }
+
+        foreach ($standaloneItems as $entry) {
+            /** @var CbtSchedule $sch */
+            $sch = $entry['schedule'];
+            $state = $entry['state'];
+            $dateKey = $sch->start_date?->toDateString() ?? $todayKey;
+            $jamMulai = $sch->start_date?->format('H:i') ?? '00:00';
+            $jamSelesai = $sch->end_date?->format('H:i') ?? '00:00';
+
+            $items->push([
+                'ujian_jadwal' => null,
+                'schedule' => $sch,
+                'peserta' => $entry['peserta'],
+                'sesi' => $entry['sesi'],
+                'duration' => $entry['duration'],
+                'date_key' => $dateKey,
+                'time_start' => $jamMulai,
+                'time_range' => "{$jamMulai} - {$jamSelesai}",
+                'jam_ke' => (int) ($sch->jam_ke ?? 1),
+                'duration_minutes' => (int) ($sch->duration_minutes ?? 0),
+                'mapel_name' => $sch->questionBank?->subject?->name ?? 'Mata Pelajaran',
+                'jenis_name' => $sch->ujianJenis?->nama_jenis ?? 'CBT Mandiri / Susulan',
+                'target_label' => $student->schoolClass?->name ?? '-',
+                'require_token' => (bool) $sch->require_token,
+                'show_result' => (bool) $sch->show_result,
+                'state' => $state,
+                'bucket' => $this->resolveBucket($state['code'], $dateKey, $todayKey),
+            ]);
+        }
+
+        $sortedItems = $items->sortBy([
+            ['date_key', 'asc'],
+            ['time_start', 'asc'],
+            ['jam_ke', 'asc'],
+        ])->values();
+
+        $groupedByDate = $sortedItems->groupBy('date_key')->map(function (Collection $dayItems, string $dateKey) use ($todayKey): array {
+            $carbonDate = Carbon::parse($dateKey)->locale('id');
+
+            return [
+                'date_key' => $dateKey,
+                'date_label' => $carbonDate->translatedFormat('l, d F Y'),
+                'is_today' => $dateKey === $todayKey,
+                'items' => $dayItems->values(),
+            ];
+        });
+
+        $counts = [
+            'all' => $sortedItems->count(),
+            'today' => $sortedItems->where('bucket', 'today')->count(),
+            'upcoming' => $sortedItems->where('bucket', 'upcoming')->count(),
+            'finished' => $sortedItems->where('bucket', 'finished')->count(),
+            'ready' => $sortedItems->filter(fn (array $item): bool => (bool) ($item['state']['can_enter'] ?? false))->count(),
+        ];
+
+        $defaultTab = $counts['today'] > 0 ? 'today' : 'all';
+
+        return [
+            'periode' => $activePeriode,
+            'peserta' => $peserta,
+            'sesi' => $sesi,
+            'items' => $sortedItems,
+            'grouped_by_date' => $groupedByDate,
+            'counts' => $counts,
+            'default_tab' => $defaultTab,
+        ];
+    }
+
+    private function matchesStudentTarget(Student $student, ?UjianJadwal $ujianJadwal, ?CbtQuestionBank $bank): bool
+    {
+        if ($ujianJadwal) {
+            if ($ujianJadwal->school_class_id !== null) {
+                return (int) $student->school_class_id === (int) $ujianJadwal->school_class_id;
+            }
+
+            $studentLevel = ClassLabelResolver::levelFromName((string) ($student->schoolClass?->name ?? ''))
+                ?? TingkatParser::parseSingle((string) ($student->schoolClass?->level ?? ''));
+
+            return $studentLevel !== null && in_array($studentLevel, $ujianJadwal->getTargetLevels(), true);
+        }
+
+        $targetClassIds = array_map('intval', $bank?->target_class_ids ?? []);
+
+        return empty($targetClassIds) || in_array((int) $student->school_class_id, $targetClassIds, true);
+    }
+
+    private function matchesReligionFilter(Student $student, ?CbtQuestionBank $bank): bool
+    {
+        if (! $bank) {
+            return true;
+        }
+
+        $religionFilter = mb_strtolower(trim((string) ($bank->religion_filter ?? '')));
+        if (in_array($religionFilter, ['', '-', '0', 'umum', 'semua'], true)) {
+            return true;
+        }
+
+        $studentReligion = mb_strtolower(trim((string) ($student->religion ?? '')));
+
+        return $studentReligion !== '' && $studentReligion === $religionFilter;
+    }
+
+    private function resolveBucket(string $stateCode, string $dateKey, string $todayKey): string
+    {
+        if ($stateCode === self::STATE_FINISHED) {
+            return 'finished';
+        }
+
+        if ($dateKey === $todayKey || in_array($stateCode, [self::STATE_START, self::STATE_RESUME], true)) {
+            return 'today';
+        }
+
+        if ($stateCode === self::STATE_ENDED || $dateKey < $todayKey) {
+            return 'finished';
+        }
+
+        return 'upcoming';
     }
 }

@@ -495,8 +495,8 @@ class HomeroomClassController extends Controller
     {
         $this->authorizeHomeroomStudent($student);
 
-        $defaultPassword = ! empty($student->nisn) ? (string) $student->nisn : (! empty($student->nis) ? (string) $student->nis : 'password');
-        $label = ! empty($student->nisn) ? 'NISN' : (! empty($student->nis) ? 'NIS' : 'default');
+        $defaultPassword = Student::getDefaultPassword($student->nisn, $student->nis);
+        $label = ! empty(trim((string) $student->nisn)) && trim((string) $student->nisn) !== '-' ? 'NISN' : 'NIS';
 
         $student->user()->update([
             'password' => Hash::make($defaultPassword),

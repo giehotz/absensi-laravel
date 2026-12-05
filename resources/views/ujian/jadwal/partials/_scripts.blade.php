@@ -105,7 +105,7 @@
         const subjectSelect = form.querySelector('select[name="subject_id"]');
         const customInput = form.querySelector('input[name="nama_mapel_kustom"]');
         const classSelect = form.querySelector('select[name="school_class_id"]');
-        const levelCheckboxes = form.querySelectorAll('input[name="tingkat[]"]');
+        const levelCheckboxes = form.querySelectorAll('input[name="tingkat_list[]"], input[name="tingkat[]"]');
         const mode = document.getElementById('coverage_mode')?.value || 'tingkat';
         const scope = document.getElementById('coverage_scope')?.value || '';
 
@@ -465,6 +465,8 @@
         if (countBadge) {
             countBadge.textContent = `${visibleCount} Slot Jadwal`;
         }
+
+        updateBulkJadwalState();
     }
 
     function toggleCustomBentukUjian(selectEl, wrapperId) {
@@ -478,9 +480,17 @@
         }
     }
 
+    function selectAddTingkatPreset(levels) {
+        const target = levels.map(String);
+        document.querySelectorAll('#modalTambahJadwal input[name="tingkat_list[]"]').forEach(cb => {
+            cb.checked = target.includes(cb.value);
+        });
+        updateBentukUjianAddForm();
+    }
+
     function updateBentukUjianAddForm() {
         const rombelSelect = document.getElementById('add_school_class_id');
-        const checkedBoxes = Array.from(document.querySelectorAll('#modalTambahJadwal input[name="tingkat[]"]:checked'));
+        const checkedBoxes = Array.from(document.querySelectorAll('#modalTambahJadwal input[name="tingkat_list[]"]:checked'));
         const levels = checkedBoxes.map(cb => cb.value);
 
         const hasBawah = levels.some(l => ['1', '2', '3'].includes(l));
@@ -574,6 +584,84 @@
     document.addEventListener('DOMContentLoaded', function() {
         updateBentukUjianAddForm();
         updateCoverageScopeOptions();
+        updateBulkJadwalState();
     });
+
+    function toggleSelectAllJadwal(masterCheckbox) {
+        const rows = document.querySelectorAll('.jadwal-row');
+        rows.forEach(row => {
+            if (row.style.display === 'none') {
+                return;
+            }
+            const cb = row.querySelector('.jadwal-checkbox');
+            if (cb) {
+                cb.checked = masterCheckbox.checked;
+            }
+        });
+        updateBulkJadwalState();
+    }
+
+    function clearBulkJadwalSelection() {
+        document.querySelectorAll('.jadwal-checkbox').forEach(cb => {
+            cb.checked = false;
+        });
+        updateBulkJadwalState();
+    }
+
+    function updateBulkJadwalState() {
+        const allCheckboxes = Array.from(document.querySelectorAll('.jadwal-checkbox'));
+        const checkedBoxes = allCheckboxes.filter(cb => cb.checked);
+        const visibleCheckboxes = Array.from(document.querySelectorAll('.jadwal-row'))
+            .filter(row => row.style.display !== 'none')
+            .map(row => row.querySelector('.jadwal-checkbox'))
+            .filter(Boolean);
+        const visibleChecked = visibleCheckboxes.filter(cb => cb.checked);
+
+        const master = document.getElementById('select_all_jadwal');
+        if (master) {
+            master.checked = visibleCheckboxes.length > 0 && visibleChecked.length === visibleCheckboxes.length;
+            master.indeterminate = visibleChecked.length > 0 && visibleChecked.length < visibleCheckboxes.length;
+        }
+
+        const bar = document.getElementById('bulk_jadwal_bar');
+        const countEl = document.getElementById('bulk_selected_count');
+        if (countEl) {
+            countEl.textContent = String(checkedBoxes.length);
+        }
+        if (bar) {
+            const hasSelection = checkedBoxes.length > 0;
+            bar.classList.toggle('hidden', !hasSelection);
+            bar.classList.toggle('flex', hasSelection);
+        }
+    }
+
+    function openBulkDeleteModal() {
+        const checkedBoxes = Array.from(document.querySelectorAll('.jadwal-checkbox:checked'));
+        if (checkedBoxes.length === 0) {
+            return;
+        }
+
+        const inputsContainer = document.getElementById('bulk_delete_inputs');
+        const modalCount = document.getElementById('bulk_modal_count');
+        if (inputsContainer) {
+            inputsContainer.innerHTML = '';
+            checkedBoxes.forEach(cb => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'jadwal_ids[]';
+                input.value = cb.value;
+                inputsContainer.appendChild(input);
+            });
+        }
+        if (modalCount) {
+            modalCount.textContent = String(checkedBoxes.length);
+        }
+
+        document.getElementById('modalBulkDeleteJadwal')?.showModal();
+    }
+
+    function closeBulkDeleteModal() {
+        document.getElementById('modalBulkDeleteJadwal')?.close();
+    }
 </script>
 @endpush

@@ -65,7 +65,7 @@ class AuthController extends Controller
             'login_identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
         ], [
-            'login_identifier.required' => 'Email, NIP, atau NIS wajib diisi.',
+            'login_identifier.required' => 'Email, NIP, NISN, atau NIS wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
@@ -94,10 +94,10 @@ class AuthController extends Controller
             }
         }
 
-        // 3. Jika tidak ketemu, cari via NIS atau NISN Siswa
+        // 3. Jika tidak ketemu, cari via NISN atau NIS Siswa
         if (! $user) {
-            $studentUserId = Student::where('nis', $identifier)
-                ->orWhere('nisn', $identifier)
+            $studentUserId = Student::where('nisn', $identifier)
+                ->orWhere('nis', $identifier)
                 ->value('user_id');
             if ($studentUserId) {
                 $user = User::find($studentUserId);
