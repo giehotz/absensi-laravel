@@ -42,8 +42,8 @@
             <tr>
                 <td>Kode Bank Soal</td>
                 <td>: {{ $schedule->questionBank?->bank_code ?? '-' }}</td>
-                <td>r Tabel (&alpha; = 0.05)</td>
-                <td>: {{ number_format((float) $analysis['r_table'], 3) }}</td>
+                <td>r Tabel (&alpha; = 0.05) / Reliabilitas</td>
+                <td>: {{ number_format((float) $analysis['r_table'], 3) }} / <strong>{{ number_format((float) ($analysis['summary']['reliability'] ?? 0), 3) }} ({{ $analysis['summary']['reliability_label'] ?? '-' }})</strong></td>
             </tr>
         </table>
 
@@ -62,6 +62,7 @@
                     <th>Kualitas D</th>
                     <th>Pearson r</th>
                     <th>Validitas</th>
+                    <th>Rekomendasi</th>
                 </tr>
             </thead>
             <tbody>
@@ -76,6 +77,7 @@
                         <td>{{ $item['d_label'] }}</td>
                         <td style="text-align: right;">{{ number_format((float) $item['r_value'], 3) }}</td>
                         <td style="text-align: center; font-weight: bold;">{{ $item['is_valid'] ? 'Valid' : 'Tidak Valid' }}</td>
+                        <td style="text-align: center;">{{ $item['recommendation'] ?? '-' }}</td>
                     </tr>
                 @empty
                     <tr>

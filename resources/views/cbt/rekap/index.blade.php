@@ -4,10 +4,79 @@
 
 @section('content')
 <div class="space-y-6">
-    <div>
-        <h1 class="font-heading text-2xl sm:text-3xl font-black tracking-tight">Arsip Rekap Nilai CBT</h1>
-        <p class="text-sm font-medium text-slate-600 mt-1">Simpan snapshot permanen hasil ujian agar tetap aman meskipun bank soal atau jadwal diubah/dihapus.</p>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="font-heading text-2xl sm:text-3xl font-black tracking-tight">Arsip Rekap Nilai CBT</h1>
+            <p class="text-sm font-medium text-slate-600 mt-1">Simpan snapshot permanen hasil ujian, pantau kesiapan rekap, atau buka leger nilai lintas mapel.</p>
+        </div>
+        <a href="{{ route('cbt.manage.rekap.leger') }}" class="neo-btn bg-[#74C0FC] text-black text-xs px-4 py-2.5 font-black shrink-0">
+            Leger Nilai Lintas Mapel &rarr;
+        </a>
     </div>
+
+    @if(isset($readinessRows) && $readinessRows->isNotEmpty())
+        <div class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] overflow-x-auto p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-black uppercase text-black">Matriks Kesiapan Rekap ({{ $activePeriode?->nama_periode ?? 'Periode Aktif' }})</h2>
+                <form method="GET" action="{{ route('cbt.manage.rekap.index') }}" class="flex items-center gap-2">
+                    <select name="periode_id" onchange="this.form.submit()" class="neo-input text-xs bg-white">
+                        @foreach($periodes as $per)
+                            <option value="{{ $per->id }}" @selected($activePeriode && (int) $activePeriode->id === (int) $per->id)>{{ $per->nama_periode }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            </div>
+            <table class="w-full text-left border-collapse text-xs border border-black">
+                <thead class="bg-slate-100 font-black">
+                    <tr>
+                        <th class="px-3 py-2 border border-black">Mata Pelajaran</th>
+                        <th class="px-3 py-2 border border-black text-center">Selesai</th>
+                        <th class="px-3 py-2 border border-black text-center">Sedang Ujian</th>
+                        <th class="px-3 py-2 border border-black text-center">Esai Belum Dikoreksi</th>
+                        <th class="px-3 py-2 border border-black text-center">Status Kesiapan</th>
+                        @if($canLock)
+                            <th class="px-3 py-2 border border-black text-center">Kunci Rekap</th>
+                        @endif
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($readinessRows as $rr)
+                        @php $sch = $rr['schedule']; @endphp
+                        <tr>
+                            <td class="px-3 py-2 border border-black font-bold">
+                                {{ $sch->questionBank?->subject?->name ?? 'Mapel' }}
+                                <span class="text-[10px] font-normal text-slate-500">({{ $sch->questionBank?->bank_code ?? '-' }})</span>
+                            </td>
+                            <td class="px-3 py-2 border border-black text-center font-bold">{{ $rr['finished_count'] }}</td>
+                            <td class="px-3 py-2 border border-black text-center font-bold {{ $rr['in_progress_count'] > 0 ? 'text-sky-700' : '' }}">{{ $rr['in_progress_count'] }}</td>
+                            <td class="px-3 py-2 border border-black text-center font-bold {{ $rr['ungraded_manual_count'] > 0 ? 'text-amber-700' : '' }}">{{ $rr['ungraded_manual_count'] }}</td>
+                            <td class="px-3 py-2 border border-black text-center">
+                                <span class="px-2 py-0.5 border border-black rounded text-[10px] font-black {{ $rr['badge_class'] }}">
+                                    {{ $rr['status_label'] }}
+                                </span>
+                            </td>
+                            @if($canLock)
+                                <td class="px-3 py-2 border border-black text-center whitespace-nowrap">
+                                    @if($sch->is_recapped)
+                                        <form method="POST" action="{{ route('cbt.manage.rekap.unlock', $sch) }}" class="inline-flex items-center gap-1">
+                                            @csrf
+                                            <input type="text" name="reason" required placeholder="Alasan buka kunci..." class="neo-input text-[11px] bg-white w-36 py-1">
+                                            <button type="submit" class="px-2.5 py-1 bg-rose-200 border border-black rounded text-[10px] font-black cursor-pointer">Buka Kunci</button>
+                                        </form>
+                                    @else
+                                        <form method="POST" action="{{ route('cbt.manage.rekap.lock', $sch) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 bg-indigo-600 text-white border border-black rounded text-[10px] font-black cursor-pointer">Kunci Final</button>
+                                        </form>
+                                    @endif
+                                </td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 
     @if($canCreate)
         <form method="POST" action="{{ route('cbt.manage.rekap.store') }}" class="bg-amber-50 border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 flex flex-col sm:flex-row sm:items-end gap-3">

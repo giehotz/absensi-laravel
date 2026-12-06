@@ -22,6 +22,33 @@
         </div>
     </div>
 
+    @if(isset($forensic))
+        <div class="bg-slate-50 border-2 border-black rounded-lg p-3.5 shadow-[3px_3px_0px_0px_#000] grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <div>
+                <div class="text-[10px] font-black uppercase text-slate-500">Mulai Ujian</div>
+                <div class="font-bold text-slate-900">{{ $forensic['started_at']?->format('d/m H:i:s') ?? '-' }}</div>
+            </div>
+            <div>
+                <div class="text-[10px] font-black uppercase text-slate-500">Selesai Ujian</div>
+                <div class="font-bold text-slate-900">{{ $forensic['finished_at']?->format('d/m H:i:s') ?? '-' }}</div>
+            </div>
+            <div>
+                <div class="text-[10px] font-black uppercase text-slate-500">Durasi Efektif</div>
+                <div class="font-bold text-slate-900 font-mono">{{ $forensic['elapsed_time'] }}</div>
+            </div>
+            <div>
+                <div class="text-[10px] font-black uppercase text-slate-500">Reset / Keluar Tab</div>
+                <div class="font-black {{ ($forensic['leave_count'] > 0 || $forensic['reset_count'] > 0) ? 'text-rose-700' : 'text-emerald-700' }}">
+                    {{ $forensic['reset_count'] }} Reset · {{ $forensic['leave_count'] }} Keluar Tab
+                </div>
+            </div>
+            <div>
+                <div class="text-[10px] font-black uppercase text-slate-500">Kode Receipt</div>
+                <div class="font-mono font-bold text-slate-800 truncate">{{ $forensic['receipt_code'] ?? '-' }}</div>
+            </div>
+        </div>
+    @endif
+
     @if($score)
         <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
             <div class="bg-white border-2 border-black rounded-lg p-3 shadow-[3px_3px_0px_0px_#000]">
@@ -183,17 +210,34 @@
                 </div>
 
                 @if($canWrite && ($isManualType || $sq->is_manual_graded))
-                    <div class="flex items-center gap-3 pt-1">
-                        <label for="score_{{ $sq->id }}" class="text-xs font-black uppercase text-slate-700">Skor Koreksi Manual:</label>
-                        <input id="score_{{ $sq->id }}"
-                               type="number"
-                               step="0.01"
-                               min="0"
-                               max="100"
-                               name="scores[{{ $sq->id }}]"
-                               value="{{ old('scores.' . $sq->id, $sq->corrected_score) }}"
-                               placeholder="0.00"
-                               class="neo-input w-32 text-xs bg-white">
+                    <div class="space-y-2 pt-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="score_{{ $sq->id }}" class="text-xs font-black uppercase text-slate-700">Skor Koreksi Manual:</label>
+                            <input id="score_{{ $sq->id }}"
+                                   type="number"
+                                   step="0.01"
+                                   min="0"
+                                   max="100"
+                                   name="scores[{{ $sq->id }}]"
+                                   value="{{ old('scores.' . $sq->id, $sq->corrected_score) }}"
+                                   placeholder="0.00"
+                                   class="neo-input w-28 text-xs bg-white">
+                            @foreach([0, 25, 50, 75, 100] as $pct)
+                                @php $presetVal = round(($maxPt * $pct) / 100, 2); @endphp
+                                <button type="button"
+                                        onclick="document.getElementById('score_{{ $sq->id }}').value = '{{ $presetVal }}'"
+                                        class="px-2 py-1 text-[10px] font-black bg-slate-100 hover:bg-[#FFD43B] border border-black rounded cursor-pointer">
+                                    {{ $pct }}% ({{ $presetVal }})
+                                </button>
+                            @endforeach
+                        </div>
+                        <div>
+                            <input type="text"
+                                   name="notes[{{ $sq->id }}]"
+                                   value="{{ old('notes.' . $sq->id, $sq->grader_note) }}"
+                                   placeholder="Catatan korektor (opsional)..."
+                                   class="neo-input w-full text-xs bg-white">
+                        </div>
                     </div>
                 @elseif($canWrite)
                     <div class="flex items-center gap-3 pt-1">

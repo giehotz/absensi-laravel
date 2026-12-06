@@ -13,7 +13,9 @@ use App\Models\Cbt\CbtStudentScore;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Ujian\UjianPengaturanTtd;
+use App\Models\Ujian\UjianPeriode;
 use App\Services\Cbt\ItemAnalysisService;
+use App\Services\Cbt\RecapService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -104,6 +106,38 @@ class CetakController extends Controller
             'totalViolations',
             'ttd'
         ));
+    }
+
+    public function dkn(Request $request, SchoolClass $schoolClass, RecapService $recapService): View
+    {
+        $schoolClass->loadMissing('homeroomTeacher.user');
+        $periode = $request->filled('ujian_periode_id')
+            ? UjianPeriode::findOrFail($request->integer('ujian_periode_id'))
+            : UjianPeriode::where('is_active', true)->orderByDesc('id')->firstOrFail();
+
+        $source = (string) $request->query('source', 'final');
+        if (! in_array($source, ['final', 'raw'], true)) {
+            $source = 'final';
+        }
+
+        $leger = $recapService->buildClassLeger($periode, $schoolClass, $source);
+        $pengaturan = UjianPengaturanTtd::query()
+            ->where('ujian_periode_id', $periode->id)
+            ->first()
+            ?? UjianPengaturanTtd::query()->where('is_active', true)->first();
+        $setting = AttendanceSetting::query()->first();
+
+        $ttd = [
+            'tempat' => $pengaturan?->tempat_penetapan ?: 'Banyumas',
+            'tanggal' => $pengaturan?->tanggal_penetapan?->translatedFormat('d F Y') ?? now()->translatedFormat('d F Y'),
+            'jabatan_kepala' => $pengaturan?->jabatan_penandatangan ?: 'Kepala Madrasah',
+            'nama_kepala' => $pengaturan?->nama_kepala ?: ($setting?->headmaster_name ?? '.........................'),
+            'nip_kepala' => $pengaturan?->nip_kepala ?: ($setting?->headmaster_nip ?? '-'),
+            'nama_wali' => $schoolClass->homeroomTeacher?->user?->name ?? '.........................',
+            'nip_wali' => $schoolClass->homeroomTeacher?->nip ?? '-',
+        ];
+
+        return view('cbt.cetak.dkn', compact('periode', 'schoolClass', 'source', 'leger', 'ttd'));
     }
 
     /**

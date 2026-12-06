@@ -34,14 +34,25 @@ class ScoringService
         $t1 = (int) ($bank->pg_display ?: $pgRows->count());
         $w1 = (float) $bank->pg_weight;
         if ($t1 > 0 && $pgRows->isNotEmpty()) {
+            $pgPoints = 0.0;
             foreach ($pgRows as $sq) {
+                if ($sq->is_manual_graded && $sq->corrected_score !== null) {
+                    $pgPoints += (float) $sq->corrected_score;
+                    if ((float) $sq->corrected_score > 0) {
+                        $pgCorrect++;
+                    }
+
+                    continue;
+                }
+
                 $studentVal = strtoupper(trim((string) ($sq->student_answer['value'] ?? $sq->student_answer['selected'] ?? '')));
                 $expected = strtoupper(trim((string) ($sq->answer_alias ?: ($sq->answer_key['correct'] ?? ''))));
                 if ($studentVal !== '' && $expected !== '' && $studentVal === $expected) {
                     $pgCorrect++;
+                    $pgPoints += ($w1 / $t1);
                 }
             }
-            $pgScore = round(($pgCorrect / $t1) * $w1, 2);
+            $pgScore = round($pgPoints, 2);
         }
 
         // 2. Tipe 2: Pilihan Ganda Kompleks

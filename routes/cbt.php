@@ -73,21 +73,33 @@ Route::middleware(['auth', 'cbt.manage', EnsureKepalaMonitoring::class])
         Route::post('token/generate', [TokenController::class, 'generate'])->name('token.generate');
 
         Route::get('monitoring', [MonitoringStatusController::class, 'index'])->name('monitoring.index');
+        Route::get('monitoring/live', [MonitoringStatusController::class, 'live'])->name('monitoring.live');
         Route::post('monitoring/action', [MonitoringStatusController::class, 'applyAction'])->name('monitoring.action');
 
         // Fase 3C: Nilai, Koreksi, Katrol, Analisis Butir, Rekap & Cetak
         Route::get('nilai', [NilaiController::class, 'index'])->name('nilai.index');
         Route::post('nilai/{schedule}/recalculate', [NilaiController::class, 'recalculate'])->name('nilai.recalculate');
         Route::post('nilai/{schedule}/katrol', [NilaiController::class, 'katrol'])->name('nilai.katrol');
+        Route::post('nilai/{schedule}/katrol/preview', [NilaiController::class, 'previewKatrol'])->name('nilai.katrol.preview');
+        Route::post('nilai/{schedule}/katrol/reset', [NilaiController::class, 'resetKatrol'])->name('nilai.katrol.reset');
         Route::get('nilai/{schedule}/export', [NilaiController::class, 'export'])->name('nilai.export');
+        Route::get('nilai/{schedule}/export-remedial', [NilaiController::class, 'exportRemedial'])->name('nilai.export-remedial');
 
+        Route::get('koreksi/{schedule}/by-question', [KoreksiController::class, 'byQuestion'])->name('koreksi.by-question');
+        Route::post('koreksi/{schedule}/by-question', [KoreksiController::class, 'storeByQuestion'])->name('koreksi.by-question.store');
         Route::get('koreksi/{schedule}/{student}', [KoreksiController::class, 'show'])->name('koreksi.show');
         Route::post('koreksi/{schedule}/{student}', [KoreksiController::class, 'store'])->name('koreksi.store');
 
         Route::get('analisis', [AnalisisSoalController::class, 'index'])->name('analisis.index');
         Route::get('analisis/{schedule}/export', [AnalisisSoalController::class, 'export'])->name('analisis.export');
+        Route::post('analisis/{schedule}/flag/{question}', [AnalisisSoalController::class, 'flagQuestion'])->name('analisis.flag');
+        Route::post('analisis/{schedule}/regrade/{question}', [AnalisisSoalController::class, 'regradeQuestion'])->name('analisis.regrade');
 
         Route::get('rekap', [RekapController::class, 'index'])->name('rekap.index');
+        Route::get('rekap/leger', [RekapController::class, 'leger'])->name('rekap.leger');
+        Route::get('rekap/leger/export', [RekapController::class, 'exportLeger'])->name('rekap.leger.export');
+        Route::post('rekap/schedule/{schedule}/lock', [RekapController::class, 'lockSchedule'])->name('rekap.lock');
+        Route::post('rekap/schedule/{schedule}/unlock', [RekapController::class, 'unlockSchedule'])->name('rekap.unlock');
         Route::post('rekap', [RekapController::class, 'store'])->name('rekap.store');
         Route::get('rekap/{recap}', [RekapController::class, 'show'])->name('rekap.show');
         Route::post('rekap/{recap}/katrol', [RekapController::class, 'katrol'])->name('rekap.katrol');
@@ -99,6 +111,7 @@ Route::middleware(['auth', 'cbt.manage', EnsureKepalaMonitoring::class])
             Route::get('koreksi/{schedule}/{student}', [CetakController::class, 'koreksi'])->name('koreksi');
             Route::get('analisis/{schedule}', [CetakController::class, 'analisis'])->name('analisis');
             Route::get('berita-acara/{schedule}', [CetakController::class, 'beritaAcara'])->name('berita-acara');
+            Route::get('dkn/{schoolClass}', [CetakController::class, 'dkn'])->name('dkn');
         });
     });
 

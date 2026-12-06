@@ -14,14 +14,17 @@ use App\Models\Ujian\UjianJadwalPengawas;
 use App\Models\Ujian\UjianPeserta;
 use App\Models\Ujian\UjianRuang;
 use App\Models\Ujian\UjianSesi;
+use App\Services\Cbt\ExamTimerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class MonitoringStatusController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ExamTimerService $timerService): View
     {
         $schedules = CbtSchedule::query()
             ->with(['questionBank.subject', 'ujianJenis', 'ujianPeriode'])
@@ -47,7 +50,6 @@ class MonitoringStatusController extends Controller
         $selectedStatus = (string) $request->query('status', 'all');
 
         $rows = collect();
-        $allowedRuangIds = null;
 
         if ($selectedSchedule) {
             $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $selectedSchedule);
@@ -58,90 +60,14 @@ class MonitoringStatusController extends Controller
                 }
             }
 
-            $bank = $selectedSchedule->questionBank;
-            $targetClassIds = array_map('intval', $bank?->target_class_ids ?? []);
-
-            $studentsQuery = Student::query()
-                ->with(['user', 'schoolClass'])
-                ->when(! empty($targetClassIds), fn ($q) => $q->whereIn('school_class_id', $targetClassIds))
-                ->when($selectedClassId, fn ($q) => $q->where('school_class_id', $selectedClassId));
-
-            $students = $studentsQuery->get()->sortBy(fn (Student $s): string => $s->user?->name ?? '')->values();
-            $studentIds = $students->pluck('id')->all();
-
-            $pesertaMap = $selectedSchedule->ujian_periode_id
-                ? UjianPeserta::with('ruang')
-                    ->where('ujian_periode_id', $selectedSchedule->ujian_periode_id)
-                    ->whereIn('student_id', $studentIds)
-                    ->get()
-                    ->keyBy('student_id')
-                : collect();
-
-            $durationsMap = CbtStudentDuration::query()
-                ->where('cbt_schedule_id', $selectedSchedule->id)
-                ->whereIn('student_id', $studentIds)
-                ->get()
-                ->keyBy('student_id');
-
-            $logsMap = CbtExamLog::query()
-                ->where('cbt_schedule_id', $selectedSchedule->id)
-                ->where('log_type', CbtExamLog::LOG_TYPE_START)
-                ->whereIn('student_id', $studentIds)
-                ->orderByDesc('id')
-                ->get()
-                ->unique('student_id')
-                ->keyBy('student_id');
-
-            $answeredCounts = CbtStudentQuestion::query()
-                ->where('cbt_schedule_id', $selectedSchedule->id)
-                ->whereIn('student_id', $studentIds)
-                ->whereNotNull('student_answer')
-                ->selectRaw('student_id, COUNT(*) as answered_total')
-                ->groupBy('student_id')
-                ->pluck('answered_total', 'student_id');
-
-            $rows = $students->map(function (Student $student) use ($pesertaMap, $durationsMap, $logsMap, $answeredCounts): array {
-                /** @var UjianPeserta|null $peserta */
-                $peserta = $pesertaMap->get($student->id);
-                /** @var CbtStudentDuration|null $duration */
-                $duration = $durationsMap->get($student->id);
-                /** @var CbtExamLog|null $log */
-                $log = $logsMap->get($student->id);
-
-                $isLocked = $log !== null && ! $log->is_reset && ($log->user_agent === 'illegal agent' || filled($log->violation_reason));
-
-                if ($duration && $duration->status === CbtStudentDuration::STATUS_FINISHED) {
-                    $statusCode = 'SELESAI';
-                } elseif ($isLocked) {
-                    $statusCode = 'TERKUNCI';
-                } elseif ($duration && $duration->status === CbtStudentDuration::STATUS_IN_PROGRESS) {
-                    $statusCode = 'SEDANG';
-                } else {
-                    $statusCode = 'BELUM';
-                }
-
-                return [
-                    'student' => $student,
-                    'peserta' => $peserta,
-                    'duration' => $duration,
-                    'log' => $log,
-                    'answered_count' => (int) ($answeredCounts[$student->id] ?? 0),
-                    'status_code' => $statusCode,
-                    'is_locked' => $isLocked,
-                ];
-            })->filter(function (array $row) use ($selectedRuangId, $selectedSesi, $selectedStatus): bool {
-                if ($selectedRuangId && (int) ($row['peserta']?->ujian_ruang_id ?? 0) !== $selectedRuangId) {
-                    return false;
-                }
-                if ($selectedSesi && (int) ($row['peserta']?->sesi ?? 0) !== $selectedSesi) {
-                    return false;
-                }
-                if ($selectedStatus !== 'all' && $row['status_code'] !== $selectedStatus) {
-                    return false;
-                }
-
-                return true;
-            })->values();
+            $rows = $this->buildMonitoringRows(
+                $selectedSchedule,
+                $timerService,
+                $selectedClassId,
+                $selectedRuangId,
+                $selectedSesi,
+                $selectedStatus
+            );
         }
 
         $canManage = $this->canOperateMonitoring($request);
@@ -162,6 +88,152 @@ class MonitoringStatusController extends Controller
             'canManage',
             'canUnlock'
         ));
+    }
+
+    public function live(Request $request, ExamTimerService $timerService): JsonResponse
+    {
+        $scheduleId = $request->integer('cbt_schedule_id');
+        $schedule = CbtSchedule::query()->with('questionBank')->findOrFail($scheduleId);
+
+        $selectedRuangId = $request->filled('ujian_ruang_id') ? $request->integer('ujian_ruang_id') : null;
+        $selectedSesi = $request->filled('sesi') ? $request->integer('sesi') : null;
+        $selectedClassId = $request->filled('school_class_id') ? $request->integer('school_class_id') : null;
+        $selectedStatus = (string) $request->query('status', 'all');
+
+        $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $schedule);
+        if ($allowedRuangIds !== null && ($selectedRuangId === null || ! in_array($selectedRuangId, $allowedRuangIds, true))) {
+            $selectedRuangId = $allowedRuangIds[0] ?? -1;
+        }
+
+        $rows = $this->buildMonitoringRows(
+            $schedule,
+            $timerService,
+            $selectedClassId,
+            $selectedRuangId,
+            $selectedSesi,
+            $selectedStatus
+        );
+
+        return response()->json([
+            'ok' => true,
+            'server_time' => now()->format('H:i:s'),
+            'rows' => $rows->map(fn (array $r): array => [
+                'student_id' => (int) $r['student']->id,
+                'status_code' => $r['status_code'],
+                'answered_count' => $r['answered_count'],
+                'started_at' => $r['duration']?->started_at?->format('H:i:s'),
+                'elapsed_seconds' => $r['elapsed_seconds'],
+                'remaining_seconds' => $r['remaining_seconds'],
+                'total_seconds' => $r['total_seconds'],
+                'is_locked' => $r['is_locked'],
+                'violation_reason' => $r['log']?->violation_reason,
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function buildMonitoringRows(
+        CbtSchedule $schedule,
+        ExamTimerService $timerService,
+        ?int $selectedClassId,
+        ?int $selectedRuangId,
+        ?int $selectedSesi,
+        string $selectedStatus
+    ): Collection {
+        $bank = $schedule->questionBank;
+        $targetClassIds = array_map('intval', $bank?->target_class_ids ?? []);
+
+        $students = Student::query()
+            ->with(['user', 'schoolClass'])
+            ->when(! empty($targetClassIds), fn ($q) => $q->whereIn('school_class_id', $targetClassIds))
+            ->when($selectedClassId, fn ($q) => $q->where('school_class_id', $selectedClassId))
+            ->get()
+            ->sortBy(fn (Student $s): string => $s->user?->name ?? '')
+            ->values();
+
+        $studentIds = $students->pluck('id')->all();
+
+        $pesertaMap = $schedule->ujian_periode_id
+            ? UjianPeserta::with('ruang')
+                ->where('ujian_periode_id', $schedule->ujian_periode_id)
+                ->whereIn('student_id', $studentIds)
+                ->get()
+                ->keyBy('student_id')
+            : collect();
+
+        $durationsMap = CbtStudentDuration::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->whereIn('student_id', $studentIds)
+            ->get()
+            ->keyBy('student_id');
+
+        $logsMap = CbtExamLog::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->where('log_type', CbtExamLog::LOG_TYPE_START)
+            ->whereIn('student_id', $studentIds)
+            ->orderByDesc('id')
+            ->get()
+            ->unique('student_id')
+            ->keyBy('student_id');
+
+        $answeredCounts = CbtStudentQuestion::query()
+            ->where('cbt_schedule_id', $schedule->id)
+            ->whereIn('student_id', $studentIds)
+            ->whereNotNull('student_answer')
+            ->selectRaw('student_id, COUNT(*) as answered_total')
+            ->groupBy('student_id')
+            ->pluck('answered_total', 'student_id');
+
+        return $students->map(function (Student $student) use ($schedule, $timerService, $pesertaMap, $durationsMap, $logsMap, $answeredCounts): array {
+            /** @var UjianPeserta|null $peserta */
+            $peserta = $pesertaMap->get($student->id);
+            /** @var CbtStudentDuration|null $duration */
+            $duration = $durationsMap->get($student->id);
+            /** @var CbtExamLog|null $log */
+            $log = $logsMap->get($student->id);
+
+            $isLocked = $log !== null && ! $log->is_reset && ($log->user_agent === 'illegal agent' || filled($log->violation_reason));
+
+            if ($duration && $duration->status === CbtStudentDuration::STATUS_FINISHED) {
+                $statusCode = 'SELESAI';
+            } elseif ($isLocked) {
+                $statusCode = 'TERKUNCI';
+            } elseif ($duration && $duration->status === CbtStudentDuration::STATUS_IN_PROGRESS) {
+                $statusCode = 'SEDANG';
+            } else {
+                $statusCode = 'BELUM';
+            }
+
+            $timer = $timerService->checkTimer($schedule, $duration);
+
+            return [
+                'student' => $student,
+                'peserta' => $peserta,
+                'duration' => $duration,
+                'log' => $log,
+                'answered_count' => (int) ($answeredCounts[$student->id] ?? 0),
+                'status_code' => $statusCode,
+                'is_locked' => $isLocked,
+                'elapsed_seconds' => $timer['elapsed_seconds'],
+                'remaining_seconds' => $timer['remaining_seconds'],
+                'total_seconds' => $timer['total_seconds'],
+                'elapsed_hms' => $timerService->formatHms($timer['elapsed_seconds']),
+            ];
+        })->filter(function (array $row) use ($selectedRuangId, $selectedSesi, $selectedStatus): bool {
+            if ($selectedRuangId && (int) ($row['peserta']?->ujian_ruang_id ?? 0) !== $selectedRuangId) {
+                return false;
+            }
+            if ($selectedSesi && (int) ($row['peserta']?->sesi ?? 0) !== $selectedSesi) {
+                return false;
+            }
+            if ($selectedStatus !== 'all' && $row['status_code'] !== $selectedStatus) {
+                return false;
+            }
+
+            return true;
+        })->values();
     }
 
     public function applyAction(Request $request): RedirectResponse

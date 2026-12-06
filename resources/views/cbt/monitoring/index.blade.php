@@ -17,9 +17,23 @@
 
 @section('content')
 <div class="space-y-6">
-    <div>
-        <h1 class="font-heading text-2xl sm:text-3xl font-black tracking-tight">Monitoring Status &amp; Reset Peserta</h1>
-        <p class="text-sm font-medium text-slate-600 mt-1">Pantau progres ujian secara real-time, buka kunci sesi, reset waktu, atau selesaikan paksa.</p>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="font-heading text-2xl sm:text-3xl font-black tracking-tight">Monitoring Status &amp; Reset Peserta</h1>
+            <p class="text-sm font-medium text-slate-600 mt-1">Pantau progres ujian secara real-time, buka kunci sesi, reset waktu, atau selesaikan paksa.</p>
+        </div>
+        @if($selectedSchedule)
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="liveSyncStatus" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#D3F9D8] border-2 border-black rounded-lg text-xs font-black text-emerald-950 shadow-[2px_2px_0px_0px_#000]">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                    <span>Live Sync: Aktif (15d) · <span id="liveLastSync">{{ now()->format('H:i:s') }}</span></span>
+                </span>
+                <button type="button" id="toggleLiveSyncBtn"
+                        class="px-3 py-1.5 bg-white hover:bg-slate-100 border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                    Jeda Sync
+                </button>
+            </div>
+        @endif
     </div>
 
     <form method="GET" action="{{ route('cbt.manage.monitoring.index') }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -173,7 +187,12 @@
                                 };
                                 $studentName = $r['student']->user?->name ?? 'Peserta';
                             @endphp
-                            <tr class="mon-row transition-colors hover:bg-slate-50 has-[:checked]:bg-[#FFF3BF]">
+                            <tr class="mon-row transition-colors hover:bg-slate-50 has-[:checked]:bg-[#FFF3BF]"
+                                data-student-id="{{ $r['student']->id }}"
+                                data-status="{{ $r['status_code'] }}"
+                                data-elapsed="{{ $r['elapsed_seconds'] }}"
+                                data-remaining="{{ $r['remaining_seconds'] }}"
+                                data-total="{{ $r['total_seconds'] }}">
                                 @if($canManage)
                                     <td class="px-3 py-3 text-center has-[:checked]:bg-[#FFD43B] transition-colors">
                                         <input type="checkbox" name="student_ids[]" value="{{ $r['student']->id }}"
@@ -191,17 +210,35 @@
                                         {{ $r['peserta']?->ruang?->nama_ruang ?? '-' }} · Sesi {{ $r['peserta']?->sesi ?? '-' }}
                                     </div>
                                 </td>
-                                <td class="px-4 py-3 text-center font-mono font-bold">{{ $r['answered_count'] }}</td>
-                                <td class="px-4 py-3 text-center font-mono text-[11px]">
-                                    {{ $r['duration']?->started_at?->format('H:i:s') ?? '-' }}
+                                <td class="px-4 py-3 text-center font-mono font-bold" data-answered-cell>{{ $r['answered_count'] }}</td>
+                                <td class="px-4 py-3 text-center font-mono text-[11px]" data-duration-cell>
+                                    <span data-started-text>{{ $r['duration']?->started_at?->format('H:i:s') ?? '-' }}</span>
                                     @if($r['duration'])
-                                        <span class="block text-[10px] text-slate-600">{{ $r['duration']->elapsed_time ?? '00:00:00' }}</span>
+                                        @php
+                                            $elapsedMins = intdiv((int) $r['elapsed_seconds'], 60);
+                                            $remMins = (int) ceil((int) $r['remaining_seconds'] / 60);
+                                        @endphp
+                                        <span class="block text-[10px] text-slate-700 font-bold" data-elapsed-text>
+                                            {{ $elapsedMins }} mnt ({{ $r['elapsed_hms'] }})
+                                        </span>
+                                        @if($r['status_code'] === 'SEDANG')
+                                            <span class="block text-[10px] text-indigo-700 font-bold" data-remaining-text>
+                                                Sisa {{ $remMins }} mnt
+                                            </span>
+                                        @else
+                                            <span class="hidden block text-[10px] text-indigo-700 font-bold" data-remaining-text></span>
+                                        @endif
+                                    @else
+                                        <span class="hidden block text-[10px] text-slate-700 font-bold" data-elapsed-text></span>
+                                        <span class="hidden block text-[10px] text-indigo-700 font-bold" data-remaining-text></span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-center">
-                                    <span class="neo-badge {{ $badge }}">{{ $r['status_code'] }}</span>
+                                <td class="px-4 py-3 text-center" data-status-cell>
+                                    <span class="neo-badge {{ $badge }}" data-status-badge>{{ $r['status_code'] }}</span>
                                     @if($r['is_locked'] && $r['log']?->violation_reason)
-                                        <div class="text-[10px] text-rose-700 font-bold mt-0.5">{{ $r['log']->violation_reason }}</div>
+                                        <div class="text-[10px] text-rose-700 font-bold mt-0.5" data-violation-text>{{ $r['log']->violation_reason }}</div>
+                                    @else
+                                        <div class="hidden text-[10px] text-rose-700 font-bold mt-0.5" data-violation-text></div>
                                     @endif
                                 </td>
                                 @if($canManage)
@@ -394,6 +431,132 @@
     });
 
     updateSelectionState();
+
+    // Live 1-second timer ticker + 15-second server sync polling
+    function formatHms(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const h = String(Math.floor(s / 3600)).padStart(2, '0');
+        const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+        const r = String(s % 60).padStart(2, '0');
+        return `${h}:${m}:${r}`;
+    }
+
+    function renderRowTimer(row) {
+        const status = row.dataset.status;
+        const elapsed = Number(row.dataset.elapsed || 0);
+        const remaining = Number(row.dataset.remaining || 0);
+        const startedText = row.querySelector('[data-started-text]')?.textContent?.trim();
+        const elapsedEl = row.querySelector('[data-elapsed-text]');
+        const remEl = row.querySelector('[data-remaining-text]');
+
+        if (elapsedEl && startedText && startedText !== '-') {
+            const mins = Math.floor(elapsed / 60);
+            elapsedEl.textContent = `${mins} mnt (${formatHms(elapsed)})`;
+            elapsedEl.classList.remove('hidden');
+        }
+        if (remEl) {
+            if (status === 'SEDANG') {
+                remEl.textContent = `Sisa ${Math.ceil(remaining / 60)} mnt`;
+                remEl.classList.remove('hidden');
+            } else {
+                remEl.classList.add('hidden');
+            }
+        }
+    }
+
+    setInterval(() => {
+        document.querySelectorAll('.mon-row[data-status="SEDANG"]').forEach((row) => {
+            const total = Number(row.dataset.total || 0);
+            let elapsed = Number(row.dataset.elapsed || 0) + 1;
+            if (total > 0 && elapsed > total) elapsed = total;
+            const remaining = Math.max(0, total - elapsed);
+            row.dataset.elapsed = String(elapsed);
+            row.dataset.remaining = String(remaining);
+            renderRowTimer(row);
+        });
+    }, 1000);
+
+    @if($selectedSchedule)
+    let liveSyncActive = true;
+    const toggleBtn = document.getElementById('toggleLiveSyncBtn');
+    const lastSyncEl = document.getElementById('liveLastSync');
+    const statusPill = document.getElementById('liveSyncStatus');
+    const badgeClasses = {
+        SELESAI: 'neo-badge bg-emerald-200 text-emerald-950',
+        TERKUNCI: 'neo-badge bg-rose-200 text-rose-950',
+        SEDANG: 'neo-badge bg-[#FFD43B] text-black',
+        BELUM: 'neo-badge bg-slate-200 text-slate-700',
+    };
+
+    toggleBtn?.addEventListener('click', () => {
+        liveSyncActive = !liveSyncActive;
+        toggleBtn.textContent = liveSyncActive ? 'Jeda Sync' : 'Lanjutkan Sync';
+        statusPill?.classList.toggle('bg-[#D3F9D8]', liveSyncActive);
+        statusPill?.classList.toggle('bg-slate-200', !liveSyncActive);
+    });
+
+    async function pollMonitoringLive() {
+        if (!liveSyncActive) return;
+        try {
+            const params = new URLSearchParams({
+                cbt_schedule_id: @json((int) $selectedSchedule->id),
+                ujian_ruang_id: @json($selectedRuangId ?? ''),
+                sesi: @json($selectedSesi ?? ''),
+                school_class_id: @json($selectedClassId ?? ''),
+                status: @json($selectedStatus ?? 'all'),
+            });
+            const res = await fetch(@json(route('cbt.manage.monitoring.live')) + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json' },
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data.ok || !Array.isArray(data.rows)) return;
+
+            if (lastSyncEl && data.server_time) {
+                lastSyncEl.textContent = data.server_time;
+            }
+
+            const byId = new Map(data.rows.map(r => [String(r.student_id), r]));
+            document.querySelectorAll('.mon-row').forEach((row) => {
+                const item = byId.get(row.dataset.studentId);
+                if (!item) return;
+
+                row.dataset.status = item.status_code;
+                row.dataset.elapsed = String(item.elapsed_seconds);
+                row.dataset.remaining = String(item.remaining_seconds);
+                row.dataset.total = String(item.total_seconds);
+
+                const ansCell = row.querySelector('[data-answered-cell]');
+                if (ansCell) ansCell.textContent = String(item.answered_count);
+
+                const startedEl = row.querySelector('[data-started-text]');
+                if (startedEl) startedEl.textContent = item.started_at || '-';
+
+                const badgeEl = row.querySelector('[data-status-badge]');
+                if (badgeEl) {
+                    badgeEl.textContent = item.status_code;
+                    badgeEl.className = badgeClasses[item.status_code] || badgeClasses.BELUM;
+                }
+
+                const violEl = row.querySelector('[data-violation-text]');
+                if (violEl) {
+                    if (item.is_locked && item.violation_reason) {
+                        violEl.textContent = item.violation_reason;
+                        violEl.classList.remove('hidden');
+                    } else {
+                        violEl.classList.add('hidden');
+                    }
+                }
+
+                renderRowTimer(row);
+            });
+        } catch (err) {
+            // Abaikan error jaringan sesaat agar UI tetap responsif
+        }
+    }
+
+    setInterval(pollMonitoringLive, 15000);
+    @endif
 })();
 </script>
 @endpush

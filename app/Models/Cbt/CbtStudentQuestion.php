@@ -28,6 +28,7 @@ class CbtStudentQuestion extends Model
         'max_point',
         'corrected_score',
         'is_manual_graded',
+        'grader_note',
         'is_doubtful',
         'is_finished_flag',
     ];

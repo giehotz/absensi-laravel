@@ -36,6 +36,8 @@ class CbtQuestion extends Model
         'timer_enabled',
         'timer_minutes',
         'is_displayed',
+        'needs_revision',
+        'revision_note',
     ];
 
     /**
@@ -53,6 +55,7 @@ class CbtQuestion extends Model
             'timer_enabled' => 'boolean',
             'timer_minutes' => 'integer',
             'is_displayed' => 'boolean',
+            'needs_revision' => 'boolean',
         ];
     }
 
