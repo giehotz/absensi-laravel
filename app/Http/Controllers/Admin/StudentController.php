@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\ImageUploadService;
 use App\Services\SisEmisSyncService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,30 +39,17 @@ class StudentController extends Controller
 
     public function index(Request $request): View
     {
-        $availableAcademicYears = AcademicYear::distinctYearNames();
-        $activeYearName = AcademicYear::activeYearName();
-        $selectedAcademicYear = (string) $request->query('academic_year', $activeYearName ?? '');
-        if (empty($selectedAcademicYear) && ! empty($availableAcademicYears)) {
-            $selectedAcademicYear = $availableAcademicYears[0];
-        }
-
-        $classesQuery = SchoolClass::orderBy('name');
-        if (! empty($selectedAcademicYear)) {
-            $classesQuery->forAcademicYearName($selectedAcademicYear);
-        }
-        $classes = $classesQuery->get();
-
-        $selectedClassId = $request->query('class_id');
+        $ctx = $this->resolveStudentFilterContext($request);
+        $availableAcademicYears = $ctx['availableAcademicYears'];
+        $activeYearName = $ctx['activeYearName'];
+        $selectedAcademicYear = $ctx['selectedAcademicYear'];
+        $classes = $ctx['classes'];
+        $selectedClassId = $ctx['selectedClassId'];
+        $selectedClass = $ctx['selectedClass'];
+        $currentTab = $ctx['currentTab'];
+        $auditFilter = $ctx['auditFilter'];
+        $search = $ctx['search'];
         $perPage = $request->query('per_page', '25');
-        $search = trim((string) $request->query('search', ''));
-
-        $selectedClass = null;
-        if (! empty($selectedClassId)) {
-            $selectedClass = $classes->firstWhere('id', (int) $selectedClassId);
-            if (! $selectedClass) {
-                $selectedClassId = null;
-            }
-        }
 
         $baseQuery = Student::query();
         if (! empty($selectedClassId)) {
@@ -86,13 +74,138 @@ class StudentController extends Controller
             ->when(empty($selectedClassId) && ! empty($selectedAcademicYear), fn ($q) => $q->forAcademicYearName($selectedAcademicYear))
             ->count();
 
-        $currentTab = (string) $request->query('tab', 'semua');
-        $auditFilter = (string) $request->query('audit_filter', 'all');
+        $query = $this->buildFilteredStudentsQuery($ctx, ['user', 'schoolClass', 'createdBy', 'auditedBy']);
+
+        if ($perPage === 'all' || $perPage === 'semua') {
+            $perPageNum = max((clone $query)->count(), 1);
+        } else {
+            $perPageNum = in_array((int) $perPage, [25, 50, 100], true) ? (int) $perPage : 25;
+        }
+
+        $students = $query->paginate($perPageNum)->withQueryString();
+        $setting = AttendanceSetting::first() ?? new AttendanceSetting([
+            'school_name' => 'SMP Negeri 1 Garuda',
+            'npsn' => '20102030',
+            'level' => 'SMP',
+        ]);
+
+        return view('admin.students.index', compact(
+            'students',
+            'classes',
+            'selectedClassId',
+            'selectedClass',
+            'perPage',
+            'search',
+            'availableAcademicYears',
+            'selectedAcademicYear',
+            'activeYearName',
+            'setting',
+            'currentTab',
+            'auditFilter',
+            'tabCounts',
+            'countInactive'
+        ));
+    }
+
+    public function print(Request $request): View
+    {
+        $ctx = $this->resolveStudentFilterContext($request);
+        $selectedAcademicYear = $ctx['selectedAcademicYear'];
+
+        $students = $this->buildFilteredStudentsQuery($ctx, ['user', 'schoolClass.homeroomTeacher.user'])
+            ->get()
+            ->sortBy(fn (Student $student): string => sprintf(
+                '%s|%s',
+                $student->schoolClass?->name ?? 'ZZZ_Tanpa Rombel',
+                $student->user?->name ?? ''
+            ), SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        $rombelGroups = $students
+            ->groupBy(fn (Student $student): int => (int) ($student->school_class_id ?? 0))
+            ->map(function ($items): array {
+                /** @var Student $first */
+                $first = $items->first();
+                $schoolClass = $first->schoolClass;
+                $homeroom = $schoolClass?->homeroomTeacher;
+
+                return [
+                    'class_name' => $schoolClass?->name ?? 'Tanpa Rombel',
+                    'homeroom_name' => $homeroom?->user?->name ?? '............................',
+                    'homeroom_nip' => $homeroom?->nip,
+                    'students' => $items->values(),
+                ];
+            })
+            ->values();
+
+        $setting = AttendanceSetting::with('headmasterTeacher.user')->first() ?? new AttendanceSetting([
+            'school_name' => 'MIN 2 Tanggamus',
+        ]);
+
+        return view('admin.students.print', compact(
+            'rombelGroups',
+            'selectedAcademicYear',
+            'setting'
+        ));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resolveStudentFilterContext(Request $request): array
+    {
+        $availableAcademicYears = AcademicYear::distinctYearNames();
+        $activeYearName = AcademicYear::activeYearName();
+        $selectedAcademicYear = (string) $request->query('academic_year', $activeYearName ?? '');
+        if (empty($selectedAcademicYear) && ! empty($availableAcademicYears)) {
+            $selectedAcademicYear = $availableAcademicYears[0];
+        }
+
+        $classesQuery = SchoolClass::orderBy('name');
+        if (! empty($selectedAcademicYear)) {
+            $classesQuery->forAcademicYearName($selectedAcademicYear);
+        }
+        $classes = $classesQuery->get();
+
+        $selectedClassId = $request->query('class_id');
+        $selectedClass = null;
+        if (! empty($selectedClassId)) {
+            $selectedClass = $classes->firstWhere('id', (int) $selectedClassId);
+            if (! $selectedClass) {
+                $selectedClassId = null;
+            }
+        }
+
+        return [
+            'availableAcademicYears' => $availableAcademicYears,
+            'activeYearName' => $activeYearName,
+            'selectedAcademicYear' => $selectedAcademicYear,
+            'classes' => $classes,
+            'selectedClassId' => $selectedClassId,
+            'selectedClass' => $selectedClass,
+            'currentTab' => (string) $request->query('tab', 'semua'),
+            'auditFilter' => (string) $request->query('audit_filter', 'all'),
+            'search' => trim((string) $request->query('search', '')),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     * @param  array<int, string>  $relations
+     * @return Builder<Student>
+     */
+    private function buildFilteredStudentsQuery(array $ctx, array $relations = []): Builder
+    {
+        $currentTab = $ctx['currentTab'];
+        $auditFilter = $ctx['auditFilter'];
+        $selectedClassId = $ctx['selectedClassId'];
+        $selectedAcademicYear = $ctx['selectedAcademicYear'];
+        $search = $ctx['search'];
 
         if ($currentTab === 'inactive') {
-            $query = Student::onlyTrashed()->with(['user', 'schoolClass', 'createdBy', 'auditedBy'])->latest('deleted_at');
+            $query = Student::onlyTrashed()->with($relations)->latest('deleted_at');
         } else {
-            $query = Student::with(['user', 'schoolClass', 'createdBy', 'auditedBy'])->latest();
+            $query = Student::with($relations)->latest();
         }
 
         if (! empty($selectedClassId)) {
@@ -134,35 +247,7 @@ class StudentController extends Controller
             });
         }
 
-        if ($perPage === 'all' || $perPage === 'semua') {
-            $perPageNum = max((clone $query)->count(), 1);
-        } else {
-            $perPageNum = in_array((int) $perPage, [25, 50, 100], true) ? (int) $perPage : 25;
-        }
-
-        $students = $query->paginate($perPageNum)->withQueryString();
-        $setting = AttendanceSetting::first() ?? new AttendanceSetting([
-            'school_name' => 'SMP Negeri 1 Garuda',
-            'npsn' => '20102030',
-            'level' => 'SMP',
-        ]);
-
-        return view('admin.students.index', compact(
-            'students',
-            'classes',
-            'selectedClassId',
-            'selectedClass',
-            'perPage',
-            'search',
-            'availableAcademicYears',
-            'selectedAcademicYear',
-            'activeYearName',
-            'setting',
-            'currentTab',
-            'auditFilter',
-            'tabCounts',
-            'countInactive'
-        ));
+        return $query;
     }
 
     public function downloadTemplate(): StreamedResponse

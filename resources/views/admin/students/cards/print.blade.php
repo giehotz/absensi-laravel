@@ -1,23 +1,31 @@
+@php
+    $mode = $printMode ?? 'both';
+    $isPortrait = $setting->resolved_card_orientation === 'portrait';
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cetak Kartu Siswa (Format A4) - {{ $setting->school_name ?? 'Absensi Siswa' }}</title>
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,600,700,800|space-grotesk:600,700" rel="stylesheet" />
     @vite(['resources/css/app.css'])
 
     <style>
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #F0F3F8;
             background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
             background-size: 24px 24px;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
-        .font-heading {
-            font-family: 'Space Grotesk', sans-serif;
+        .a4-sheet {
+            page-break-after: always;
+            break-after: page;
+        }
+        .a4-sheet:last-child {
+            page-break-after: auto;
+            break-after: auto;
         }
 
         .student-card-side {
@@ -26,10 +34,14 @@
             break-inside: avoid;
         }
 
-        /* Mode garis potong (cut guides) */
-        .show-cut-guides .student-card-side {
-            outline: 1px dashed #94a3b8 !important;
-            outline-offset: 1px !important;
+        .fold-crease {
+            border-left: 1.5px dashed #64748b;
+            height: {{ $isPortrait ? max((float) $setting->card_width_cm, (float) $setting->card_height_cm) : min((float) $setting->card_width_cm, (float) $setting->card_height_cm) }}cm;
+            margin: 0 2mm;
+        }
+
+        .hide-crop-marks .cr80-crop-mark {
+            display: none !important;
         }
 
         @media print {
@@ -49,8 +61,9 @@
                 display: none !important;
             }
 
-            .print-page {
+            .a4-sheet {
                 padding: 0 !important;
+                margin: 0 !important;
                 box-shadow: none !important;
                 border: none !important;
                 max-width: 100% !important;
@@ -64,82 +77,113 @@
 </head>
 <body class="min-h-screen text-slate-900 antialiased p-4 sm:p-6">
 
-    <!-- Top Action Bar (Hidden when printed) -->
+    <!-- Top Action Bar -->
     <div class="max-w-5xl mx-auto mb-6 bg-white border-2 border-black p-4 rounded-xl shadow-[4px_4px_0px_#000] flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
             <h1 class="font-heading font-black text-lg text-black flex items-center gap-2">
-                <span>🖨️</span> Pratinjau Lembar Cetak Kartu Siswa (Format A4)
+                <span>🖨️</span> Pratinjau Cetak A4 ({{ count($students) }} Kartu)
             </h1>
             <p class="text-xs text-slate-600 mt-0.5">
-                Total <strong>{{ count($students) }}</strong> kartu siap dicetak ({{ $setting->card_width_cm }} × {{ $setting->card_height_cm }} cm). Pastikan opsi skala printer diatur ke <strong>100% / Actual Size</strong>.
+                @if($mode === 'both')
+                    Mode <strong>Lipat Berdampingan</strong> (4 pasang/halaman) — potong sekeliling pasangan, lipat di garis tengah, lalu laminating.
+                @elseif($mode === 'back')
+                    Mode <strong>Belakang Saja (Mirror Duplex)</strong> (8 kartu/halaman) — urutan kiri-kanan dibalik otomatis agar presisi saat kertas dibalik.
+                @else
+                    Mode <strong>Depan Saja</strong> (8 kartu/halaman) — grid 2 × 4 presisi standar CR80.
+                @endif
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <div class="flex items-center gap-1.5">
-                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Sisi:</span>
-                <select id="printSideSelector" onchange="changePrintSide(this.value)" class="neo-input px-2.5 py-1 text-xs font-bold bg-slate-50 focus:bg-white cursor-pointer shadow-[2px_2px_0px_#000]">
-                    <option value="both" selected>Kedua Sisi (Depan & Belakang)</option>
-                    <option value="front">Sisi Depan Saja (Validasi)</option>
-                    <option value="back">Sisi Belakang Saja (Presensi)</option>
+            <form id="switchModeForm" method="POST" action="{{ route('admin.students.cards.print') }}" class="flex items-center gap-1.5">
+                @csrf
+                @foreach($students as $st)
+                    <input type="hidden" name="student_ids[]" value="{{ $st->id }}">
+                @endforeach
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Mode:</span>
+                <select id="printSideSelector" name="print_mode" onchange="this.form.submit()" class="neo-input px-2.5 py-1.5 text-xs font-bold bg-slate-50 focus:bg-white cursor-pointer border-2 border-black rounded-lg">
+                    <option value="both" @selected($mode === 'both')>Lipat Berdampingan (Depan + Belakang)</option>
+                    <option value="front" @selected($mode === 'front')>Depan Saja (Grid 2×4)</option>
+                    <option value="back" @selected($mode === 'back')>Belakang Saja (Mirror Duplex 2×4)</option>
                 </select>
-            </div>
+            </form>
 
-            <!-- Toggle Garis Potong -->
-            <button type="button" 
-                    onclick="toggleCutGuides()" 
+            <button type="button"
+                    onclick="toggleCutGuides()"
                     id="cutGuidesBtn"
-                    class="neo-btn bg-white hover:bg-slate-100 text-black px-2.5 py-1.5 text-xs font-black shadow-[2px_2px_0px_#000]"
-                    title="Tampilkan garis bantu potong">
-                <span>✂️ Garis Potong</span>
+                    class="neo-btn bg-[#FFD43B] text-black px-2.5 py-1.5 text-xs font-black border-2 border-black rounded-lg cursor-pointer"
+                    title="Tampilkan / sembunyikan crop marks sudut">
+                ✂️ Crop Marks
             </button>
 
-            <button onclick="window.close()" class="neo-btn bg-white hover:bg-slate-100 text-black px-3.5 py-1.5 text-xs font-bold">
+            <button type="button" onclick="window.close()" class="neo-btn bg-white hover:bg-slate-100 text-black px-3.5 py-1.5 text-xs font-bold border-2 border-black rounded-lg cursor-pointer">
                 Tutup
             </button>
-            <button onclick="window.print()" class="neo-btn bg-[#20C997] hover:bg-[#1bb386] text-black px-4 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-[2px_2px_0px_#000] cursor-pointer">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
-                </svg>
-                <span>Cetak Lembar A4</span>
+            <button type="button" onclick="window.print()" class="neo-btn bg-[#20C997] hover:bg-[#1bb386] text-black px-4 py-1.5 text-xs font-black border-2 border-black rounded-lg cursor-pointer">
+                🖨️ Cetak / Simpan PDF
             </button>
         </div>
     </div>
 
-    <!-- Lembar Kerja A4 Grid -->
-    <div class="max-w-[210mm] mx-auto bg-white p-3 sm:p-5 rounded-xl shadow-[4px_4px_0px_#000] border-2 border-black print:border-none print-page">
-        <div id="printCardsContainer" class="flex flex-wrap items-center justify-center gap-3 transition-all duration-200">
-            @foreach($students as $student)
-                <x-student-card :student="$student" :setting="$setting" side="both" orientation="landscape" size="print" :cardId="'print_' . $student->id" />
+    <!-- Lembar Kerja A4 -->
+    <div id="printCardsContainer" class="space-y-6 print:space-y-0">
+        @if($mode === 'both')
+            @foreach($students->chunk(4) as $pageStudents)
+                <section class="a4-sheet max-w-[210mm] mx-auto bg-white p-4 rounded-xl shadow-[4px_4px_0px_#000] border-2 border-black space-y-4">
+                    @foreach($pageStudents as $student)
+                        <div class="flex items-center justify-center">
+                            <x-student-card :student="$student" :setting="$setting" side="front" orientation="auto" size="print" :showCutGuides="true" :cardId="'print_f_' . $student->id" />
+                            <div class="fold-crease" aria-hidden="true"></div>
+                            <x-student-card :student="$student" :setting="$setting" side="back" orientation="auto" size="print" :showCutGuides="true" :cardId="'print_b_' . $student->id" />
+                        </div>
+                    @endforeach
+                </section>
             @endforeach
-        </div>
+        @elseif($mode === 'back')
+            @foreach($students->chunk(8) as $pageStudents)
+                <section class="a4-sheet max-w-[210mm] mx-auto bg-white p-4 rounded-xl shadow-[4px_4px_0px_#000] border-2 border-black">
+                    <div class="space-y-3">
+                        @foreach($pageStudents->chunk(2) as $rowStudents)
+                            @php
+                                $rowItems = $rowStudents->values();
+                                $mirroredRow = $rowItems->count() === 2 ? collect([$rowItems[1], $rowItems[0]]) : $rowItems;
+                            @endphp
+                            <div class="grid grid-cols-2 justify-items-center gap-3">
+                                @if($rowItems->count() === 1)
+                                    <div></div>
+                                @endif
+                                @foreach($mirroredRow as $student)
+                                    <x-student-card :student="$student" :setting="$setting" side="back" orientation="auto" size="print" :showCutGuides="true" :cardId="'print_mb_' . $student->id" />
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
+        @else
+            @foreach($students->chunk(8) as $pageStudents)
+                <section class="a4-sheet max-w-[210mm] mx-auto bg-white p-4 rounded-xl shadow-[4px_4px_0px_#000] border-2 border-black">
+                    <div class="grid grid-cols-2 justify-items-center gap-3">
+                        @foreach($pageStudents as $student)
+                            <x-student-card :student="$student" :setting="$setting" side="front" orientation="auto" size="print" :showCutGuides="true" :cardId="'print_sf_' . $student->id" />
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
+        @endif
     </div>
 
     <script>
-        function changePrintSide(side) {
-            document.querySelectorAll('.card-front').forEach(el => {
-                el.style.display = (side === 'back') ? 'none' : 'flex';
-            });
-            document.querySelectorAll('.card-back').forEach(el => {
-                el.style.display = (side === 'front') ? 'none' : 'flex';
-            });
-        }
-
-        let cutGuidesActive = false;
+        let cutGuidesActive = true;
         function toggleCutGuides() {
             cutGuidesActive = !cutGuidesActive;
             const container = document.getElementById('printCardsContainer');
             const btn = document.getElementById('cutGuidesBtn');
+            if (!container || !btn) return;
 
-            if (cutGuidesActive) {
-                container.classList.add('show-cut-guides');
-                btn.classList.add('bg-[#FFD43B]');
-                btn.classList.remove('bg-white');
-            } else {
-                container.classList.remove('show-cut-guides');
-                btn.classList.remove('bg-[#FFD43B]');
-                btn.classList.add('bg-white');
-            }
+            container.classList.toggle('hide-crop-marks', !cutGuidesActive);
+            btn.classList.toggle('bg-[#FFD43B]', cutGuidesActive);
+            btn.classList.toggle('bg-white', !cutGuidesActive);
         }
     </script>
 </body>

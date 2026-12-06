@@ -69,6 +69,7 @@ Route::get('students/card', function (Request $request) {
 })->name('students.card');
 Route::match(['get', 'post'], 'students/cards/print', [StudentCardController::class, 'print'])->name('students.cards.print');
 Route::get('students/{student}/card', [StudentCardController::class, 'single'])->whereNumber('student')->name('students.card.single');
+Route::get('students/{student}/card-preview', [StudentCardController::class, 'preview'])->whereNumber('student')->name('students.card.preview');
 
 // Pengecekan Duplikat NIS Siswa (Verifikasi Manual Admin)
 Route::prefix('students/cek-duplikat')->name('students.cek-duplikat.')->group(function () {
@@ -79,6 +80,7 @@ Route::prefix('students/cek-duplikat')->name('students.cek-duplikat.')->group(fu
 });
 
 // Master Data Siswa & Mata Pelajaran
+Route::get('students/print', [StudentController::class, 'print'])->name('students.print');
 Route::get('students/template', [StudentController::class, 'downloadTemplate'])->name('students.template');
 Route::post('students/import', [StudentController::class, 'importExcel'])->name('students.import');
 Route::post('students/sync-sis', [StudentController::class, 'syncFromSis'])->name('students.sync-sis');

@@ -82,6 +82,18 @@
                 </span>
             </button>
 
+            <!-- Cetak / Simpan PDF Per Rombel -->
+            <a href="{{ route('admin.students.print', request()->query()) }}" target="_blank"
+               class="neo-btn bg-[#FFE066] hover:bg-[#ffd43b] text-black p-2.5 text-xs flex items-center justify-center cursor-pointer font-heading shadow-[2px_2px_0px_#000] group relative"
+               title="Cetak / Download PDF Data Siswa Per Rombel" aria-label="Cetak / Download PDF Data Siswa Per Rombel">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-12 0h12v4H6v-4z"/>
+                </svg>
+                <span class="absolute -top-9 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] font-black uppercase px-2 py-0.5 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-black shadow-[2px_2px_0px_0px_#FFD43B] z-50">
+                    PDF Per Rombel
+                </span>
+            </a>
+
             <!-- Studio Cetak Kartu -->
             <a href="{{ route('admin.students.cards', ['class_id' => $selectedClassId]) }}" 
                class="neo-btn bg-white hover:bg-slate-100 text-black p-2.5 text-xs flex items-center justify-center cursor-pointer font-heading shadow-[2px_2px_0px_#000] group relative"

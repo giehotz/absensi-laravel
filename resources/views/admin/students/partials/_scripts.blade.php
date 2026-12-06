@@ -14,33 +14,59 @@
         }
     }
 
-    function previewQr(data) {
-        document.getElementById('qr_preview_name').innerText = data.name;
-        document.getElementById('qr_preview_nis').innerText = ': ' + data.nis;
-        document.getElementById('qr_preview_nisn').innerText = ': ' + (data.nisn || '-');
-        document.getElementById('qr_preview_class').innerText = ': ' + data.class_name;
-        document.getElementById('qr_preview_birth').innerText = ': ' + (data.birth_date || '-');
-        document.getElementById('qr_preview_code').innerText = data.qr;
-        document.getElementById('qr_preview_gender_badge').innerText = data.gender || 'LAKI-LAKI';
-        document.getElementById('qr_print_single_btn').href = '/admin/students/' + data.id + '/card';
+    if (typeof window.setCardSide !== 'function') {
+        window.setCardSide = function (cardId, side) {
+            const front = document.getElementById(cardId + '_front');
+            const back = document.getElementById(cardId + '_back');
+            const tabFront = document.getElementById(cardId + '_tab_front');
+            const tabBack = document.getElementById(cardId + '_tab_back');
 
-        // Real QR image dari /admin/students/cards
-        document.getElementById('qr_preview_image').src = data.qr_image;
+            if (!front && !back) return;
 
-        // Foto preview
-        const photoEl = document.getElementById('qr_preview_photo');
-        const placeholderEl = document.getElementById('qr_preview_placeholder');
-        if (data.photo_url) {
-            photoEl.src = data.photo_url;
-            photoEl.classList.remove('hidden');
-            placeholderEl.classList.add('hidden');
-        } else {
-            photoEl.src = '';
-            photoEl.classList.add('hidden');
-            placeholderEl.classList.remove('hidden');
+            if (side === 'front') {
+                if (front) front.classList.remove('hidden');
+                if (back) back.classList.add('hidden');
+                if (tabFront && tabBack) {
+                    tabFront.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
+                    tabFront.classList.remove('text-slate-600');
+                    tabBack.classList.remove('bg-white', 'text-slate-900', 'shadow-xs');
+                    tabBack.classList.add('text-slate-600');
+                }
+            } else {
+                if (front) front.classList.add('hidden');
+                if (back) back.classList.remove('hidden');
+                if (tabFront && tabBack) {
+                    tabBack.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
+                    tabBack.classList.remove('text-slate-600');
+                    tabFront.classList.remove('bg-white', 'text-slate-900', 'shadow-xs');
+                    tabFront.classList.add('text-slate-600');
+                }
+            }
+        };
+    }
+
+    async function previewQr(data) {
+        const studentId = typeof data === 'object' && data !== null ? data.id : data;
+        const container = document.getElementById('qr_preview_card_container');
+        document.getElementById('qr_print_single_btn').href = '/admin/students/' + studentId + '/card';
+        if (container) {
+            container.innerHTML = '<span class="text-xs font-bold text-slate-500">Memuat pratinjau kartu...</span>';
         }
-
         openModal('qrPreviewModal');
+
+        try {
+            const res = await fetch('/admin/students/' + studentId + '/card-preview', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) throw new Error('Gagal memuat pratinjau kartu.');
+            if (container) {
+                container.innerHTML = await res.text();
+            }
+        } catch (err) {
+            if (container) {
+                container.innerHTML = '<span class="text-xs font-bold text-rose-600">Gagal memuat pratinjau kartu.</span>';
+            }
+        }
     }
 
     function confirmResetPassword(button, studentName, defaultPassword, label) {

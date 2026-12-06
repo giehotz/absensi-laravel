@@ -45,6 +45,8 @@ class AttendanceSetting extends Model
         'card_width_cm',
         'card_height_cm',
         'card_theme_color',
+        'card_template',
+        'card_orientation',
         'card_show_back_token',
         'card_show_signature',
         'card_principal_name',
@@ -186,5 +188,25 @@ class AttendanceSetting extends Model
         return ! empty($this->card_back_instructions)
             ? $this->card_back_instructions
             : 'Arahkan layar ponsel ini ke kamera scanner sekolah. Pastikan kecerahan layar maksimal.';
+    }
+
+    public function getResolvedCardTemplateAttribute(): string
+    {
+        $allowed = ['modern_landscape', 'lanyard_portrait', 'minimalist'];
+
+        return in_array($this->card_template, $allowed, true)
+            ? $this->card_template
+            : 'modern_landscape';
+    }
+
+    public function getResolvedCardOrientationAttribute(): string
+    {
+        if ($this->resolved_card_template === 'lanyard_portrait') {
+            return 'portrait';
+        }
+
+        return in_array($this->card_orientation, ['landscape', 'portrait'], true)
+            ? $this->card_orientation
+            : 'landscape';
     }
 }

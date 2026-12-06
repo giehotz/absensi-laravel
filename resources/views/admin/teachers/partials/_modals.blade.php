@@ -247,6 +247,7 @@
                             <input type="password"
                                    id="create_password"
                                    name="password"
+                                   autocomplete="new-password"
                                    placeholder="Default: password"
                                    class="w-full rounded-lg border-2 border-black bg-white py-2 pl-3.5 pr-10 font-mono text-sm font-semibold text-black placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 shadow-[2px_2px_0px_0px_#000] transition-all focus:bg-[#FFFDF0] focus:shadow-[3px_3px_0px_0px_#000] focus:outline-none">
                             <button type="button"

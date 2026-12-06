@@ -33,7 +33,7 @@ class SchoolClassController extends Controller
     public function index(Request $request): View
     {
         $academicYearName = $request->query('academic_year');
-        $query = SchoolClass::with(['academicYear', 'homeroomTeacher.user', 'students'])->latest();
+        $query = SchoolClass::with(['academicYear', 'homeroomTeacher.user', 'students'])->ordered();
 
         if (! empty($academicYearName)) {
             $query->forAcademicYearName($academicYearName);

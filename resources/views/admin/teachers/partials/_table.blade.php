@@ -267,6 +267,7 @@
                             'P' => 'bg-[#FCC2D7] text-black',
                             default => 'bg-slate-200 text-black',
                         };
+                        $hasStoredPhoto = ! empty($teacher->photo) && \Illuminate\Support\Facades\Storage::disk('public')->exists($teacher->photo);
                     @endphp
                     <tr class="teacher-row transition-colors hover:bg-[#FFFDF0]">
                         <!-- No -->
@@ -277,8 +278,15 @@
                         <!-- Profil Guru (Avatar, Name, Gender, Email, Phone) -->
                         <td class="teacher-card-head px-4 py-4 align-top">
                             <div class="flex items-start gap-3">
-                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-black text-xs font-black shadow-[2px_2px_0px_0px_#000] {{ $avatarTone }}">
-                                    {{ $initials ?: '?' }}
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-black text-xs font-black shadow-[2px_2px_0px_0px_#000] {{ $avatarTone }}">
+                                    @if($hasStoredPhoto)
+                                        <img src="{{ asset('storage/' . $teacher->photo) }}"
+                                             alt="{{ $teacherName }}"
+                                             loading="lazy"
+                                             class="h-full w-full object-cover">
+                                    @else
+                                        {{ $initials ?: '?' }}
+                                    @endif
                                 </div>
                                 <div class="min-w-0 space-y-1.5">
                                     <div class="flex flex-wrap items-center gap-1.5">

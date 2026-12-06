@@ -145,7 +145,7 @@
 
         <!-- The Student Card Canvas -->
         <div id="cardCanvas" class="flex justify-center transition-all duration-200">
-            <x-student-card :student="$student" :setting="$setting" side="both" orientation="landscape" size="standard" :interactive="false" cardId="single_card" />
+            <x-student-card :student="$student" :setting="$setting" side="both" orientation="auto" size="standard" :interactive="false" :showCutGuides="true" cardId="single_card" />
         </div>
 
         <!-- Printing Guidelines & Recommendations Panel (Print:hidden) -->

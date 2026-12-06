@@ -22,9 +22,11 @@ class StudentCardService
             'card_title' => 'KARTU SISWA',
             'card_validity_text' => 'BERLAKU SELAMA MENJADI SISWA',
             'card_back_instructions' => 'Arahkan layar ponsel ini ke kamera scanner sekolah. Pastikan kecerahan layar maksimal.',
-            'card_width_cm' => 8.70,
+            'card_width_cm' => 8.56,
             'card_height_cm' => 5.40,
-            'card_theme_color' => '#20C997',
+            'card_theme_color' => '#047857',
+            'card_template' => 'modern_landscape',
+            'card_orientation' => 'landscape',
             'card_show_back_token' => true,
             'card_show_signature' => false,
         ]);
@@ -51,9 +53,9 @@ class StudentCardService
     /**
      * Menghasilkan Data URI SVG QR Code Bagian Belakang (Identifier Scan Presensi Masuk).
      */
-    public function getBackQrDataUri(Student $student, int $size = 240): string
+    public function getBackQrDataUri(Student $student, int $size = 280): string
     {
-        return $this->qrCodeService->generateDataUri($student->qr_code_identifier, $size, 2);
+        return $this->qrCodeService->generateDataUri($student->qr_code_identifier, $size, 0);
     }
 
     /**
