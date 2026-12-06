@@ -4,15 +4,19 @@ namespace App\Http\Controllers\Cbt;
 
 use App\Http\Controllers\Cbt\Concerns\ResolvesCbtScheduleScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Cbt\FilterRekapRequest;
 use App\Models\Cbt\CbtRecap;
 use App\Models\Cbt\CbtSchedule;
 use App\Models\SchoolClass;
 use App\Models\Ujian\UjianPeriode;
+use App\Services\Cbt\CbtRekapScopeService;
 use App\Services\Cbt\ExcelExportService;
 use App\Services\Cbt\KatrolService;
 use App\Services\Cbt\RecapService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,29 +24,53 @@ class RekapController extends Controller
 {
     use ResolvesCbtScheduleScope;
 
-    public function index(Request $request, RecapService $recapService): View
+    public function index(FilterRekapRequest $request, RecapService $recapService, CbtRekapScopeService $scopeService): View
     {
+        $user = $request->user();
         $schedules = $this->accessibleSchedulesQuery($request)
             ->orderByDesc('start_date')
             ->get();
 
         $periodes = UjianPeriode::orderByDesc('id')->get();
-        $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
+        $selectedPeriodeId = $request->filled('periode_id')
+            ? $request->integer('periode_id')
+            : ($periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
         $activePeriode = $periodes->firstWhere('id', $selectedPeriodeId);
-        $readinessRows = $recapService->buildReadinessMatrix($activePeriode);
-        $classes = SchoolClass::ordered()->get();
+        $readinessRows = $scopeService->filterReadinessRows(
+            $recapService->buildReadinessMatrix($activePeriode),
+            $user
+        );
 
-        $user = $request->user();
+        $subjects = $scopeService->getFilterableSubjects($user);
+        $selectedSubjectId = $request->filled('subject_id') ? $request->integer('subject_id') : null;
+        $classes = $scopeService->getFilterableClasses($user, $selectedSubjectId);
+        $selectedClassId = $request->filled('school_class_id') ? $request->integer('school_class_id') : null;
+
         $recapsQuery = CbtRecap::query()
             ->with(['subject', 'ujianJenis', 'teacher.user', 'recappedBy'])
-            ->withCount('scores')
             ->orderByDesc('created_at');
 
-        if ($user && $user->isGuru() && ! $user->isAdmin() && ! $user->isPanitiaUjian() && ! $user->isKepala()) {
-            $recapsQuery->where('teacher_id', $user->teacher?->id ?? 0);
+        $scopeService->scopeRecapsQuery($recapsQuery, $user);
+
+        if ($selectedSubjectId !== null) {
+            if (! $subjects->contains('id', $selectedSubjectId)) {
+                $recapsQuery->whereRaw('1 = 0');
+            } else {
+                $recapsQuery->where('subject_id', $selectedSubjectId);
+            }
+        }
+
+        if ($selectedClassId !== null) {
+            if (! $classes->contains('id', $selectedClassId)) {
+                $recapsQuery->whereRaw('1 = 0');
+            } else {
+                $recapsQuery->whereHas('scores.student', fn (Builder $sq) => $sq->where('school_class_id', $selectedClassId));
+            }
         }
 
         $recaps = $recapsQuery->paginate(20)->withQueryString();
+        $visibilityMeta = $scopeService->buildRecapVisibilityMeta($recaps->getCollection(), $user);
+
         $canCreate = $user && ! $user->isKepala() && ($user->isAdmin() || $user->isPanitiaUjian() || $user->isGuru());
         $canLock = $user && ($user->isAdmin() || $user->isPanitiaUjian());
 
@@ -50,21 +78,26 @@ class RekapController extends Controller
             'schedules',
             'periodes',
             'activePeriode',
+            'selectedPeriodeId',
             'readinessRows',
+            'subjects',
             'classes',
+            'selectedSubjectId',
+            'selectedClassId',
             'recaps',
+            'visibilityMeta',
             'canCreate',
             'canLock'
         ));
     }
 
-    public function leger(Request $request, RecapService $recapService): View
+    public function leger(Request $request, RecapService $recapService, CbtRekapScopeService $scopeService): View
     {
         $periodes = UjianPeriode::orderByDesc('id')->get();
         $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
         $activePeriode = $periodes->firstWhere('id', $selectedPeriodeId);
 
-        $classes = SchoolClass::ordered()->get();
+        $classes = $scopeService->getFilterableClasses($request->user());
         $selectedClassId = $request->filled('school_class_id') ? $request->integer('school_class_id') : $classes->first()?->id;
         $selectedClass = $selectedClassId ? $classes->firstWhere('id', $selectedClassId) : null;
 
@@ -87,10 +120,11 @@ class RekapController extends Controller
         ));
     }
 
-    public function exportLeger(Request $request, ExcelExportService $excelExportService): StreamedResponse
+    public function exportLeger(Request $request, ExcelExportService $excelExportService, CbtRekapScopeService $scopeService): StreamedResponse
     {
         $periode = UjianPeriode::findOrFail($request->integer('ujian_periode_id'));
         $schoolClass = SchoolClass::findOrFail($request->integer('school_class_id'));
+        abort_unless($scopeService->getFilterableClasses($request->user())->contains('id', $schoolClass->id), 403);
         $source = (string) $request->query('source', 'final');
 
         return $excelExportService->exportClassLeger($periode, $schoolClass, in_array($source, ['final', 'raw'], true) ? $source : 'final');
@@ -136,13 +170,17 @@ class RekapController extends Controller
             ->with('success', 'Snapshot rekap nilai berhasil dibuat.');
     }
 
-    public function show(Request $request, CbtRecap $recap, KatrolService $katrolService): View
+    public function show(Request $request, CbtRecap $recap, KatrolService $katrolService, CbtRekapScopeService $scopeService): View
     {
-        $this->authorizeRecapRead($request, $recap);
+        Gate::authorize('view', $recap);
 
-        $recap->load(['subject', 'ujianJenis', 'academicYear', 'teacher.user', 'recappedBy', 'scores']);
+        $recap->load(['subject', 'ujianJenis', 'academicYear', 'teacher.user', 'recappedBy']);
 
-        $allScores = $recap->scores->sortBy('student_name')->values();
+        $allScores = $scopeService
+            ->scopeRecapScoresQuery($recap->scores()->getQuery(), $request->user(), $recap)
+            ->get()
+            ->sortBy('student_name')
+            ->values();
         $groupedByRombel = $allScores
             ->groupBy(fn ($row): string => trim((string) ($row->school_class_name ?: '-')) ?: '-')
             ->sortKeys(SORT_NATURAL | SORT_FLAG_CASE);
@@ -166,7 +204,7 @@ class RekapController extends Controller
             : $katrolService->summarize($allScores);
 
         $totalParticipants = $allScores->count();
-        $canWrite = $this->canMutateRecap($request, $recap);
+        $canWrite = Gate::allows('katrol', $recap);
 
         return view('cbt.rekap.show', compact(
             'recap',
@@ -179,9 +217,9 @@ class RekapController extends Controller
         ));
     }
 
-    public function katrol(Request $request, CbtRecap $recap, KatrolService $katrolService): RedirectResponse
+    public function katrol(Request $request, CbtRecap $recap, KatrolService $katrolService, CbtRekapScopeService $scopeService): RedirectResponse
     {
-        abort_unless($this->canMutateRecap($request, $recap), 403);
+        Gate::authorize('katrol', $recap);
 
         $validated = $request->validate([
             'target_min' => ['required', 'numeric', 'min:0', 'max:100'],
@@ -190,12 +228,20 @@ class RekapController extends Controller
         ]);
 
         $rombel = trim((string) ($validated['rombel'] ?? ''));
+        $user = $request->user();
+        $allowedClassIds = $scopeService->getAllowedClassIdsForSubject($user, (int) $recap->subject_id);
+
+        if ($rombel !== '' && $allowedClassIds !== null) {
+            $allowedClassNames = $scopeService->getAllowedClassNamesForSubject($user, (int) $recap->subject_id);
+            abort_unless($allowedClassNames && $allowedClassNames->contains($rombel), 403);
+        }
 
         $count = $katrolService->applyToRecap(
             $recap,
             (float) $validated['target_min'],
             (float) $validated['target_max'],
-            $rombel !== '' ? $rombel : null
+            $rombel !== '' ? $rombel : null,
+            $allowedClassIds
         );
 
         $scopeLabel = $rombel !== '' ? " ({$rombel})" : '';
@@ -205,55 +251,30 @@ class RekapController extends Controller
             ->with('success', "Berhasil menerapkan katrol nilai rekap{$scopeLabel} pada {$count} peserta.");
     }
 
-    public function export(Request $request, CbtRecap $recap, ExcelExportService $excelExportService): StreamedResponse
+    public function export(Request $request, CbtRecap $recap, ExcelExportService $excelExportService, CbtRekapScopeService $scopeService): StreamedResponse
     {
-        $this->authorizeRecapRead($request, $recap);
+        Gate::authorize('export', $recap);
 
         $rombel = trim((string) $request->query('rombel', ''));
+        $user = $request->user();
+        $allowedClassIds = $scopeService->getAllowedClassIdsForSubject($user, (int) $recap->subject_id);
 
-        return $excelExportService->exportRecap($recap, $rombel !== '' ? $rombel : null);
+        if ($rombel !== '' && $allowedClassIds !== null) {
+            $allowedClassNames = $scopeService->getAllowedClassNamesForSubject($user, (int) $recap->subject_id);
+            abort_unless($allowedClassNames && $allowedClassNames->contains($rombel), 403);
+        }
+
+        return $excelExportService->exportRecap($recap, $rombel !== '' ? $rombel : null, $allowedClassIds);
     }
 
-    public function destroy(Request $request, CbtRecap $recap, RecapService $recapService): RedirectResponse
+    public function destroy(CbtRecap $recap, RecapService $recapService): RedirectResponse
     {
-        abort_unless($this->canMutateRecap($request, $recap), 403);
+        Gate::authorize('delete', $recap);
 
         $recapService->deleteRecap($recap);
 
         return redirect()
             ->route('cbt.manage.rekap.index')
             ->with('success', 'Data rekap nilai berhasil dihapus.');
-    }
-
-    private function authorizeRecapRead(Request $request, CbtRecap $recap): void
-    {
-        $user = $request->user();
-        if (! $user) {
-            abort(403);
-        }
-
-        if ($user->isAdmin() || $user->isPanitiaUjian() || $user->isKepala()) {
-            return;
-        }
-
-        if ($user->isGuru() && $recap->teacher_id === $user->teacher?->id) {
-            return;
-        }
-
-        abort(403);
-    }
-
-    private function canMutateRecap(Request $request, CbtRecap $recap): bool
-    {
-        $user = $request->user();
-        if (! $user || $user->isKepala()) {
-            return false;
-        }
-
-        if ($user->isAdmin() || $user->isPanitiaUjian()) {
-            return true;
-        }
-
-        return $user->isGuru() && $recap->teacher_id === $user->teacher?->id;
     }
 }

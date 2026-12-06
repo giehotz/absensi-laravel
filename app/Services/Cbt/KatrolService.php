@@ -207,10 +207,18 @@ class KatrolService
         });
     }
 
-    public function applyToRecap(CbtRecap $recap, float $targetMin, float $targetMax, ?string $rombel = null): int
-    {
+    public function applyToRecap(
+        CbtRecap $recap,
+        float $targetMin,
+        float $targetMax,
+        ?string $rombel = null,
+        ?Collection $allowedClassIds = null
+    ): int {
         $scores = CbtRecapScore::query()
             ->where('cbt_recap_id', $recap->id)
+            ->when($allowedClassIds !== null, fn ($q) => $allowedClassIds->isEmpty()
+                ? $q->whereRaw('1 = 0')
+                : $q->whereHas('student', fn ($sq) => $sq->whereIn('school_class_id', $allowedClassIds)))
             ->when($rombel !== null && trim($rombel) !== '', fn ($q) => $q->where('school_class_name', trim($rombel)))
             ->get();
 

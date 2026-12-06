@@ -42,10 +42,18 @@
             box-shadow: 6px 6px 0px 0px #000;
         }
         .cbt-tab[aria-selected="true"] {
+            position: relative;
             background-color: #FFD43B;
             color: #000;
             box-shadow: 3px 3px 0px 0px #000;
             transform: translate(-1px, -1px);
+        }
+        .cbt-tab[aria-selected="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 10px -2px 10px;
+            border-block-end: 4px solid #000;
+            border-radius: 2px;
         }
         @media (prefers-reduced-motion: reduce) {
             .cbt-press,
@@ -284,6 +292,87 @@
                             </div>
                         </div>
                     @endif
+                </section>
+            @endif
+
+            {{-- Spotlight: Ujian Siap Dikerjakan Sekarang (Action-First) --}}
+            @if(($readyItems ?? collect())->isNotEmpty())
+                <section aria-labelledby="spotlight-heading" class="bg-[#D3F9D8] border-[3px] border-black rounded-2xl p-4 sm:p-5 shadow-[6px_6px_0px_0px_#000] space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="relative flex h-3 w-3" aria-hidden="true">
+                                <span class="animate-pulse absolute inline-flex h-full w-full rounded-full bg-black opacity-40"></span>
+                                <span class="relative inline-flex rounded-full h-3 w-3 bg-black"></span>
+                            </span>
+                            <h2 id="spotlight-heading" class="text-sm sm:text-base font-black uppercase tracking-wide text-black">
+                                Fokus Ujian Sekarang — Langsung Kerjakan
+                            </h2>
+                        </div>
+                        <span class="px-2.5 py-0.5 bg-white border-2 border-black rounded-lg text-[11px] font-black text-black">
+                            {{ $readyItems->count() }} Ujian Aktif
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 {{ $readyItems->count() > 1 ? 'md:grid-cols-2' : '' }} gap-3.5">
+                        @foreach($readyItems as $rItem)
+                            @php
+                                $rSch = $rItem['schedule'];
+                                $rState = $rItem['state'];
+                                $isResume = ($rState['code'] ?? '') === 'LANJUTKAN';
+                            @endphp
+                            <div class="bg-white border-[3px] border-black rounded-2xl p-4 sm:p-5 shadow-[4px_4px_0px_0px_#000] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="px-2 py-0.5 text-[10px] font-black border border-black rounded {{ $isResume ? 'bg-[#FFD43B] text-black' : 'bg-[#20C997] text-black' }}">
+                                            {{ $isResume ? 'SEDANG BERLANGSUNG' : 'SIAP DIKERJAKAN' }}
+                                        </span>
+                                        <span class="px-2 py-0.5 text-[10px] font-black border border-black rounded bg-[#E7F5FF] text-blue-950">
+                                            Jam ke-{{ $rItem['jam_ke'] }}
+                                        </span>
+                                        @if($rItem['require_token'])
+                                            <span class="px-2 py-0.5 text-[10px] font-black border border-black rounded bg-[#FFF3BF] text-amber-950">
+                                                Wajib Token
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <h3 class="text-lg sm:text-xl font-black text-black leading-tight truncate">
+                                        {{ $rItem['mapel_name'] }}
+                                    </h3>
+                                    <div class="text-xs font-bold text-slate-700 tabular-nums">
+                                        🕒 {{ $rItem['time_range'] }} WIB · ⏱️ {{ $rItem['duration_minutes'] }} Menit
+                                    </div>
+                                </div>
+
+                                @if($rSch)
+                                    <a href="{{ route('cbt.siswa.ujian.konfirmasi', $rSch) }}"
+                                       class="cbt-focus cbt-press flex-none inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 {{ $isResume ? 'bg-[#FFD43B] hover:bg-[#FCC419]' : 'bg-[#20C997] hover:bg-[#12B886]' }} text-black text-sm font-black border-[3px] border-black rounded-xl shadow-[3px_3px_0px_0px_#000]">
+                                        <span aria-hidden="true">{{ $isResume ? '▶' : '🚀' }}</span>
+                                        <span>{{ $isResume ? 'Lanjutkan Ujian' : 'Kerjakan Sekarang' }}</span>
+                                    </a>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @elseif(! empty($nextUpcomingItem))
+                <section aria-labelledby="next-exam-heading" class="bg-[#FFF9DB] border-2 border-black rounded-2xl p-4 shadow-[4px_4px_0px_0px_#000] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-0.5 min-w-0">
+                        <div id="next-exam-heading" class="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                            ⏭️ Ujian Terdekat Berikutnya (Belum Dibuka)
+                        </div>
+                        <div class="text-base font-black text-black truncate">
+                            {{ $nextUpcomingItem['mapel_name'] }}
+                        </div>
+                        <div class="text-xs font-bold text-slate-700">
+                            {{ \Carbon\Carbon::parse($nextUpcomingItem['date_key'])->locale('id')->translatedFormat('l, d F Y') }} · {{ $nextUpcomingItem['time_range'] }} WIB
+                            @if(! empty($nextUpcomingItem['state']['reason']))
+                                — {{ $nextUpcomingItem['state']['reason'] }}
+                            @endif
+                        </div>
+                    </div>
+                    <span class="flex-none px-3 py-1.5 bg-white border-2 border-black rounded-xl text-xs font-black text-amber-950">
+                        {{ $nextUpcomingItem['state']['label'] }}
+                    </span>
                 </section>
             @endif
 

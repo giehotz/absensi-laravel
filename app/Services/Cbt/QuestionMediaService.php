@@ -17,6 +17,10 @@ class QuestionMediaService
 
     public const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
+    private const WEBP_QUALITY = 82;
+
+    private const MAX_IMAGE_WIDTH = 1600;
+
     /**
      * @var array<int, string>
      */
@@ -81,6 +85,26 @@ class QuestionMediaService
     public function storeAttachment(UploadedFile $file, int $bankId): array
     {
         $extension = preg_replace('/[^a-z0-9]/', '', Str::lower($file->getClientOriginalExtension() ?: $file->extension())) ?: 'bin';
+
+        if (in_array($extension, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+            $binary = (string) @file_get_contents($file->getRealPath());
+            if ($binary !== '') {
+                $fallbackExt = $extension === 'jpeg' ? 'jpg' : $extension;
+                [$finalBinary, $finalExt] = $this->convertBinaryToWebp($binary, $fallbackExt);
+                $filename = 'att_'.Str::lower(Str::random(10)).'.'.$finalExt;
+                $path = "cbt/bank_soal/{$bankId}/attachments/{$filename}";
+
+                if (Storage::disk('public')->put($path, $finalBinary)) {
+                    return [
+                        'name' => $file->getClientOriginalName(),
+                        'path' => $path,
+                        'mime' => $finalExt === 'webp' ? 'image/webp' : $file->getMimeType(),
+                        'size' => strlen($finalBinary),
+                    ];
+                }
+            }
+        }
+
         $filename = 'att_'.Str::lower(Str::random(10)).'.'.$extension;
 
         $path = $file->storeAs("cbt/bank_soal/{$bankId}/attachments", $filename, 'public');
@@ -171,11 +195,13 @@ class QuestionMediaService
             return null;
         }
 
+        [$finalBinary, $finalExtension] = $this->convertBinaryToWebp($binary, $extension);
+
         $subdirectory = trim(preg_replace('/[^a-z0-9_\/-]/i', '', $subdirectory) ?? '', '/');
-        $filename = $filenamePrefix.'_'.Str::lower(Str::random(10)).'.'.$extension;
+        $filename = $filenamePrefix.'_'.Str::lower(Str::random(10)).'.'.$finalExtension;
         $path = "cbt/bank_soal/{$bankId}".($subdirectory !== '' ? "/{$subdirectory}" : '')."/{$filename}";
 
-        if (! Storage::disk('public')->put($path, $binary)) {
+        if (! Storage::disk('public')->put($path, $finalBinary)) {
             return null;
         }
 
@@ -291,11 +317,13 @@ class QuestionMediaService
                 continue;
             }
 
-            $filename = "img_{$questionType}_{$questionNumber}_".Str::lower(Str::random(10)).".{$extension}";
+            [$finalBinary, $finalExtension] = $this->convertBinaryToWebp($binary, $extension);
+
+            $filename = "img_{$questionType}_{$questionNumber}_".Str::lower(Str::random(10)).".{$finalExtension}";
             $path = "cbt/bank_soal/{$bankId}/{$filename}";
 
             try {
-                $stored = Storage::disk('public')->put($path, $binary);
+                $stored = Storage::disk('public')->put($path, $finalBinary);
             } catch (Throwable) {
                 $stored = false;
             }
@@ -427,5 +455,57 @@ class QuestionMediaService
         }
 
         return ! in_array($scheme, ['http', 'https'], true);
+    }
+
+    /**
+     * Kompres dan konversi biner gambar ke format WebP menggunakan GD.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function convertBinaryToWebp(string $binary, string $fallbackExtension): array
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagewebp')) {
+            return [$binary, $fallbackExtension];
+        }
+
+        $image = @imagecreatefromstring($binary);
+        if ($image === false) {
+            return [$binary, $fallbackExtension];
+        }
+
+        try {
+            if (function_exists('imagepalettetotruecolor')) {
+                @imagepalettetotruecolor($image);
+            }
+            @imagealphablending($image, false);
+            @imagesavealpha($image, true);
+
+            $width = imagesx($image);
+            if ($width > self::MAX_IMAGE_WIDTH && function_exists('imagescale')) {
+                $scaled = @imagescale($image, self::MAX_IMAGE_WIDTH, -1, IMG_BICUBIC);
+                if ($scaled !== false) {
+                    imagedestroy($image);
+                    $image = $scaled;
+                    @imagealphablending($image, false);
+                    @imagesavealpha($image, true);
+                }
+            }
+
+            ob_start();
+            $encoded = @imagewebp($image, null, self::WEBP_QUALITY);
+            $webpBinary = ob_get_clean();
+
+            if ($encoded && is_string($webpBinary) && $webpBinary !== '') {
+                return [$webpBinary, 'webp'];
+            }
+        } catch (Throwable) {
+            if (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+        } finally {
+            imagedestroy($image);
+        }
+
+        return [$binary, $fallbackExtension];
     }
 }

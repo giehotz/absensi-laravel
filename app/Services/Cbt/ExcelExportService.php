@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\Ujian\UjianPeriode;
 use App\Services\Ujian\ClassLabelResolver;
 use App\Services\Ujian\TingkatParser;
+use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -170,12 +171,15 @@ class ExcelExportService
         return $this->streamXlsx($spreadsheet, 'analisis_butir_cbt_'.$schedule->id.'_'.date('Ymd_His').'.xlsx');
     }
 
-    public function exportRecap(CbtRecap $recap, ?string $rombel = null): StreamedResponse
+    public function exportRecap(CbtRecap $recap, ?string $rombel = null, ?Collection $allowedClassIds = null): StreamedResponse
     {
         $recap->loadMissing(['subject', 'ujianJenis', 'academicYear']);
         $cleanRombel = $rombel !== null ? trim($rombel) : '';
         $scores = $recap->scores()
             ->with('student')
+            ->when($allowedClassIds !== null, fn ($q) => $allowedClassIds->isEmpty()
+                ? $q->whereRaw('1 = 0')
+                : $q->whereHas('student', fn ($sq) => $sq->whereIn('school_class_id', $allowedClassIds)))
             ->when($cleanRombel !== '', fn ($q) => $q->where('school_class_name', $cleanRombel))
             ->orderBy('student_name')
             ->get();

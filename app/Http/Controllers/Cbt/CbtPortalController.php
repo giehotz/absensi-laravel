@@ -119,6 +119,8 @@ class CbtPortalController extends Controller
         return view('cbt.siswa.index', [
             'student' => $student,
             'examItems' => $portalData['items'],
+            'readyItems' => $portalData['ready_items'],
+            'nextUpcomingItem' => $portalData['next_upcoming_item'],
             'periode' => $portalData['periode'],
             'peserta' => $portalData['peserta'],
             'sesi' => $portalData['sesi'],

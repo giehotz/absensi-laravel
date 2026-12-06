@@ -443,6 +443,7 @@ class ExamEligibilityService
                 'show_result' => (bool) ($sch?->show_result ?? false),
                 'state' => $state,
                 'bucket' => $this->resolveBucket($state['code'], $dateKey, $todayKey),
+                'priority_rank' => $this->resolvePriorityRank($state['code']),
             ]);
         }
 
@@ -472,32 +473,65 @@ class ExamEligibilityService
                 'show_result' => (bool) $sch->show_result,
                 'state' => $state,
                 'bucket' => $this->resolveBucket($state['code'], $dateKey, $todayKey),
+                'priority_rank' => $this->resolvePriorityRank($state['code']),
             ]);
         }
 
         $sortedItems = $items->sortBy([
+            ['priority_rank', 'asc'],
             ['date_key', 'asc'],
             ['time_start', 'asc'],
             ['jam_ke', 'asc'],
         ])->values();
 
-        $groupedByDate = $sortedItems->groupBy('date_key')->map(function (Collection $dayItems, string $dateKey) use ($todayKey): array {
-            $carbonDate = Carbon::parse($dateKey)->locale('id');
+        $groupedByDate = $sortedItems
+            ->groupBy('date_key')
+            ->sortBy(function (Collection $dayItems, string $dateKey) use ($todayKey): array {
+                if ($dateKey === $todayKey) {
+                    return [0, $dateKey];
+                }
+                if ($dateKey > $todayKey) {
+                    return [1, $dateKey];
+                }
 
-            return [
-                'date_key' => $dateKey,
-                'date_label' => $carbonDate->translatedFormat('l, d F Y'),
-                'is_today' => $dateKey === $todayKey,
-                'items' => $dayItems->values(),
-            ];
-        });
+                // Tanggal lampau di bawah, terbaru lebih dulu
+                return [2, (string) (99999999 - (int) str_replace('-', '', $dateKey))];
+            })
+            ->map(function (Collection $dayItems, string $dateKey) use ($todayKey): array {
+                $carbonDate = Carbon::parse($dateKey)->locale('id');
+
+                return [
+                    'date_key' => $dateKey,
+                    'date_label' => $carbonDate->translatedFormat('l, d F Y'),
+                    'is_today' => $dateKey === $todayKey,
+                    'items' => $dayItems->sortBy([
+                        ['priority_rank', 'asc'],
+                        ['time_start', 'asc'],
+                        ['jam_ke', 'asc'],
+                    ])->values(),
+                ];
+            });
+
+        $readyItems = $sortedItems
+            ->filter(fn (array $item): bool => (bool) ($item['state']['can_enter'] ?? false))
+            ->values();
+
+        $nextUpcomingItem = $readyItems->isEmpty()
+            ? $sortedItems->first(fn (array $item): bool => in_array($item['state']['code'] ?? '', [
+                self::STATE_WAITING,
+                self::STATE_SESSION_NOT_STARTED,
+                self::STATE_NOT_STARTED,
+                self::STATE_PREPARATION,
+                self::STATE_INACTIVE,
+            ], true))
+            : null;
 
         $counts = [
             'all' => $sortedItems->count(),
             'today' => $sortedItems->where('bucket', 'today')->count(),
             'upcoming' => $sortedItems->where('bucket', 'upcoming')->count(),
             'finished' => $sortedItems->where('bucket', 'finished')->count(),
-            'ready' => $sortedItems->filter(fn (array $item): bool => (bool) ($item['state']['can_enter'] ?? false))->count(),
+            'ready' => $readyItems->count(),
         ];
 
         $defaultTab = $counts['today'] > 0 ? 'today' : 'all';
@@ -507,6 +541,8 @@ class ExamEligibilityService
             'peserta' => $peserta,
             'sesi' => $sesi,
             'items' => $sortedItems,
+            'ready_items' => $readyItems,
+            'next_upcoming_item' => $nextUpcomingItem,
             'grouped_by_date' => $groupedByDate,
             'counts' => $counts,
             'default_tab' => $defaultTab,
@@ -562,5 +598,18 @@ class ExamEligibilityService
         }
 
         return 'upcoming';
+    }
+
+    private function resolvePriorityRank(string $stateCode): int
+    {
+        return match ($stateCode) {
+            self::STATE_RESUME => 1,
+            self::STATE_START => 2,
+            self::STATE_WAITING, self::STATE_SESSION_NOT_STARTED => 3,
+            self::STATE_NOT_STARTED, self::STATE_PREPARATION, self::STATE_INACTIVE => 4,
+            self::STATE_NOT_ELIGIBLE, self::STATE_SESSION_ENDED, self::STATE_ENDED => 5,
+            self::STATE_FINISHED => 6,
+            default => 7,
+        };
     }
 }
