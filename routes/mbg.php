@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [MbgDistributionController::class, 'index'])->name('dashboard');
 
 // Pencatatan Distribusi Harian (CRUD)
+Route::get('distributions/attendance-summary', [MbgDistributionController::class, 'attendanceSummary'])->name('distributions.attendance-summary');
 Route::get('distributions/create', [MbgDistributionController::class, 'create'])->name('distributions.create');
 Route::post('distributions', [MbgDistributionController::class, 'store'])->name('distributions.store');
 Route::get('distributions/{distribution}/edit', [MbgDistributionController::class, 'edit'])->name('distributions.edit');

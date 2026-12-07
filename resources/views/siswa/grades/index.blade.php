@@ -35,17 +35,54 @@
         </div>
     </div>
 
-    @if($packages->isEmpty())
+    @if($packages->isEmpty() && $cbtGrades->isEmpty())
         <div class="bg-white rounded-2xl border-2 sm:border-[2.5px] border-black p-10 text-center shadow-[4px_4px_0px_0px_#000]">
             <div class="w-14 h-14 bg-slate-100 border-2 border-black rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
                 ⏳
             </div>
             <h3 class="font-heading font-black text-base text-black">Belum Ada Nilai yang Difinalisasi</h3>
             <p class="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
-                Nilai sumatif Anda sedang dalam proses evaluasi oleh bapak/ibu guru pengampu. Nilai resmi akan tampil setelah difinalisasi.
+                Nilai sumatif maupun hasil ujian CBT Anda akan tampil setelah dirilis atau difinalisasi oleh guru/panitia ujian.
             </p>
         </div>
     @else
+        @if($cbtGrades->isNotEmpty())
+            <div class="bg-white rounded-2xl border-2 sm:border-[2.5px] border-black p-4 sm:p-5 shadow-[4px_4px_0px_0px_#000] space-y-3">
+                <div class="flex items-center justify-between gap-2 border-b-2 border-black pb-2.5">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-500 tracking-wider">Ujian Berbasis Komputer</span>
+                        <h2 class="font-heading font-black text-base sm:text-lg text-black">🖥️ Nilai Ujian CBT Dirilis</h2>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg border-2 border-black bg-[#E7F5FF] text-[10px] font-black uppercase">
+                        {{ $cbtGrades->count() }} Ujian
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    @foreach($cbtGrades as $cg)
+                        @php $isCbtTuntas = $cg['final_score'] >= $cg['kkm']; @endphp
+                        <div class="border-2 border-black rounded-xl p-3 flex items-center justify-between gap-3 {{ $isCbtTuntas ? 'bg-[#D3F9D8]' : 'bg-[#FFE3E3]' }}">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 bg-white border border-black rounded text-[9px] font-black">{{ $cg['jenis'] }}</span>
+                                    <span class="text-[10px] font-bold text-slate-600">{{ $cg['date']?->format('d/m/Y') ?? '-' }}</span>
+                                </div>
+                                <div class="font-heading font-black text-sm text-black truncate mt-1">{{ $cg['subject'] }}</div>
+                                <div class="text-[10px] font-semibold text-slate-700 truncate">{{ $cg['title'] }}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="font-heading font-black text-2xl text-black">{{ number_format($cg['final_score'], 2) }}</div>
+                                <div class="text-[9px] font-black uppercase">
+                                    {{ $isCbtTuntas ? 'Tuntas' : 'Remedial' }} (KKM {{ $cg['kkm'] }})
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @if($packages->isNotEmpty())
         <div class="space-y-4">
             @foreach($packages as $pkg)
                 @php
@@ -113,6 +150,7 @@
                 </div>
             @endforeach
         </div>
+        @endif
     @endif
 </div>
 @endsection

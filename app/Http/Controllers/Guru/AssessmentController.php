@@ -8,6 +8,8 @@ use App\Models\Assessment;
 use App\Models\AssessmentPackage;
 use App\Models\AssessmentScore;
 use App\Models\AttendanceSetting;
+use App\Models\Cbt\CbtRecap;
+use App\Models\Cbt\CbtRecapScore;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\Assessment\AssessmentExcelService;
@@ -15,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -299,6 +302,25 @@ class AssessmentController extends Controller
             $sheetAverages[$asm->sheet_number] = $scores->count() > 0 ? round($scores->avg(), 1) : null;
         }
 
+        $availableCbtRecaps = collect();
+        if (! $package->isLocked()) {
+            $classStudentIds = $students->pluck('id')->all();
+            $availableCbtRecaps = CbtRecap::query()
+                ->with('ujianJenis')
+                ->where('academic_year_id', $package->academic_year_id)
+                ->where('subject_id', $package->subject_id)
+                ->when(
+                    ! empty($classStudentIds),
+                    fn ($q) => $q->whereHas('scores', fn ($sq) => $sq->whereIn('student_id', $classStudentIds)),
+                    fn ($q) => $q->whereRaw('1 = 0')
+                )
+                ->orderByDesc('exam_date')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(fn (CbtRecap $recap): bool => Gate::allows('view', $recap))
+                ->values();
+        }
+
         return view('guru.assessments.show', compact(
             'package',
             'students',
@@ -310,8 +332,77 @@ class AssessmentController extends Controller
             'totalStudents',
             'tuntasCount',
             'remedialCount',
-            'belumDinilaiCount'
+            'belumDinilaiCount',
+            'availableCbtRecaps'
         ));
+    }
+
+    /**
+     * Tarik nilai final siswa dari arsip rekap CBT yang sudah dikunci ke lembar penilaian sumatif.
+     */
+    public function importCbt(Request $request, AssessmentPackage $package): RedirectResponse
+    {
+        Gate::authorize('update', $package);
+
+        abort_if($package->isLocked(), 422, 'Paket penilaian telah dikunci dan tidak dapat menerima impor nilai CBT.');
+
+        $validated = $request->validate([
+            'cbt_recap_id' => ['required', 'integer', 'exists:cbt_recaps,id'],
+            'assessment_id' => ['required', 'integer', 'exists:assessments,id'],
+        ]);
+
+        $cbtRecap = CbtRecap::findOrFail($validated['cbt_recap_id']);
+        Gate::authorize('view', $cbtRecap);
+
+        abort_if(
+            (int) $cbtRecap->subject_id !== (int) $package->subject_id
+                || (int) $cbtRecap->academic_year_id !== (int) $package->academic_year_id,
+            422,
+            'Arsip rekap CBT tidak cocok dengan mata pelajaran atau tahun ajaran paket penilaian.'
+        );
+
+        $assessment = Assessment::where('assessment_package_id', $package->id)
+            ->findOrFail($validated['assessment_id']);
+
+        $classStudentIds = $package->schoolClass->students()->pluck('id');
+        $recapScores = CbtRecapScore::query()
+            ->where('cbt_recap_id', $cbtRecap->id)
+            ->whereIn('student_id', $classStudentIds)
+            ->get();
+
+        if ($recapScores->isEmpty()) {
+            return back()->with('error', 'Tidak ditemukan nilai siswa kelas ini pada arsip rekap CBT yang dipilih.');
+        }
+
+        $importedCount = DB::transaction(function () use ($recapScores, $assessment): int {
+            $count = 0;
+
+            foreach ($recapScores as $recapScore) {
+                $finalScore = round((float) ($recapScore->katrol_score ?? $recapScore->total_score ?? 0), 2);
+                $status = $finalScore >= $assessment->kktp ? 'tuntas' : 'remedial';
+
+                AssessmentScore::updateOrCreate(
+                    [
+                        'assessment_id' => $assessment->id,
+                        'student_id' => $recapScore->student_id,
+                    ],
+                    [
+                        'score' => $finalScore,
+                        'status' => $status,
+                    ]
+                );
+
+                $count++;
+            }
+
+            $assessment->update(['is_active' => true]);
+
+            return $count;
+        });
+
+        return redirect()
+            ->route('guru.penilaian.show', $package)
+            ->with('success', "Berhasil menarik {$importedCount} nilai CBT dari '{$cbtRecap->exam_title}' ke {$assessment->sheet_name}.");
     }
 
     /**

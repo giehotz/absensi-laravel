@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Mbg;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\MbgDistribution;
 use App\Models\SchoolClass;
 use App\Models\Teacher;
 use App\Services\MbgReportService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -70,6 +72,35 @@ class MbgDistributionController extends Controller
             'classes' => $classes,
             'isEdit' => false,
             'existingClassDistributions' => collect(),
+        ]);
+    }
+
+    /**
+     * Ambil ringkasan jumlah siswa hadir (hadir/terlambat) per kelas pada tanggal tertentu.
+     */
+    public function attendanceSummary(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date'],
+        ]);
+
+        $date = Carbon::parse($validated['date'])->toDateString();
+
+        $countsByClass = Attendance::query()
+            ->join('students', 'students.id', '=', 'attendances.student_id')
+            ->whereDate('attendances.date', $date)
+            ->whereIn('attendances.status', ['hadir', 'terlambat'])
+            ->whereNotNull('students.school_class_id')
+            ->selectRaw('students.school_class_id as class_id, COUNT(DISTINCT attendances.student_id) as hadir_count')
+            ->groupBy('students.school_class_id')
+            ->pluck('hadir_count', 'class_id');
+
+        $hasAttendanceData = Attendance::whereDate('date', $date)->exists();
+
+        return response()->json([
+            'date' => $date,
+            'has_attendance_data' => $hasAttendanceData,
+            'classes' => $countsByClass,
         ]);
     }
 

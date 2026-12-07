@@ -66,7 +66,7 @@ class KoreksiController extends Controller
             'finished_at' => $duration?->finished_at,
             'elapsed_time' => $duration?->elapsed_time ?? '-',
             'reset_count' => (int) ($duration?->reset_count ?? 0),
-            'leave_count' => $examLogs->where('log_type', CbtExamLog::LOG_TYPE_LEAVE)->count(),
+            'leave_count' => $examLogs->filter(fn (CbtExamLog $log): bool => filled($log->violation_reason))->count(),
             'receipt_code' => $duration?->receipt_code,
         ];
 

@@ -223,7 +223,7 @@
                                    placeholder="0.00"
                                    class="neo-input w-28 text-xs bg-white">
                             @foreach([0, 25, 50, 75, 100] as $pct)
-                                @php $presetVal = round(($maxPt * $pct) / 100, 2); @endphp
+                                @php $presetVal = round(($maxPoint * $pct) / 100, 2); @endphp
                                 <button type="button"
                                         onclick="document.getElementById('score_{{ $sq->id }}').value = '{{ $presetVal }}'"
                                         class="px-2 py-1 text-[10px] font-black bg-slate-100 hover:bg-[#FFD43B] border border-black rounded cursor-pointer">

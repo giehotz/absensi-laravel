@@ -76,6 +76,8 @@
         </div>
     </section>
 
+    @include('ujian.partials._preflight_panel', ['preflight' => $preflight ?? []])
+
     <section aria-labelledby="quick-actions-heading" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 sm:p-5">
         <h2 id="quick-actions-heading" class="text-xs font-black uppercase tracking-wider text-slate-700 mb-3">Pintasan Modul CBT</h2>
         <nav aria-label="Pintasan modul manajemen CBT" class="flex flex-wrap gap-2.5">

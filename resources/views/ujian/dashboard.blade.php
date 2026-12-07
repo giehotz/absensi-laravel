@@ -77,6 +77,9 @@
         </div>
     @endif
 
+    {{-- Preflight Checklist Kesiapan Ujian & CBT --}}
+    @include('ujian.partials._preflight_panel', ['preflight' => $preflight ?? []])
+
     {{-- Quick Stat KPI Cards --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Peserta Ujian -->

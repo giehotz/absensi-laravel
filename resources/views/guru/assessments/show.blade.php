@@ -74,6 +74,15 @@
                         </svg>
                         <span>Upload Excel</span>
                     </button>
+
+                    @if($availableCbtRecaps->isNotEmpty())
+                        <!-- Tarik Nilai CBT -->
+                        <button type="button" onclick="openImportCbtModal()"
+                                class="neo-btn bg-[#FFD43B] hover:bg-[#fcc419] text-black px-3.5 py-2 text-xs font-black flex items-center gap-1.5 shadow-[3px_3px_0px_0px_#000] border-2 border-black rounded-lg cursor-pointer">
+                            <span>🖥️</span>
+                            <span>Tarik Nilai CBT</span>
+                        </button>
+                    @endif
                 @endif
 
                 <!-- Export Excel Rekap -->
@@ -452,10 +461,24 @@ function closeAddSumatifModal() {
     document.getElementById('addSumatifModal')?.classList.add('hidden');
 }
 
+function openImportCbtModal() {
+    document.getElementById('importCbtModal')?.classList.remove('hidden');
+}
+
+function closeImportCbtModal() {
+    document.getElementById('importCbtModal')?.classList.add('hidden');
+}
+
 // Close on background click
 document.getElementById('lockedModal')?.addEventListener('click', function(e) {
     if (e.target === this) {
         closeLockedModal();
+    }
+});
+
+document.getElementById('importCbtModal')?.addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeImportCbtModal();
     }
 });
 
@@ -568,4 +591,58 @@ document.getElementById('addSumatifModal')?.addEventListener('click', function(e
         </div>
     </div>
 </div>
+
+@if(! $package->isLocked() && $availableCbtRecaps->isNotEmpty())
+<!-- Modal Tarik Nilai CBT -->
+<div id="importCbtModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border-2 border-black rounded-lg shadow-[6px_6px_0px_0px_#000] max-w-md w-full overflow-hidden">
+        <div class="bg-[#FFD43B] border-b-2 border-black p-4 flex items-center justify-between text-black">
+            <h3 class="font-heading font-black text-base">🖥️ Tarik Nilai dari Rekap CBT</h3>
+            <button type="button" onclick="closeImportCbtModal()" class="text-black hover:text-slate-800 font-black text-xl leading-none">&times;</button>
+        </div>
+        <form action="{{ route('guru.penilaian.import-cbt', $package) }}" method="POST" class="p-5 space-y-4">
+            @csrf
+            <div>
+                <label for="cbtRecapSelect" class="block text-xs font-black text-black uppercase tracking-wider mb-1">
+                    Sumber Arsip Rekap CBT
+                </label>
+                <select id="cbtRecapSelect" name="cbt_recap_id" required
+                        class="w-full text-xs font-bold border-2 border-black p-2.5 rounded bg-white">
+                    @foreach($availableCbtRecaps as $recap)
+                        <option value="{{ $recap->id }}">
+                            {{ $recap->exam_title }} ({{ $recap->ujianJenis?->kode_jenis ?? 'CBT' }} · {{ $recap->exam_date?->format('d/m/Y') ?? '-' }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="targetAssessmentSelect" class="block text-xs font-black text-black uppercase tracking-wider mb-1">
+                    Target Kolom Penilaian
+                </label>
+                <select id="targetAssessmentSelect" name="assessment_id" required
+                        class="w-full text-xs font-bold border-2 border-black p-2.5 rounded bg-white">
+                    @foreach($activeAssessments as $asm)
+                        <option value="{{ $asm->id }}">
+                            {{ $asm->sheet_name }}{{ $asm->materi ? ' — '.$asm->materi : '' }} (KKTP {{ $asm->kktp }})
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-[10px] text-slate-600 font-semibold mt-1">
+                    Menarik nilai akhir CBT (nilai katrol jika ada, atau skor asli) khusus siswa pada kelas ini.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button type="button" onclick="closeImportCbtModal()" class="px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:text-black">
+                    Batal
+                </button>
+                <button type="submit" class="neo-btn bg-[#20C997] hover:bg-emerald-400 text-black px-4 py-2 text-xs font-black rounded border-2 border-black shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                    Terapkan Nilai CBT
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 @endsection

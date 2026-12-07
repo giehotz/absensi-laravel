@@ -230,7 +230,9 @@
                                 @endphp
                                 <tr class="hover:bg-amber-50/50 transition-colors">
                                     <td class="p-3 text-center border-r-2 border-black">
-                                        <input type="checkbox" name="student_ids[]" value="{{ $st->id }}" 
+                                        <input type="checkbox" name="student_ids[]" value="{{ $st->id }}"
+                                               data-savings-balance="{{ $st->savings_balance ?? 0 }}"
+                                               data-student-name="{{ $st->user->name ?? $st->nis }}"
                                                class="student-checkbox w-4 h-4 accent-black cursor-pointer"
                                                onchange="updateSelectedCounter()">
                                     </td>
@@ -251,6 +253,11 @@
                                                 <div class="text-[10px] text-slate-500 font-mono">
                                                     NIS: <strong>{{ $st->nis }}</strong> • NISN: {{ $st->nisn ?: '-' }}
                                                 </div>
+                                                @if(($st->savings_balance ?? 0) > 0)
+                                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-black bg-[#FFF3BF] text-[10px] font-black text-amber-950">
+                                                        <span>💰</span> Saldo Tabungan: Rp {{ number_format((float) $st->savings_balance, 0, ',', '.') }}
+                                                    </div>
+                                                @endif
                                             </div>
                                         </div>
                                     </td>
@@ -361,13 +368,32 @@
                         </div>
 
                         <!-- Info Box jika memilih Lulus -->
-                        <div id="graduateInfoBox" class="hidden p-3 bg-rose-50 border-2 border-black rounded-sm text-xs font-medium text-rose-950 space-y-1">
+                        <div id="graduateInfoBox" class="hidden p-3 bg-rose-50 border-2 border-black rounded-sm text-xs font-medium text-rose-950 space-y-2">
                             <div class="font-bold flex items-center gap-1.5">
                                 <span>ℹ️</span> Ketentuan Kelulusan:
                             </div>
                             <p class="text-[11px] leading-relaxed">
                                 Siswa terpilih akan dipindahkan ke kelas khusus <strong>Alumni</strong>. Akun login siswa akan dinonaktifkan agar tidak masuk dalam presensi harian aktif, namun data riwayat kehadiran dan tabungan tetap tersimpan aman.
                             </p>
+                            @php
+                                $studentsWithSavings = $students->filter(fn ($s) => ($s->savings_balance ?? 0) > 0);
+                            @endphp
+                            @if($studentsWithSavings->isNotEmpty())
+                                <div class="p-2.5 bg-[#FFF3BF] border-2 border-black rounded-sm space-y-1.5 text-amber-950">
+                                    <div class="text-[11px] font-black">
+                                        ⚠️ Peringatan Tabungan Aktif ({{ $studentsWithSavings->count() }} siswa memiliki saldo &gt; Rp 0)
+                                    </div>
+                                    <p class="text-[10px] font-semibold">
+                                        Pastikan penarikan/penutupan tabungan sudah diselesaikan, atau centang konfirmasi di bawah bila saldo sengaja diselesaikan terpisah:
+                                    </p>
+                                    <label class="flex items-start gap-2 cursor-pointer text-[11px] font-bold">
+                                        <input type="checkbox" id="confirmActiveSavingsCheckbox" name="confirm_active_savings" value="1"
+                                               {{ old('confirm_active_savings') ? 'checked' : '' }}
+                                               class="mt-0.5 w-4 h-4 accent-black">
+                                        <span>Saya memahami masih ada siswa bersaldo tabungan &gt; Rp 0 dan tetap ingin meluluskannya.</span>
+                                    </label>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -545,6 +571,20 @@
                 }
             });
         } else {
+            const activeSavingsStudents = Array.from(document.querySelectorAll('.student-checkbox:checked'))
+                .filter(cb => parseFloat(cb.dataset.savingsBalance || '0') > 0);
+            const confirmSavingsCb = document.getElementById('confirmActiveSavingsCheckbox');
+
+            if (activeSavingsStudents.length > 0 && (!confirmSavingsCb || !confirmSavingsCb.checked)) {
+                Swal.fire({
+                    title: 'Masih Ada Saldo Tabungan Aktif',
+                    html: `Sebanyak <b>${activeSavingsStudents.length} siswa</b> yang dipilih masih memiliki saldo tabungan &gt; Rp 0.<br><br>Selesaikan penarikan terlebih dahulu atau centang kotak konfirmasi pengabaian saldo di panel Ketentuan Kelulusan.`,
+                    icon: 'warning',
+                    confirmButtonColor: '#000000',
+                });
+                return;
+            }
+
             Swal.fire({
                 title: 'Konfirmasi Kelulusan Siswa',
                 html: `Sebanyak <b>${checkedCount} siswa</b> akan diset sebagai <b>LULUS (ALUMNI)</b>.<br>Akun login siswa akan dinonaktifkan.<br><br>Apakah Anda yakin?`,

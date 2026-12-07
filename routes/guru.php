@@ -101,6 +101,7 @@ Route::prefix('penilaian')->name('penilaian.')->group(function () {
     Route::post('/{package}/upload', [AssessmentController::class, 'uploadExcel'])->name('upload');
     Route::get('/{package}/preview', [AssessmentController::class, 'previewImport'])->name('preview');
     Route::post('/{package}/publish', [AssessmentController::class, 'publishImport'])->name('publish');
+    Route::post('/{package}/import-cbt', [AssessmentController::class, 'importCbt'])->name('import-cbt');
     Route::put('/{package}/quick-update', [AssessmentController::class, 'quickUpdateScore'])->name('quick-update');
     Route::patch('/{package}/lock', [AssessmentController::class, 'lock'])->name('lock');
     Route::get('/{package}/export', [AssessmentController::class, 'exportExcel'])->name('export');

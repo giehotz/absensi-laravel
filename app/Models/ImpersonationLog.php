@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ImpersonationLog extends Model
+{
+    public const ACTION_START = 'start';
+
+    public const ACTION_STOP = 'stop';
+
+    protected $fillable = [
+        'admin_id',
+        'target_user_id',
+        'action',
+        'ip_address',
+        'user_agent',
+    ];
+
+    public function admin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'admin_id');
+    }
+
+    public function targetUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'target_user_id');
+    }
+}

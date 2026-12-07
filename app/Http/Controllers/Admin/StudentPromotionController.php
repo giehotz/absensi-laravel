@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\SavingsAccount;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -114,7 +115,11 @@ class StudentPromotionController extends Controller
                     ->get()
                     ->groupBy('student_id');
 
-                $students->each(function ($student) use ($attendanceStats) {
+                $savingsByStudent = SavingsAccount::whereIn('student_id', $students->pluck('id'))
+                    ->get()
+                    ->keyBy('student_id');
+
+                $students->each(function ($student) use ($attendanceStats, $savingsByStudent) {
                     $stats = $attendanceStats->get($student->id, collect());
                     $hadir = (int) ($stats->firstWhere('status', 'hadir')?->total ?? 0);
                     $terlambat = (int) ($stats->firstWhere('status', 'terlambat')?->total ?? 0);
@@ -133,6 +138,7 @@ class StudentPromotionController extends Controller
                     $student->att_alpa = $alpa;
                     $student->att_total = $totalDays;
                     $student->att_rate = $rate;
+                    $student->savings_balance = (float) ($savingsByStudent->get($student->id)?->balance ?? 0);
                 });
             }
         }
@@ -163,6 +169,7 @@ class StudentPromotionController extends Controller
             'student_ids.*' => 'exists:students,id',
             'action_type' => 'required|in:promote,graduate',
             'target_class_id' => 'required_if:action_type,promote|nullable|exists:school_classes,id',
+            'confirm_active_savings' => 'nullable|boolean',
         ], [
             'student_ids.required' => 'Pilih minimal satu siswa yang akan diproses.',
             'target_class_id.required_if' => 'Pilih kelas tujuan untuk kenaikan kelas.',
@@ -171,6 +178,31 @@ class StudentPromotionController extends Controller
         $studentIds = $request->input('student_ids');
         $actionType = $request->input('action_type');
         $sourceClass = SchoolClass::findOrFail($request->input('source_class_id'));
+
+        if ($actionType === 'graduate' && ! $request->boolean('confirm_active_savings')) {
+            $activeSavings = SavingsAccount::with('student.user')
+                ->whereIn('student_id', $studentIds)
+                ->where('balance', '>', 0)
+                ->get();
+
+            if ($activeSavings->isNotEmpty()) {
+                $totalSaldo = (float) $activeSavings->sum('balance');
+                $namesSummary = $activeSavings
+                    ->take(5)
+                    ->map(fn (SavingsAccount $acc): string => ($acc->student?->user?->name ?? $acc->student?->nis ?? 'Siswa').' (Rp '.number_format((float) $acc->balance, 0, ',', '.').')')
+                    ->implode(', ');
+                if ($activeSavings->count() > 5) {
+                    $namesSummary .= ', dan '.($activeSavings->count() - 5).' lainnya';
+                }
+
+                return redirect()
+                    ->back()
+                    ->withInput()
+                    ->withErrors([
+                        'confirm_active_savings' => "Kelulusan ditahan: {$activeSavings->count()} siswa terpilih masih memiliki saldo tabungan aktif (Total Rp ".number_format($totalSaldo, 0, ',', '.')."): {$namesSummary}. Kosongkan saldo terlebih dahulu atau centang konfirmasi pengabaian saldo di bawah.",
+                    ]);
+            }
+        }
 
         return DB::transaction(function () use ($studentIds, $actionType, $sourceClass, $request) {
             $count = count($studentIds);

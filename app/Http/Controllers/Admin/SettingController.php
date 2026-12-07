@@ -13,6 +13,9 @@ use App\Models\Teacher;
 use App\Services\ImageUploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\View\View;
 
 class SettingController extends Controller
@@ -61,7 +64,37 @@ class SettingController extends Controller
             ->sortBy(fn ($t) => [($t->isKepala() ? 0 : 1), $t->user?->name ?? ''])
             ->values();
 
-        return view('admin.settings.index', compact('setting', 'academicYears', 'activeAttendanceCount', 'archivedAttendanceCount', 'teachers'));
+        $backupFiles = collect();
+        if (Auth::user()?->isAdmin()) {
+            $backupDir = storage_path('app/private/backups');
+            if (is_dir($backupDir)) {
+                $backupFiles = collect(File::glob($backupDir.DIRECTORY_SEPARATOR.'backup_*.gz'))
+                    ->filter(fn (string $p): bool => is_file($p))
+                    ->map(function (string $path): array {
+                        $mtime = filemtime($path) ?: time();
+                        $bytes = filesize($path) ?: 0;
+
+                        return [
+                            'name' => basename($path),
+                            'size_kb' => round($bytes / 1024, 1),
+                            'created_at' => Carbon::createFromTimestamp($mtime),
+                            'mtime' => $mtime,
+                        ];
+                    })
+                    ->sortByDesc('mtime')
+                    ->take(7)
+                    ->values();
+            }
+        }
+
+        return view('admin.settings.index', compact(
+            'setting',
+            'academicYears',
+            'activeAttendanceCount',
+            'archivedAttendanceCount',
+            'teachers',
+            'backupFiles'
+        ));
     }
 
     public function update(Request $request): RedirectResponse

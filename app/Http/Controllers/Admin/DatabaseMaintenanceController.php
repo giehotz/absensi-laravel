@@ -9,7 +9,9 @@ use App\Models\AttendanceArchive;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DatabaseMaintenanceController extends Controller
 {
@@ -181,5 +183,44 @@ class DatabaseMaintenanceController extends Controller
         } catch (\Throwable $th) {
             return redirect()->back()->with('error', 'Gagal melakukan optimalisasi tabel: '.$th->getMessage());
         }
+    }
+
+    /**
+     * Picu backup database manual dari panel pemeliharaan (khusus Administrator).
+     */
+    public function backupNow(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->isAdmin(), 403);
+
+        $exitCode = Artisan::call('app:backup-database');
+        $output = trim(Artisan::output());
+
+        if ($exitCode !== 0) {
+            return redirect()->back()->with('error', $output !== '' ? $output : 'Gagal membuat backup database.');
+        }
+
+        return redirect()->back()->with('success', $output !== '' ? $output : 'Backup database berhasil dibuat.');
+    }
+
+    /**
+     * Unduh file backup database terkompresi (.gz) dengan validasi ketat (khusus Administrator).
+     */
+    public function downloadBackup(Request $request, string $filename): BinaryFileResponse
+    {
+        abort_unless($request->user()?->isAdmin(), 403);
+
+        $safeName = basename($filename);
+        if ($safeName !== $filename || ! preg_match('/^backup_[A-Za-z0-9._-]+\.(sql|sqlite)\.gz$/', $safeName)) {
+            abort(404);
+        }
+
+        $backupDir = realpath(storage_path('app/private/backups'));
+        $targetPath = $backupDir ? realpath($backupDir.DIRECTORY_SEPARATOR.$safeName) : false;
+
+        if (! $backupDir || ! $targetPath || ! str_starts_with($targetPath, $backupDir.DIRECTORY_SEPARATOR) || ! is_file($targetPath)) {
+            abort(404);
+        }
+
+        return response()->download($targetPath, $safeName);
     }
 }

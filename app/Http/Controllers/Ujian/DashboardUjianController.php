@@ -14,12 +14,13 @@ use App\Models\Ujian\UjianPeriode;
 use App\Models\Ujian\UjianPeserta;
 use App\Models\Ujian\UjianRuang;
 use App\Services\Cbt\TokenService;
+use App\Services\Ujian\ExamPreflightService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardUjianController extends Controller
 {
-    public function index(Request $request, TokenService $tokenService): View
+    public function index(Request $request, TokenService $tokenService, ExamPreflightService $preflightService): View
     {
         $periodes = UjianPeriode::with('jenis')->orderByDesc('id')->get();
         $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
@@ -61,6 +62,7 @@ class DashboardUjianController extends Controller
             ->when($activePeriode, fn ($q) => $q->whereHas('schedule', fn ($sq) => $sq->where('ujian_periode_id', $activePeriode->id)))
             ->count();
         $activeToken = $tokenService->getValidToken();
+        $preflight = $preflightService->evaluate($activePeriode);
 
         return view('ujian.dashboard', compact(
             'periodes',
@@ -75,7 +77,8 @@ class DashboardUjianController extends Controller
             'readyBankSoal',
             'activeCbtSchedules',
             'inProgressCbt',
-            'activeToken'
+            'activeToken',
+            'preflight'
         ));
     }
 }

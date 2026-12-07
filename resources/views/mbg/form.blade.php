@@ -58,12 +58,21 @@
                         <label for="date" class="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
                             Tanggal Distribusi <span class="text-red-500">*</span>
                         </label>
-                        <input type="date" 
-                               id="date" 
-                               name="date" 
-                               value="{{ old('date', $distribution->date ? $distribution->date->format('Y-m-d') : date('Y-m-d')) }}" 
-                               required 
-                               class="w-full px-4 py-2.5 rounded-xl border-2 border-black bg-slate-50 font-bold text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-[2px_2px_0px_0px_#000]">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="date"
+                                   id="date"
+                                   name="date"
+                                   value="{{ old('date', $distribution->date ? $distribution->date->format('Y-m-d') : date('Y-m-d')) }}"
+                                   required
+                                   class="w-full px-4 py-2.5 rounded-xl border-2 border-black bg-slate-50 font-bold text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-[2px_2px_0px_0px_#000]">
+                            <button type="button"
+                                    id="btnPrefillAttendance"
+                                    onclick="prefillFromAttendance()"
+                                    class="px-3 py-2 bg-[#E7F5FF] hover:bg-sky-200 text-black text-[11px] font-black rounded-xl border-2 border-black shadow-[2px_2px_0px_0px_#000] whitespace-nowrap cursor-pointer">
+                                📋 Ambil Hadir
+                            </button>
+                        </div>
+                        <p id="attendancePrefillStatus" class="hidden mt-1.5 text-[11px] font-bold"></p>
                     </div>
 
                     <!-- Status Pelaksanaan -->
@@ -176,6 +185,8 @@
                                             <input type="number" 
                                                    name="classes[{{ $idx }}][target_portions]" 
                                                    id="class_target_{{ $idx }}"
+                                                   data-class-id="{{ $cls->id }}"
+                                                   data-row-idx="{{ $idx }}"
                                                    value="{{ old('classes.' . $idx . '.target_portions', $defaultTarget) }}" 
                                                    min="0" 
                                                    required 
@@ -187,6 +198,8 @@
                                             <input type="number" 
                                                    name="classes[{{ $idx }}][distributed_portions]" 
                                                    id="class_dist_{{ $idx }}"
+                                                   data-class-id="{{ $cls->id }}"
+                                                   data-row-idx="{{ $idx }}"
                                                    value="{{ old('classes.' . $idx . '.distributed_portions', $defaultDist) }}" 
                                                    min="0" 
                                                    required 
@@ -408,6 +421,64 @@
                 document.getElementById('image_preview_box').classList.remove('hidden');
             }
             reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    async function prefillFromAttendance() {
+        const dateEl = document.getElementById('date');
+        const statusEl = document.getElementById('attendancePrefillStatus');
+        const btn = document.getElementById('btnPrefillAttendance');
+        if (!dateEl || !dateEl.value) {
+            return;
+        }
+
+        if (btn) btn.disabled = true;
+        try {
+            const url = new URL(@json(route('mbg.distributions.attendance-summary')));
+            url.searchParams.set('date', dateEl.value);
+            const res = await fetch(url.toString(), {
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || 'Gagal mengambil ringkasan presensi.');
+            }
+
+            if (!data.has_attendance_data) {
+                if (statusEl) {
+                    statusEl.textContent = 'Belum ada catatan presensi siswa untuk tanggal ' + data.date + '.';
+                    statusEl.className = 'mt-1.5 text-[11px] font-bold text-amber-800';
+                }
+                return;
+            }
+
+            const counts = data.classes || {};
+            let totalFilled = 0;
+            document.querySelectorAll('.class-target-input').forEach(targetInput => {
+                const classId = targetInput.dataset.classId;
+                const rowIdx = targetInput.dataset.rowIdx;
+                const hadirCount = parseInt(counts[classId] ?? 0, 10) || 0;
+                targetInput.value = hadirCount;
+                const distInput = document.getElementById('class_dist_' + rowIdx);
+                if (distInput) {
+                    distInput.value = hadirCount;
+                }
+                recalculateRow(rowIdx);
+                totalFilled += hadirCount;
+            });
+
+            if (statusEl) {
+                statusEl.textContent = `Diisi dari presensi ${data.date}: total ${totalFilled} siswa hadir/terlambat.`;
+                statusEl.className = 'mt-1.5 text-[11px] font-bold text-emerald-800';
+            }
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = err.message || 'Terjadi kesalahan saat mengambil presensi.';
+                statusEl.className = 'mt-1.5 text-[11px] font-bold text-rose-700';
+            }
+        } finally {
+            if (btn) btn.disabled = false;
         }
     }
 

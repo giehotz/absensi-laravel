@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -18,6 +19,14 @@ class AuthController extends Controller
 
     public const CBT_LOGIN_DECAY_SECONDS = 600;
 
+    public const PAIR_LOGIN_MAX_ATTEMPTS = 5;
+
+    public const PAIR_LOGIN_DECAY_SECONDS = 60;
+
+    public const IP_LOGIN_MAX_ATTEMPTS = 30;
+
+    public const IP_LOGIN_DECAY_SECONDS = 60;
+
     /**
      * Key throttle login berbasis identifier (tanpa IP) agar dapat dibuka kuncinya
      * oleh admin/panitia ujian melalui endpoint unlock.
@@ -25,6 +34,19 @@ class AuthController extends Controller
     public static function cbtLoginThrottleKey(string $identifier): string
     {
         return 'cbt_login:'.mb_strtolower(trim($identifier));
+    }
+
+    /**
+     * Key throttle login berbasis kombinasi identifier + IP (maks 5 percobaan/menit).
+     */
+    public static function pairLoginThrottleKey(string $identifier, string $ipAddress): string
+    {
+        return 'login_pair:'.Str::transliterate(Str::lower(trim($identifier)).'|'.trim($ipAddress));
+    }
+
+    public static function ipLoginThrottleKey(string $ipAddress): string
+    {
+        return 'login_ip:'.trim($ipAddress);
     }
 
     /**
@@ -71,7 +93,26 @@ class AuthController extends Controller
 
         $identifier = trim((string) $request->input('login_identifier'));
         $password = (string) $request->input('password');
+        $clientIp = (string) $request->ip();
         $throttleKey = self::cbtLoginThrottleKey($identifier);
+        $pairThrottleKey = self::pairLoginThrottleKey($identifier, $clientIp);
+        $ipThrottleKey = self::ipLoginThrottleKey($clientIp);
+
+        if (RateLimiter::tooManyAttempts($ipThrottleKey, self::IP_LOGIN_MAX_ATTEMPTS)) {
+            $seconds = RateLimiter::availableIn($ipThrottleKey);
+
+            return back()->withErrors([
+                'login_identifier' => "Terlalu banyak percobaan login dari jaringan Anda. Coba lagi dalam {$seconds} detik.",
+            ])->withInput($request->only('login_identifier', 'cbt_only'));
+        }
+
+        if (RateLimiter::tooManyAttempts($pairThrottleKey, self::PAIR_LOGIN_MAX_ATTEMPTS)) {
+            $seconds = RateLimiter::availableIn($pairThrottleKey);
+
+            return back()->withErrors([
+                'login_identifier' => "Terlalu banyak percobaan login pada akun ini dari perangkat Anda. Coba lagi dalam {$seconds} detik.",
+            ])->withInput($request->only('login_identifier', 'cbt_only'));
+        }
 
         if (RateLimiter::tooManyAttempts($throttleKey, self::CBT_LOGIN_MAX_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -107,6 +148,8 @@ class AuthController extends Controller
         // Validasi Kredensial
         if (! $user || ! Hash::check($password, $user->password)) {
             RateLimiter::hit($throttleKey, self::CBT_LOGIN_DECAY_SECONDS);
+            RateLimiter::hit($pairThrottleKey, self::PAIR_LOGIN_DECAY_SECONDS);
+            RateLimiter::hit($ipThrottleKey, self::IP_LOGIN_DECAY_SECONDS);
 
             return back()->withErrors([
                 'login_identifier' => 'Kredensial yang dimasukkan tidak sesuai.',
@@ -122,6 +165,8 @@ class AuthController extends Controller
 
         // Login Pengguna & bersihkan counter lockout
         RateLimiter::clear($throttleKey);
+        RateLimiter::clear($pairThrottleKey);
+        RateLimiter::clear($ipThrottleKey);
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 

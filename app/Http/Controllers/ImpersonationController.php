@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ImpersonationLog;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,11 @@ class ImpersonationController extends Controller
      * Kunci session untuk menyimpan nama admin yang melakukan impersonasi.
      */
     public const SESSION_ADMIN_NAME = 'impersonator_name';
+
+    /**
+     * Kunci session untuk menyimpan ID user target impersonasi.
+     */
+    public const SESSION_TARGET_ID = 'impersonation_target_user_id';
 
     /**
      * Masuk ke akun guru menggunakan hak akses admin (impersonasi).
@@ -49,16 +55,26 @@ class ImpersonationController extends Controller
         $request->session()->put([
             self::SESSION_ADMIN_ID => $admin->id,
             self::SESSION_ADMIN_NAME => $admin->name,
+            self::SESSION_TARGET_ID => $teacherUser->id,
         ]);
 
         Auth::logoutCurrentDevice();
         Auth::login($teacherUser);
         $request->session()->regenerate();
 
+        ImpersonationLog::create([
+            'admin_id' => $admin->id,
+            'target_user_id' => $teacherUser->id,
+            'action' => ImpersonationLog::ACTION_START,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ]);
+
         Log::info('Admin memulai impersonasi akun guru/kepala.', [
             'admin_id' => $admin->id,
             'teacher_id' => $teacher->id,
             'teacher_user_id' => $teacherUser->id,
+            'ip_address' => $request->ip(),
         ]);
 
         if ($teacherUser->isKepala()) {
@@ -101,6 +117,8 @@ class ImpersonationController extends Controller
                 ->with('error', 'Akun admin asal tidak tersedia. Silakan login kembali.');
         }
 
+        $targetUserId = $request->session()->pull(self::SESSION_TARGET_ID);
+
         $request->session()->forget([
             self::SESSION_ADMIN_ID,
             self::SESSION_ADMIN_NAME,
@@ -110,8 +128,18 @@ class ImpersonationController extends Controller
         Auth::login($admin);
         $request->session()->regenerate();
 
+        ImpersonationLog::create([
+            'admin_id' => $admin->id,
+            'target_user_id' => $targetUserId,
+            'action' => ImpersonationLog::ACTION_STOP,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ]);
+
         Log::info('Admin kembali dari impersonasi akun guru.', [
             'admin_id' => $admin->id,
+            'target_user_id' => $targetUserId,
+            'ip_address' => $request->ip(),
         ]);
 
         return redirect()

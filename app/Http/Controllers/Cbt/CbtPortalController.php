@@ -9,6 +9,7 @@ use App\Models\Cbt\CbtSchedule;
 use App\Models\Cbt\CbtStudentDuration;
 use App\Services\Cbt\ExamEligibilityService;
 use App\Services\Cbt\TokenService;
+use App\Services\Ujian\ExamPreflightService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class CbtPortalController extends Controller
     public function __construct(
         private readonly ExamEligibilityService $eligibilityService,
         private readonly TokenService $tokenService,
+        private readonly ExamPreflightService $preflightService,
     ) {}
 
     public function manageIndex(Request $request): JsonResponse|View
@@ -87,6 +89,9 @@ class CbtPortalController extends Controller
 
         $activeToken = $this->tokenService->getValidToken();
         $canMutate = ! $isKepala;
+        $preflight = ! $isGuruOnly
+            ? $this->preflightService->evaluate()
+            : ['has_periode' => false, 'periode' => null, 'is_ready' => true, 'issue_count' => 0, 'checks' => []];
 
         return view('cbt.manage.index', compact(
             'totalBanks',
@@ -100,7 +105,8 @@ class CbtPortalController extends Controller
             'activeToken',
             'isKepala',
             'isGuruOnly',
-            'canMutate'
+            'canMutate',
+            'preflight'
         ));
     }
 

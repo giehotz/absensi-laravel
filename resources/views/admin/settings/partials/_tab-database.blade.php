@@ -12,19 +12,59 @@
                 </p>
             </div>
 
-            <!-- Tombol Defragmentasi / Optimize Table -->
-            <form action="{{ route('admin.database.optimize') }}" method="POST"
-                  class="form-optimize-database">
-                @csrf
-                <button type="submit"
-                        class="neo-btn bg-[#FFD43B] hover:bg-[#fcc419] text-black px-4 py-2 text-xs font-bold flex items-center gap-2 cursor-pointer shadow-[3px_3px_0px_0px_#000]">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                    </svg>
-                    <span>⚡ Optimasi Database</span>
-                </button>
-            </form>
+            <!-- Tombol Defragmentasi / Optimize & Backup Database -->
+            <div class="flex flex-wrap items-center gap-2">
+                @if(auth()->user()?->isAdmin())
+                    <form action="{{ route('admin.database.backup') }}" method="POST">
+                        @csrf
+                        <button type="submit"
+                                class="neo-btn bg-[#20C997] hover:bg-emerald-400 text-black px-4 py-2 text-xs font-black flex items-center gap-2 cursor-pointer shadow-[3px_3px_0px_0px_#000]">
+                            <span>💾 Backup Sekarang</span>
+                        </button>
+                    </form>
+                @endif
+                <form action="{{ route('admin.database.optimize') }}" method="POST"
+                      class="form-optimize-database">
+                    @csrf
+                    <button type="submit"
+                            class="neo-btn bg-[#FFD43B] hover:bg-[#fcc419] text-black px-4 py-2 text-xs font-bold flex items-center gap-2 cursor-pointer shadow-[3px_3px_0px_0px_#000]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                        <span>⚡ Optimasi Database</span>
+                    </button>
+                </form>
+            </div>
         </div>
+
+        @if(auth()->user()?->isAdmin())
+            <div class="bg-[#F8FAFC] border-2 border-black p-4 rounded-lg shadow-[3px_3px_0px_0px_#000] space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-heading font-black text-xs uppercase text-black flex items-center gap-1.5">
+                        <span>🗄️</span> Backup Otomatis Terjadwal (Retensi 14 Hari)
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-600">
+                        @if(($backupFiles ?? collect())->isNotEmpty())
+                            Terakhir: <strong class="text-emerald-700">{{ $backupFiles->first()['created_at']->translatedFormat('d M Y H:i') }}</strong>
+                        @else
+                            Belum ada file backup tersimpan
+                        @endif
+                    </span>
+                </div>
+                @if(($backupFiles ?? collect())->isNotEmpty())
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($backupFiles as $bk)
+                            <a href="{{ route('admin.database.backup.download', $bk['name']) }}"
+                               class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-[#FFF3BF] border-2 border-black rounded text-[11px] font-bold text-black shadow-[1.5px_1.5px_0px_0px_#000]">
+                                <span>⬇️</span>
+                                <span>{{ $bk['name'] }}</span>
+                                <span class="text-slate-500">({{ $bk['size_kb'] }} KB)</span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
 
         <!-- Realtime Database Metrics -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

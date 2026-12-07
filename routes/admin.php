@@ -151,6 +151,12 @@ Route::get('database-maintenance/preview/{academicYear}', [DatabaseMaintenanceCo
 Route::post('database-maintenance/archive', [DatabaseMaintenanceController::class, 'archive'])->name('database.archive');
 Route::post('database-maintenance/restore', [DatabaseMaintenanceController::class, 'restore'])->name('database.restore');
 Route::post('database-maintenance/optimize', [DatabaseMaintenanceController::class, 'optimize'])->name('database.optimize');
+Route::middleware('role:admin')->group(function () {
+    Route::post('database-maintenance/backup', [DatabaseMaintenanceController::class, 'backupNow'])->name('database.backup');
+    Route::get('database-maintenance/backup/{filename}', [DatabaseMaintenanceController::class, 'downloadBackup'])
+        ->where('filename', '[A-Za-z0-9._-]+')
+        ->name('database.backup.download');
+});
 
 // Presensi Manual & Upload Siswa (Admin)
 Route::get('attendances/manual', [ManualAttendanceController::class, 'admin'])->name('attendances.manual');
