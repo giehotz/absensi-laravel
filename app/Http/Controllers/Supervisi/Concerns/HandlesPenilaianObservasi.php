@@ -124,8 +124,7 @@ trait HandlesPenilaianObservasi
             ->when($withAspects, fn ($q) => $q->with('aspekPenilaians'))
             ->withCount('aspekPenilaians')
             ->active()
-            ->orderByRaw("CASE WHEN kode = 'REG-ADM' THEN 1 WHEN kategori_supervisi = 'perangkat_ajar' THEN 2 WHEN kategori_supervisi = 'reguler' THEN 3 WHEN kategori_supervisi = 'observasi_kelas_pmm' THEN 4 ELSE 5 END")
-            ->orderBy('id')
+            ->orderedCanonical()
             ->get();
     }
 

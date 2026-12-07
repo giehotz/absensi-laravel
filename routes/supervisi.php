@@ -7,8 +7,11 @@ use App\Http\Controllers\Supervisi\Admin\JadwalController as AdminJadwalControll
 use App\Http\Controllers\Supervisi\Admin\LaporanController as AdminLaporanController;
 use App\Http\Controllers\Supervisi\Admin\PenilaianController as AdminPenilaianController;
 use App\Http\Controllers\Supervisi\Admin\SupervisorController as AdminSupervisorController;
+use App\Http\Controllers\Supervisi\AnalisisHasilController;
+use App\Http\Controllers\Supervisi\CatatanRekomendasiController;
 use App\Http\Controllers\Supervisi\CetakController;
 use App\Http\Controllers\Supervisi\DashboardController;
+use App\Http\Controllers\Supervisi\DokumenPertemuanController;
 use App\Http\Controllers\Supervisi\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Supervisi\Guru\DokumenAjarController as GuruDokumenAjarController;
 use App\Http\Controllers\Supervisi\Guru\HasilController as GuruHasilController;
@@ -21,6 +24,7 @@ use App\Http\Controllers\Supervisi\Kepala\DokumenAjarController as KepalaDokumen
 use App\Http\Controllers\Supervisi\Kepala\HasilController as KepalaHasilController;
 use App\Http\Controllers\Supervisi\Kepala\JadwalController as KepalaJadwalController;
 use App\Http\Controllers\Supervisi\Kepala\PenilaianController as KepalaPenilaianController;
+use App\Http\Controllers\Supervisi\ProgramPengawasanController;
 use App\Http\Controllers\Supervisi\SignatureController;
 use App\Http\Controllers\Supervisi\Supervisor\CoachingController as SupervisorCoachingController;
 use App\Http\Controllers\Supervisi\Supervisor\DashboardController as SupervisorDashboardController;
@@ -49,6 +53,45 @@ Route::middleware(['web', 'auth', 'supervisi.role:admin,kepala,supervisor,guru']
         Route::get('/cetak/{jadwal}/instrumen/{jenis}', [CetakController::class, 'showInstrument'])->name('cetak.instrumen');
         Route::get('/cetak-portofolio/{teacher}', [CetakController::class, 'portfolio'])->name('cetak.portofolio');
 
+        // Analisis Hasil Supervisi Global (Shared Admin & Kepala Madrasah)
+        Route::middleware('supervisi.role:admin,kepala')
+            ->prefix('analisis')
+            ->name('analisis.')
+            ->group(function (): void {
+                Route::get('/', [AnalisisHasilController::class, 'index'])->name('index');
+                Route::get('/cetak', [AnalisisHasilController::class, 'print'])->name('print');
+                Route::get('/export-excel', [AnalisisHasilController::class, 'export'])->name('export');
+            });
+
+        // Program Pengawasan, Catatan & Rekomendasi, dan Dokumen Pertemuan (Admin, Kepala, Supervisor)
+        Route::middleware('supervisi.role:admin,kepala,supervisor')
+            ->group(function (): void {
+                Route::prefix('program-pengawasan')->name('program.')->group(function (): void {
+                    Route::get('/', [ProgramPengawasanController::class, 'index'])->name('index');
+                    Route::get('/create', [ProgramPengawasanController::class, 'create'])->name('create');
+                    Route::post('/', [ProgramPengawasanController::class, 'store'])->name('store');
+                    Route::get('/{program}/edit', [ProgramPengawasanController::class, 'edit'])->name('edit');
+                    Route::put('/{program}', [ProgramPengawasanController::class, 'update'])->name('update');
+                    Route::delete('/{program}', [ProgramPengawasanController::class, 'destroy'])->name('destroy');
+                    Route::get('/{program}/cetak', [ProgramPengawasanController::class, 'print'])->name('print');
+                });
+
+                Route::prefix('catatan-rekomendasi')->name('rekomendasi.')->group(function (): void {
+                    Route::get('/', [CatatanRekomendasiController::class, 'index'])->name('index');
+                    Route::get('/cetak', [CatatanRekomendasiController::class, 'print'])->name('print');
+                });
+
+                Route::prefix('dokumen-pertemuan')->name('pertemuan.')->group(function (): void {
+                    Route::get('/', [DokumenPertemuanController::class, 'index'])->name('index');
+                    Route::get('/create', [DokumenPertemuanController::class, 'create'])->name('create');
+                    Route::post('/', [DokumenPertemuanController::class, 'store'])->name('store');
+                    Route::get('/{pertemuan}/edit', [DokumenPertemuanController::class, 'edit'])->name('edit');
+                    Route::put('/{pertemuan}', [DokumenPertemuanController::class, 'update'])->name('update');
+                    Route::delete('/{pertemuan}', [DokumenPertemuanController::class, 'destroy'])->name('destroy');
+                    Route::get('/{pertemuan}/cetak', [DokumenPertemuanController::class, 'print'])->name('print');
+                });
+            });
+
         // Panel Admin Supervisi
         Route::middleware('supervisi.role:admin')
             ->prefix('admin')
@@ -76,6 +119,8 @@ Route::middleware(['web', 'auth', 'supervisi.role:admin,kepala,supervisor,guru']
                 Route::get('/jadwal/generate', [AdminJadwalController::class, 'generateForm'])->name('jadwal.generate');
                 Route::post('/jadwal/generate/preview', [AdminJadwalController::class, 'generatePreview'])->name('jadwal.generate.preview');
                 Route::post('/jadwal/generate/store', [AdminJadwalController::class, 'generateStore'])->name('jadwal.generate.store');
+                Route::post('/jadwal/generate-scores', [AdminJadwalController::class, 'generateScores'])->name('jadwal.generate-scores');
+                Route::post('/jadwal/cancel-generated-scores', [AdminJadwalController::class, 'cancelGeneratedScores'])->name('jadwal.cancel-generated-scores');
                 Route::post('/jadwal/bulk-destroy', [AdminJadwalController::class, 'bulkDestroy'])->name('jadwal.bulk-destroy');
                 Route::get('/jadwal/print', [AdminJadwalController::class, 'print'])->name('jadwal.print');
                 Route::get('/jadwal/{jadwal}/edit', [AdminJadwalController::class, 'edit'])->name('jadwal.edit');

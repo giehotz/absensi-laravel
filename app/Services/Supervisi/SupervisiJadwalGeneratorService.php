@@ -150,20 +150,18 @@ class SupervisiJadwalGeneratorService
 
         $generated = [];
         $unscheduled = [];
+        $subjectPickCounts = [];
 
         // Prioritaskan guru dengan jadwal KBM tetap (dan slot paling sedikit) sebelum guru fallback mapel ampuan
-        $orderedEntries = $teachers->map(function (Teacher $teacher) use ($academicYearId, $activeDays, $existingSupervisedSubjects): array {
+        $orderedEntries = $teachers->map(function (Teacher $teacher) use ($academicYearId, $activeDays): array {
             $kbmActive = $this->filterTeacherKbm($teacher, $academicYearId, $activeDays);
             $hasTier1Kbm = $kbmActive->isNotEmpty();
-            $fallbackAssignment = $hasTier1Kbm
-                ? null
-                : $this->resolvePriorityAssignment($teacher, $academicYearId, $existingSupervisedSubjects->get($teacher->id, collect()));
 
             return [
                 'teacher' => $teacher,
                 'has_kbm' => $hasTier1Kbm,
                 'kbm_active' => $kbmActive,
-                'fallback_assignment' => $fallbackAssignment,
+                'has_assignments' => $teacher->assignments->isNotEmpty(),
                 'constraint_weight' => $hasTier1Kbm ? $kbmActive->count() : PHP_INT_MAX,
             ];
         })->sortBy(fn (array $entry): array => [
@@ -177,7 +175,16 @@ class SupervisiJadwalGeneratorService
             $teacher = $entry['teacher'];
             $kbmActive = $entry['kbm_active'];
             $hasTier1Kbm = $entry['has_kbm'];
-            $fallbackAssignment = $entry['fallback_assignment'];
+            $teacherSupervisedSubjectIds = $existingSupervisedSubjects
+                ->get($teacher->id, collect())
+                ->pluck('subject_id')
+                ->filter()
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all();
+
+            $fallbackAssignment = $hasTier1Kbm
+                ? null
+                : $this->resolvePriorityAssignment($teacher, $academicYearId, $teacherSupervisedSubjectIds, $subjectPickCounts);
 
             if (! $hasTier1Kbm && ! $fallbackAssignment) {
                 $unscheduled[] = ($teacher->user?->name ?? "Teacher #{$teacher->id}").' (Belum ada jadwal di /admin/schedules maupun mapel/kelas ampuan)';
@@ -192,7 +199,7 @@ class SupervisiJadwalGeneratorService
                 $dayIso = $date->dayOfWeekIso;
 
                 $candidateSlots = $hasTier1Kbm
-                    ? $this->buildKbmSlotsForDay($kbmActive, $dayIso, $slotTemplates->get($dayIso, collect()))
+                    ? $this->buildKbmSlotsForDay($kbmActive, $dayIso, $slotTemplates->get($dayIso, collect()), $teacherSupervisedSubjectIds, $subjectPickCounts)
                     : $this->buildAssignmentSlotsForDay($fallbackAssignment, $slotTemplates->get($dayIso, collect()));
 
                 if (empty($candidateSlots)) {
@@ -249,6 +256,11 @@ class SupervisiJadwalGeneratorService
                     $supervisorBusy[$bestSupervisorId][$dateStr][] = $slotRange;
                     $teacherBusy[$teacher->id][$dateStr][] = $slotRange;
                     $supervisorTotalWorkload[$bestSupervisorId] = ($supervisorTotalWorkload[$bestSupervisorId] ?? 0) + 1;
+
+                    $pickedSubjectId = (int) ($slot['subject_id'] ?? 0);
+                    if ($pickedSubjectId > 0) {
+                        $subjectPickCounts[$pickedSubjectId] = ($subjectPickCounts[$pickedSubjectId] ?? 0) + 1;
+                    }
 
                     $placed = true;
                     break 2;
@@ -384,10 +396,15 @@ class SupervisiJadwalGeneratorService
     }
 
     /**
-     * @param  Collection<int, SupervisiJadwal>  $supervisedRows
+     * @param  array<int, int>  $supervisedSubjectIds
+     * @param  array<int, int>  $subjectPickCounts
      */
-    private function resolvePriorityAssignment(Teacher $teacher, int $academicYearId, Collection $supervisedRows): ?TeacherAssignment
-    {
+    private function resolvePriorityAssignment(
+        Teacher $teacher,
+        int $academicYearId,
+        array $supervisedSubjectIds,
+        array $subjectPickCounts
+    ): ?TeacherAssignment {
         $assignments = $teacher->assignments
             ->filter(fn (TeacherAssignment $a): bool => (int) $a->schoolClass?->academic_year_id === $academicYearId)
             ->values();
@@ -400,14 +417,14 @@ class SupervisiJadwalGeneratorService
             return null;
         }
 
-        $supervisedSubjectIds = $supervisedRows->pluck('subject_id')->filter()->map(fn (mixed $id): int => (int) $id)->all();
-
         return $assignments
-            ->sortBy(function (TeacherAssignment $assignment) use ($teacher, $supervisedSubjectIds): array {
+            ->shuffle()
+            ->sortBy(function (TeacherAssignment $assignment) use ($teacher, $supervisedSubjectIds, $subjectPickCounts): array {
                 $isHomeroom = (int) $assignment->schoolClass?->homeroom_teacher_id === (int) $teacher->id ? 0 : 1;
                 $isUnsupervised = ! in_array((int) $assignment->subject_id, $supervisedSubjectIds, true) ? 0 : 1;
+                $batchCount = $subjectPickCounts[(int) $assignment->subject_id] ?? 0;
 
-                return [$isHomeroom, $isUnsupervised, (string) ($assignment->schoolClass?->name ?? '')];
+                return [$isHomeroom, $isUnsupervised, $batchCount];
             })
             ->first();
     }
@@ -415,13 +432,27 @@ class SupervisiJadwalGeneratorService
     /**
      * @param  Collection<int, Schedule>  $kbmSchedules
      * @param  Collection<int, SlotTemplate>  $daySlotTemplates
+     * @param  array<int, int>  $supervisedSubjectIds
+     * @param  array<int, int>  $subjectPickCounts
      * @return array<int, array<string, mixed>>
      */
-    private function buildKbmSlotsForDay(Collection $kbmSchedules, int $dayIso, Collection $daySlotTemplates): array
-    {
+    private function buildKbmSlotsForDay(
+        Collection $kbmSchedules,
+        int $dayIso,
+        Collection $daySlotTemplates,
+        array $supervisedSubjectIds = [],
+        array $subjectPickCounts = []
+    ): array {
         return $kbmSchedules
             ->where('day_of_week', $dayIso)
-            ->sortBy('start_time')
+            ->shuffle()
+            ->sortBy(function (Schedule $schedule) use ($supervisedSubjectIds, $subjectPickCounts): array {
+                $subjectId = (int) $schedule->subject_id;
+                $isUnsupervised = ! in_array($subjectId, $supervisedSubjectIds, true) ? 0 : 1;
+                $batchCount = $subjectPickCounts[$subjectId] ?? 0;
+
+                return [$isUnsupervised, $batchCount, (string) $schedule->start_time];
+            })
             ->values()
             ->map(function (Schedule $schedule) use ($daySlotTemplates): array {
                 $matchedSlot = $daySlotTemplates->first(

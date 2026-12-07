@@ -86,11 +86,15 @@
                     @php
                         $adminMenus = [
                             ['route' => 'supervisi.admin.dashboard', 'match' => 'supervisi.admin.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard Admin'],
+                            ['route' => 'supervisi.program.index', 'match' => 'supervisi.program.*', 'icon' => 'book', 'label' => 'Program Pengawasan'],
                             ['route' => 'supervisi.admin.supervisors.index', 'match' => 'supervisi.admin.supervisors.*', 'icon' => 'users', 'label' => 'Tim Supervisor'],
                             ['route' => 'supervisi.admin.instrumen.index', 'match' => 'supervisi.admin.instrumen.*', 'icon' => 'ruler', 'label' => 'Instrumen & Aspek'],
                             ['route' => 'supervisi.admin.jadwal.index', 'match' => 'supervisi.admin.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Supervisi'],
+                            ['route' => 'supervisi.pertemuan.index', 'match' => 'supervisi.pertemuan.*', 'icon' => 'clipboard', 'label' => 'Dokumen Pertemuan'],
                             ['route' => 'supervisi.admin.coaching.index', 'match' => 'supervisi.admin.coaching.*', 'icon' => 'chat', 'label' => 'Coaching TIRTA'],
+                            ['route' => 'supervisi.rekomendasi.index', 'match' => 'supervisi.rekomendasi.*', 'icon' => 'pencil', 'label' => 'Catatan & Rekomendasi'],
                             ['route' => 'supervisi.admin.laporan.index', 'match' => 'supervisi.admin.laporan.*', 'icon' => 'folder', 'label' => 'Hasil & Laporan'],
+                            ['route' => 'supervisi.analisis.index', 'match' => 'supervisi.analisis.*', 'icon' => 'chart', 'label' => 'Analisis Hasil'],
                         ];
                     @endphp
                     @foreach($adminMenus as $m)
@@ -103,9 +107,12 @@
                     @php
                         $supMenus = [
                             ['route' => 'supervisi.supervisor.dashboard', 'match' => 'supervisi.supervisor.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard'],
+                            ['route' => 'supervisi.program.index', 'match' => 'supervisi.program.*', 'icon' => 'book', 'label' => 'Program Pengawasan'],
                             ['route' => 'supervisi.supervisor.guru-binaan', 'match' => 'supervisi.supervisor.guru-binaan', 'icon' => 'users', 'label' => 'Guru Binaan'],
                             ['route' => 'supervisi.supervisor.jadwal.index', 'match' => 'supervisi.supervisor.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Observasi'],
+                            ['route' => 'supervisi.pertemuan.index', 'match' => 'supervisi.pertemuan.*', 'icon' => 'clipboard', 'label' => 'Dokumen Pertemuan'],
                             ['route' => 'supervisi.supervisor.coaching.index', 'match' => 'supervisi.supervisor.coaching.*', 'icon' => 'chat', 'label' => 'Coaching TIRTA'],
+                            ['route' => 'supervisi.rekomendasi.index', 'match' => 'supervisi.rekomendasi.*', 'icon' => 'pencil', 'label' => 'Catatan & Rekomendasi'],
                             ['route' => 'supervisi.supervisor.hasil.index', 'match' => 'supervisi.supervisor.hasil.*', 'icon' => 'check', 'label' => 'Hasil & Cetak'],
                         ];
                     @endphp
@@ -119,9 +126,13 @@
                     @php
                         $kepMenus = [
                             ['route' => 'supervisi.kepala.dashboard', 'match' => 'supervisi.kepala.dashboard', 'icon' => 'dashboard', 'label' => 'Dashboard Eksekutif'],
+                            ['route' => 'supervisi.program.index', 'match' => 'supervisi.program.*', 'icon' => 'book', 'label' => 'Program Pengawasan'],
                             ['route' => 'supervisi.kepala.performance', 'match' => 'supervisi.kepala.performance', 'icon' => 'chart', 'label' => 'Performa Guru'],
                             ['route' => 'supervisi.kepala.jadwal.index', 'match' => 'supervisi.kepala.jadwal.*', 'icon' => 'calendar', 'label' => 'Jadwal Supervisi'],
-                            ['route' => 'supervisi.kepala.hasil.index', 'match' => 'supervisi.kepala.hasil.*', 'icon' => 'pencil', 'label' => 'Hasil & Pengesahan'],
+                            ['route' => 'supervisi.pertemuan.index', 'match' => 'supervisi.pertemuan.*', 'icon' => 'clipboard', 'label' => 'Dokumen Pertemuan'],
+                            ['route' => 'supervisi.rekomendasi.index', 'match' => 'supervisi.rekomendasi.*', 'icon' => 'pencil', 'label' => 'Catatan & Rekomendasi'],
+                            ['route' => 'supervisi.kepala.hasil.index', 'match' => 'supervisi.kepala.hasil.*', 'icon' => 'award', 'label' => 'Hasil & Pengesahan'],
+                            ['route' => 'supervisi.analisis.index', 'match' => 'supervisi.analisis.*', 'icon' => 'chart', 'label' => 'Analisis Hasil'],
                         ];
                     @endphp
                     @foreach($kepMenus as $m)

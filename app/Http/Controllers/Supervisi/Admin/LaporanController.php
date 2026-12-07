@@ -148,10 +148,12 @@ class LaporanController extends Controller
     {
         $activeYear = AcademicYear::activeSemester();
         $selectedYearId = (string) $request->query('academic_year_id', $activeYear?->id ? (string) $activeYear->id : 'all');
+        $orientation = $request->query('orientation') === 'landscape' ? 'landscape' : 'portrait';
         $payload = $this->printService->buildBab3cReportPayload(
             $selectedYearId,
             route('supervisi.admin.laporan.index'),
-            $request->boolean('polos')
+            $request->boolean('polos'),
+            $orientation
         );
 
         return view('supervisi.pdf.laporan_bab_3c', $payload);

@@ -17,7 +17,9 @@ use App\Models\Supervisi\SupervisiJenisPenilaian;
 use App\Models\Supervisi\SupervisiSupervisor;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
+use App\Services\Supervisi\SupervisiCycleGuardService;
 use App\Services\Supervisi\SupervisiJadwalGeneratorService;
+use App\Services\Supervisi\SupervisiScoringService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -70,12 +72,18 @@ class JadwalController extends Controller
         $deleteConfirmToken = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $request->session()->put('supervisi_admin_delete_token', $deleteConfirmToken);
 
+        $lockedJadwalIds = $jadwals
+            ->filter(fn (SupervisiJadwal $j): bool => $j->signatures->where('dokumen_type', 'supervisi')->isNotEmpty())
+            ->pluck('id')
+            ->all();
+
         return view('supervisi.admin.jadwal.index', compact(
             'jadwals',
             'academicYears',
             'selectedYearId',
             'activeYear',
-            'deleteConfirmToken'
+            'deleteConfirmToken',
+            'lockedJadwalIds'
         ));
     }
 
@@ -351,6 +359,188 @@ class JadwalController extends Controller
             'default_class_id' => $firstOption['school_class_id'] ?? null,
             'default_subject_id' => $firstOption['subject_id'] ?? null,
         ]);
+    }
+
+    public function generateScores(
+        Request $request,
+        SupervisiScoringService $scoring,
+        SupervisiCycleGuardService $guard
+    ): JsonResponse|RedirectResponse {
+        $validated = $request->validate([
+            'targets' => ['required', 'array'],
+            'targets.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'mark_completed' => ['nullable', 'boolean'],
+        ]);
+
+        $targets = collect($validated['targets'])
+            ->filter(fn (mixed $value): bool => $value !== null && $value !== '')
+            ->mapWithKeys(fn (mixed $value, mixed $jadwalId): array => [(int) $jadwalId => (float) $value]);
+
+        if ($targets->isEmpty()) {
+            $errorMsg = 'Isi minimal satu target nilai guru sebelum melakukan generate.';
+
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => $errorMsg], 422)
+                : back()->with('error', $errorMsg);
+        }
+
+        $jenisList = SupervisiJenisPenilaian::query()
+            ->with('aspekPenilaians')
+            ->active()
+            ->orderBy('id')
+            ->get();
+
+        if ($jenisList->every(fn (SupervisiJenisPenilaian $jenis): bool => $jenis->aspekPenilaians->isEmpty())) {
+            $errorMsg = 'Belum ada aspek penilaian aktif pada instrumen supervisi.';
+
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => $errorMsg], 422)
+                : back()->with('error', $errorMsg);
+        }
+
+        $jadwals = SupervisiJadwal::with(['signatures', 'teacher.user'])
+            ->whereIn('id', $targets->keys()->all())
+            ->get()
+            ->keyBy('id');
+
+        $markCompleted = $request->boolean('mark_completed');
+        $generatedCount = 0;
+        $skippedLockedCount = 0;
+        $logs = [];
+
+        DB::transaction(function () use ($targets, $jadwals, $jenisList, $scoring, $guard, $markCompleted, &$generatedCount, &$skippedLockedCount, &$logs): void {
+            foreach ($targets as $jadwalId => $targetScore) {
+                /** @var SupervisiJadwal|null $jadwal */
+                $jadwal = $jadwals->get($jadwalId);
+                if (! $jadwal) {
+                    continue;
+                }
+
+                $teacherName = $jadwal->teacher?->user?->name ?? "Jadwal #{$jadwal->id}";
+
+                if ($guard->isLocked($jadwal)) {
+                    $skippedLockedCount++;
+                    $logs[] = [
+                        'jadwal_id' => $jadwal->id,
+                        'teacher' => $teacherName,
+                        'status' => 'skipped_locked',
+                        'message' => "{$teacherName}: dilewati (terkunci tanda tangan).",
+                    ];
+
+                    continue;
+                }
+
+                $summary = $scoring->generateRandomScoresForJadwal($jadwal, $targetScore, $jenisList);
+
+                if ($markCompleted && $jadwal->status !== SupervisiStatus::Selesai->value) {
+                    $jadwal->update(['status' => SupervisiStatus::Selesai->value]);
+                }
+
+                $generatedCount++;
+                $logs[] = [
+                    'jadwal_id' => $jadwal->id,
+                    'teacher' => $teacherName,
+                    'status' => 'generated',
+                    'nilai_akhir' => $summary['nilai_akhir'],
+                    'notes_generated' => $summary['notes_generated'],
+                    'instruments_count' => $summary['instruments_count'],
+                    'message' => "{$teacherName}: {$summary['instruments_count']} instrumen & {$summary['notes_generated']} catatan terisi (Nilai akhir: {$summary['nilai_akhir']}).",
+                ];
+            }
+        });
+
+        $message = "Penilaian acak berhasil digenerate untuk {$generatedCount} jadwal guru.";
+        if ($skippedLockedCount > 0) {
+            $message .= " ({$skippedLockedCount} jadwal terkunci tanda tangan dilewati.)";
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'generated' => $generatedCount,
+                'skipped_locked' => $skippedLockedCount,
+                'logs' => $logs,
+                'message' => $message,
+            ]);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    public function cancelGeneratedScores(
+        Request $request,
+        SupervisiScoringService $scoring,
+        SupervisiCycleGuardService $guard
+    ): JsonResponse|RedirectResponse {
+        $validated = $request->validate([
+            'jadwal_ids' => ['nullable', 'array'],
+            'jadwal_ids.*' => ['integer'],
+            'academic_year_id' => ['nullable', 'string'],
+        ]);
+
+        $jadwalIds = collect($validated['jadwal_ids'] ?? [])->filter()->map(fn ($id): int => (int) $id)->values();
+        $academicYearId = $validated['academic_year_id'] ?? null;
+
+        $jadwals = SupervisiJadwal::with(['signatures', 'teacher.user'])
+            ->where('is_auto_generated', true)
+            ->when($jadwalIds->isNotEmpty(), fn ($q) => $q->whereIn('id', $jadwalIds->all()))
+            ->when(
+                $jadwalIds->isEmpty() && $academicYearId !== null && $academicYearId !== '' && $academicYearId !== 'all',
+                fn ($q) => $q->where('academic_year_id', (int) $academicYearId)
+            )
+            ->get();
+
+        $clearedCount = 0;
+        $skippedLockedCount = 0;
+        $logs = [];
+
+        DB::transaction(function () use ($jadwals, $scoring, $guard, &$clearedCount, &$skippedLockedCount, &$logs): void {
+            foreach ($jadwals as $jadwal) {
+                $teacherName = $jadwal->teacher?->user?->name ?? "Jadwal #{$jadwal->id}";
+
+                if ($guard->isLocked($jadwal)) {
+                    $skippedLockedCount++;
+                    $logs[] = [
+                        'jadwal_id' => $jadwal->id,
+                        'teacher' => $teacherName,
+                        'status' => 'skipped_locked',
+                        'message' => "{$teacherName}: tidak dikosongkan (terkunci tanda tangan).",
+                    ];
+
+                    continue;
+                }
+
+                if ($scoring->clearAutoGeneratedScoresForJadwal($jadwal)) {
+                    $clearedCount++;
+                    $logs[] = [
+                        'jadwal_id' => $jadwal->id,
+                        'teacher' => $teacherName,
+                        'status' => 'cleared',
+                        'message' => "{$teacherName}: nilai & catatan hasil generate berhasil dikosongkan.",
+                    ];
+                }
+            }
+        });
+
+        $message = $clearedCount > 0
+            ? "Generate dibatalkan: {$clearedCount} jadwal guru berhasil dikosongkan."
+            : 'Tidak ada nilai hasil generate acak yang perlu dikosongkan.';
+
+        if ($skippedLockedCount > 0) {
+            $message .= " ({$skippedLockedCount} jadwal terkunci tanda tangan dilewati.)";
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'cleared' => $clearedCount,
+                'skipped_locked' => $skippedLockedCount,
+                'logs' => $logs,
+                'message' => $message,
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     /**

@@ -11,6 +11,8 @@ use App\Services\ImageUploadService;
 use App\Services\StudentCardService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\View\View;
 
 class StudentCardController extends Controller
@@ -26,7 +28,11 @@ class StudentCardController extends Controller
     public function index(Request $request): View
     {
         $selectedClassId = $request->query('class_id');
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search', ''));
+        $photoStatus = (string) $request->query('photo_status', 'all');
+        if (! in_array($photoStatus, ['all', 'with_photo', 'without_photo'], true)) {
+            $photoStatus = 'all';
+        }
 
         $classes = SchoolClass::currentAcademicYear()->ordered()->get();
 
@@ -38,13 +44,30 @@ class StudentCardController extends Controller
             $query->currentAcademicYear();
         }
 
-        if (! empty($search)) {
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('nis', 'like', "%{$search}%")
                     ->orWhere('nisn', 'like', "%{$search}%")
                     ->orWhereHas('user', function ($uq) use ($search) {
                         $uq->where('name', 'like', "%{$search}%");
                     });
+            });
+        }
+
+        // KPI kesiapan foto dalam 1 query agregasi sebelum filter status foto & paginasi
+        $kpi = (clone $query)->selectRaw("
+            COUNT(*) as total_students,
+            COALESCE(SUM(CASE WHEN photo IS NOT NULL AND photo != '' THEN 1 ELSE 0 END), 0) as with_photo_count
+        ")->first();
+        $totalStudents = (int) ($kpi->total_students ?? 0);
+        $withPhotoCount = (int) ($kpi->with_photo_count ?? 0);
+        $withoutPhotoCount = max(0, $totalStudents - $withPhotoCount);
+
+        if ($photoStatus === 'with_photo') {
+            $query->whereNotNull('photo')->where('photo', '!=', '');
+        } elseif ($photoStatus === 'without_photo') {
+            $query->where(function ($q) {
+                $q->whereNull('photo')->orWhere('photo', '');
             });
         }
 
@@ -61,6 +84,10 @@ class StudentCardController extends Controller
             'classes' => $classes,
             'selectedClassId' => $selectedClassId,
             'search' => $search,
+            'photoStatus' => $photoStatus,
+            'totalStudents' => $totalStudents,
+            'withPhotoCount' => $withPhotoCount,
+            'withoutPhotoCount' => $withoutPhotoCount,
             'setting' => $setting,
         ]);
     }
@@ -107,6 +134,8 @@ class StudentCardController extends Controller
             'card_width_cm' => 'required|numeric|min:5|max:20',
             'card_height_cm' => 'required|numeric|min:3|max:15',
             'card_theme_color' => 'required|string|max:20',
+            'card_template' => 'required|in:modern_landscape,lanyard_portrait,minimalist',
+            'card_orientation' => 'required|in:landscape,portrait',
             'card_show_back_token' => 'nullable',
             'card_show_signature' => 'nullable',
             'card_principal_name' => 'nullable|string|max:255',
@@ -141,6 +170,9 @@ class StudentCardController extends Controller
 
         $validated['card_show_back_token'] = $request->boolean('card_show_back_token');
         $validated['card_show_signature'] = $request->boolean('card_show_signature');
+        if ($validated['card_template'] === 'lanyard_portrait') {
+            $validated['card_orientation'] = 'portrait';
+        }
 
         $setting->update($validated);
 
@@ -155,6 +187,10 @@ class StudentCardController extends Controller
     {
         $studentIds = $request->input('student_ids', []);
         $classId = $request->input('class_id');
+        $printMode = (string) $request->input('print_mode', 'both');
+        if (! in_array($printMode, ['both', 'front', 'back'], true)) {
+            $printMode = 'both';
+        }
 
         $query = Student::with(['user', 'schoolClass']);
 
@@ -175,6 +211,7 @@ class StudentCardController extends Controller
         return view('admin.students.cards.print', [
             'students' => $students,
             'setting' => $setting,
+            'printMode' => $printMode,
         ]);
     }
 
@@ -190,5 +227,19 @@ class StudentCardController extends Controller
             'student' => $student,
             'setting' => $setting,
         ]);
+    }
+
+    /**
+     * Mengembalikan fragmen HTML komponen <x-student-card> untuk modal pratinjau di /admin/students.
+     */
+    public function preview(Student $student): Response
+    {
+        $student = $this->studentCardService->prepareStudent($student);
+        $setting = $this->studentCardService->getSetting();
+
+        return response(Blade::render(
+            '<x-student-card :student="$student" :setting="$setting" side="both" :interactive="true" cardId="students_modal_card" />',
+            compact('student', 'setting')
+        ));
     }
 }

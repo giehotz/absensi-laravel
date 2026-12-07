@@ -4,65 +4,182 @@
 @section('page-title', 'Pengecekan Duplikat NIS Siswa')
 
 @section('content')
-<div class="space-y-6">
+<style>
+    .dup-heading { text-wrap: balance; }
+    .dup-prose { text-wrap: pretty; }
+
+    .dup-table-wrapper {
+        overflow: auto;
+        max-inline-size: 100%;
+        container-type: inline-size;
+    }
+
+    .dup-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        --label-1: "Profil Siswa";
+        --label-2: "Kelas / Rombel";
+        --label-3: "NIS Saat Ini";
+        --label-4: "NISN";
+        --label-5: "NIK";
+        --label-6: "Status & Catatan";
+        --label-7: "Aksi Verifikasi";
+    }
+
+    .dup-table thead th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+        border-bottom: 2px solid #000;
+    }
+
+    .dup-table thead th + th,
+    .dup-table tbody td + td {
+        border-left: 2px solid #000;
+    }
+
+    .dup-table tbody tr + tr td {
+        border-top: 2px solid #000;
+    }
+
+    @container (width < 680px) {
+        .dup-table,
+        .dup-table thead,
+        .dup-table tbody,
+        .dup-table tr,
+        .dup-table th,
+        .dup-table td {
+            display: block;
+        }
+
+        .dup-table thead {
+            display: none;
+        }
+
+        .dup-table tbody tr {
+            margin: 0.75rem;
+            border: 2px solid #000;
+            box-shadow: 3px 3px 0px #000;
+            background: #fff;
+        }
+
+        .dup-table tbody tr + tr td {
+            border-top: 1px solid #cbd5e1;
+        }
+
+        .dup-table tbody td + td {
+            border-left: none;
+        }
+
+        .dup-table tbody td {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.625rem 0.75rem;
+            text-align: right;
+        }
+
+        .dup-table tbody td::before {
+            font-weight: 800;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
+            text-align: left;
+        }
+
+        .dup-table tbody td:nth-child(1)::before { content: var(--label-1) ": "; }
+        .dup-table tbody td:nth-child(2)::before { content: var(--label-2) ": "; }
+        .dup-table tbody td:nth-child(3)::before { content: var(--label-3) ": "; }
+        .dup-table tbody td:nth-child(4)::before { content: var(--label-4) ": "; }
+        .dup-table tbody td:nth-child(5)::before { content: var(--label-5) ": "; }
+        .dup-table tbody td:nth-child(6)::before { content: var(--label-6) ": "; }
+        .dup-table tbody td:nth-child(7)::before { content: var(--label-7) ": "; }
+
+        .dup-table tbody td:nth-child(1) {
+            background: #f8fafc;
+            border-bottom: 2px solid #000;
+            text-align: left;
+        }
+
+        .dup-table tbody td:nth-child(6) {
+            flex-direction: column;
+            align-items: flex-start;
+            text-align: left;
+        }
+
+        .dup-table tbody td:nth-child(7) {
+            justify-content: flex-end;
+            background: #f8fafc;
+        }
+    }
+
+    @media (pointer: coarse) {
+        .dup-touch-target {
+            min-block-size: 44px;
+            min-inline-size: 44px;
+        }
+    }
+
+    dialog#resolveConflictDialog:modal {
+        overscroll-behavior: contain;
+    }
+
+    dialog#resolveConflictDialog::backdrop {
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background-color: rgba(15, 23, 42, 0.6);
+        backdrop-filter: blur(2px);
+    }
+</style>
+
+<div class="space-y-5">
     <!-- Tab Navigasi Master Siswa -->
     @include('admin.students.partials._tabs')
 
-    <!-- Header & Panduan Verifikasi Manual -->
-    <div class="bg-white neo-box p-6 border-2 border-black shadow-[4px_4px_0px_#000]">
-        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-            <div class="space-y-3 max-w-4xl">
-                <div class="flex items-center gap-3">
-                    <span class="p-2.5 bg-[#FF6B6B] text-white border-2 border-black shadow-[2px_2px_0px_#000] text-xl">⚠️</span>
-                    <div>
-                        <h2 class="font-heading font-black text-xl text-black">
-                            Verifikasi Manual & Resolusi Duplikasi NIS
-                        </h2>
-                        <p class="text-xs font-semibold text-slate-600">
-                            Sistem pendeteksi inkonsistensi nomor induk lokal (NIS) antara API SIS-EMIS dengan data madrasah.
-                        </p>
-                    </div>
-                </div>
+    @if($errors->has('nis') || $errors->has('notes'))
+        <div class="bg-[#FFE3E3] border-2 border-black p-4 shadow-[4px_4px_0px_#000] text-xs font-bold text-red-900 space-y-1" role="alert">
+            <div class="font-black uppercase">Gagal Menyimpan NIS:</div>
+            @foreach($errors->all() as $error)
+                <div>• {{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
 
-                <!-- Banner Saran & Petunjuk Admin -->
-                <div class="bg-[#FFF9DB] border-2 border-black p-4 text-xs space-y-2 shadow-[2px_2px_0px_#000]">
-                    <div class="font-black text-black flex items-center gap-1.5 uppercase tracking-wide">
-                        <span>💡</span>
-                        <span>Saran & Petunjuk Verifikasi Manual untuk Admin:</span>
-                    </div>
-                    <ul class="list-disc list-inside space-y-1 text-slate-700 font-medium leading-relaxed pl-1">
-                        <li>
-                            <strong class="text-black">Akar Masalah:</strong> Terdapat beberapa siswa di SIS-EMIS yang memiliki nomor <span class="font-bold underline">NIS lokal yang sama persis</span> (kembar), padahal nomor <span class="font-bold text-blue-700">NISN</span> dan <span class="font-bold text-slate-900">NIK</span> mereka 100% berbeda dan unik.
-                        </li>
-                        <li>
-                            <strong class="text-black">Perlakuan Sistem:</strong> Seluruh siswa tetap ditarik 100% lengkap tanpa ada yang tertimpa atau hilang. Siswa kedua/ketiga diberikan <span class="bg-amber-200 px-1 border border-black font-bold">NIS Sementara</span> (berupa nomor NISN unik mereka) agar dapat tersimpan di database.
-                        </li>
-                        <li>
-                            <strong class="text-black">Langkah Tindakan Admin:</strong> Silakan verifikasi nomor NIS resmi melalui <strong>Buku Induk Madrasah</strong> atau cek kesesuaian data di <strong>VervalPD Kemendikbudristek / Portal EMIS Kemenag</strong> menggunakan nomor <span class="font-black text-blue-700">NISN</span> masing-masing siswa di bawah ini.
-                        </li>
-                        <li>
-                            Klik tombol <strong class="bg-[#20C997] px-1.5 py-0.5 border border-black text-black font-black">Verifikasi & Tetapkan NIS</strong> untuk memasukkan nomor NIS resmi yang benar bagi siswa terkait.
-                        </li>
-                    </ul>
+    <!-- Header & Panduan Ringkas -->
+    <div class="bg-white neo-box p-5 border-2 border-black shadow-[4px_4px_0px_#000] space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+                <span class="p-2.5 bg-[#FF6B6B] text-white border-2 border-black shadow-[2px_2px_0px_#000] text-lg shrink-0" aria-hidden="true">⚠️</span>
+                <div>
+                    <h2 class="dup-heading font-heading font-black text-lg sm:text-xl text-black">
+                        Verifikasi Manual & Resolusi Duplikasi NIS
+                    </h2>
+                    <p class="dup-prose text-xs font-semibold text-slate-600 mt-0.5">
+                        Deteksi dan selesaikan nomor induk lokal (NIS) kembar antara API SIS-EMIS dengan buku induk madrasah.
+                    </p>
                 </div>
             </div>
 
             <!-- Tombol Aksi Pindai & Navigasi -->
-            <div class="flex flex-col sm:flex-row lg:flex-col gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <form action="{{ route('admin.students.cek-duplikat.scan') }}" method="POST">
                     @csrf
-                    <button type="submit" 
-                            class="w-full neo-btn bg-[#A5D8FF] hover:bg-[#74c0fc] text-black px-4 py-2.5 text-xs font-heading font-black flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_#000]">
-                        <svg class="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <button type="submit"
+                            class="dup-touch-target neo-btn bg-[#A5D8FF] hover:bg-[#74c0fc] text-black px-3.5 py-2 text-xs font-heading font-black flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_#000]">
+                        <svg class="w-4 h-4 text-black shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
                         <span>Pindai Ulang Konflik NIS</span>
                     </button>
                 </form>
 
-                <a href="{{ route('admin.students.index') }}" 
-                   class="neo-btn bg-white hover:bg-slate-100 text-black px-4 py-2.5 text-xs font-heading font-black flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_#000]">
-                    <svg class="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <a href="{{ route('admin.students.index') }}"
+                   class="dup-touch-target neo-btn bg-white hover:bg-slate-100 text-black px-3.5 py-2 text-xs font-heading font-black flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_#000]">
+                    <svg class="w-4 h-4 text-black shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
                     <span>Kembali ke Data Siswa</span>
@@ -70,8 +187,33 @@
             </div>
         </div>
 
+        <!-- Panduan Verifikasi Manual (Collapsed by default to keep content first) -->
+        <details class="bg-[#FFF9DB] border-2 border-black shadow-[2px_2px_0px_#000] text-xs group">
+            <summary class="px-4 py-2.5 font-black text-black cursor-pointer select-none flex items-center justify-between gap-2 list-none">
+                <span class="flex items-center gap-2">
+                    <span aria-hidden="true">💡</span>
+                    <span>Panduan Verifikasi Manual &amp; Cara Kerja Resolusi NIS</span>
+                </span>
+                <span class="text-[11px] font-bold text-slate-600 group-open:hidden">Lihat petunjuk ▾</span>
+                <span class="text-[11px] font-bold text-slate-600 hidden group-open:inline">Tutup ▴</span>
+            </summary>
+            <div class="px-4 pb-3.5 pt-2 border-t-2 border-black">
+                <ul class="dup-prose list-disc list-inside space-y-1 text-slate-700 font-medium leading-relaxed">
+                    <li>
+                        <strong class="text-black">Akar Masalah:</strong> Beberapa siswa di SIS-EMIS memiliki <span class="font-bold underline">NIS lokal kembar</span>, padahal <span class="font-bold text-blue-700">NISN</span> dan <span class="font-bold text-slate-900">NIK</span> mereka unik.
+                    </li>
+                    <li>
+                        <strong class="text-black">Perlakuan Sistem:</strong> Siswa kedua/ketiga diberi <span class="bg-amber-200 px-1 border border-black font-bold">NIS Sementara</span> (berupa NISN) agar seluruh profil tetap tersimpan tanpa tertimpa.
+                    </li>
+                    <li>
+                        <strong class="text-black">Langkah Admin:</strong> Cek nomor NIS resmi di <strong>Buku Induk Madrasah</strong> atau <strong>VervalPD / EMIS</strong> memakai <span class="font-black text-blue-700">NISN</span>, lalu klik <strong class="bg-[#20C997] px-1.5 py-0.5 border border-black text-black font-black">Verifikasi &amp; Ganti NIS</strong>.
+                    </li>
+                </ul>
+            </div>
+        </details>
+
         <!-- Kartu Statistik -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             <div class="bg-[#FFF9DB] border-2 border-black p-4 shadow-[3px_3px_0px_#000]">
                 <div class="text-[10px] font-black uppercase text-slate-700 tracking-wider">Kelompok Nomor Kembar</div>
                 <div class="text-2xl font-black font-heading text-black mt-1">{{ $stats['total_cases'] }}</div>
@@ -204,20 +346,20 @@
                     </div>
 
                     <!-- Tabel Perbandingan Siswa dalam Kelompok -->
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
+                    <div class="dup-table-wrapper" tabindex="0" role="region" aria-label="Daftar siswa konflik NIS {{ $dupNis }}">
+                        <table class="dup-table text-left text-xs">
                             <thead>
-                                <tr class="bg-slate-100 border-b-2 border-black font-heading font-black uppercase text-[10px] tracking-wider text-black">
-                                    <th class="p-3 border-r-2 border-black">Profil Siswa</th>
-                                    <th class="p-3 border-r-2 border-black">Kelas / Rombel</th>
-                                    <th class="p-3 border-r-2 border-black">NIS Saat Ini di Absensi</th>
-                                    <th class="p-3 border-r-2 border-black">NISN (Unik Nasional)</th>
-                                    <th class="p-3 border-r-2 border-black">NIK</th>
-                                    <th class="p-3 border-r-2 border-black">Status & Catatan</th>
+                                <tr class="bg-slate-100 font-heading font-black uppercase text-[10px] tracking-wider text-black">
+                                    <th class="p-3">Profil Siswa</th>
+                                    <th class="p-3">Kelas / Rombel</th>
+                                    <th class="p-3">NIS Saat Ini di Absensi</th>
+                                    <th class="p-3">NISN (Unik Nasional)</th>
+                                    <th class="p-3">NIK</th>
+                                    <th class="p-3">Status & Catatan</th>
                                     <th class="p-3 text-center">Aksi Verifikasi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y-2 divide-black">
+                            <tbody>
                                 @foreach($groupItems as $conflict)
                                     @php
                                         $st = $conflict->student;
@@ -226,7 +368,7 @@
                                     @endphp
                                     <tr class="hover:bg-amber-50/50 transition-colors {{ $isResolved ? 'bg-green-50/20' : '' }}">
                                         <!-- Profil Siswa -->
-                                        <td class="p-3 border-r-2 border-black font-semibold">
+                                        <td class="p-3 font-semibold">
                                             @if($st)
                                                 <div class="flex items-center gap-2.5">
                                                     <div class="w-8 h-8 rounded-full border border-black bg-white flex items-center justify-center font-heading font-black text-xs shrink-0 shadow-[1px_1px_0px_#000]">
@@ -237,7 +379,7 @@
                                                             {{ $st->user->name ?? '-' }}
                                                         </div>
                                                         <div class="text-[10px] text-slate-500 font-semibold flex items-center gap-1 mt-0.5">
-                                                            <span>{{ $st->gender == 'L' ? '👦 Laki-laki' : '👧 Perempuan' }}</span>
+                                                            <span>{{ $st->gender == 'L' ? 'Laki-laki' : 'Perempuan' }}</span>
                                                             @if($st->birth_date)
                                                                 <span>• {{ \Carbon\Carbon::parse($st->birth_date)->format('d/m/Y') }}</span>
                                                             @endif
@@ -250,25 +392,25 @@
                                         </td>
 
                                         <!-- Kelas / Rombel -->
-                                        <td class="p-3 border-r-2 border-black font-bold">
+                                        <td class="p-3 font-bold">
                                             <span class="px-2 py-0.5 bg-[#FFF9DB] border border-black shadow-[1px_1px_0px_#000] text-[11px]">
                                                 {{ $st->schoolClass->name ?? '-' }}
                                             </span>
                                         </td>
 
                                         <!-- NIS Saat Ini di Database -->
-                                        <td class="p-3 border-r-2 border-black font-mono">
+                                        <td class="p-3 font-mono">
                                             @if($st)
                                                 <div class="font-black text-black">
                                                     {{ $st->nis }}
                                                 </div>
                                                 @if($isTempNis)
                                                     <span class="inline-block mt-1 px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-800 text-[9px] font-bold rounded">
-                                                        ⚡ NIS Sementara (dari NISN)
+                                                        NIS Sementara (dari NISN)
                                                     </span>
                                                 @else
                                                     <span class="inline-block mt-1 px-1.5 py-0.5 bg-blue-100 text-blue-900 border border-blue-800 text-[9px] font-bold rounded">
-                                                        📌 NIS Asli SIS-EMIS
+                                                        NIS Asli SIS-EMIS
                                                     </span>
                                                 @endif
                                             @else
@@ -277,15 +419,20 @@
                                         </td>
 
                                         <!-- NISN (Unik) -->
-                                        <td class="p-3 border-r-2 border-black font-mono font-bold text-blue-800">
-                                            <div class="flex items-center gap-1.5">
+                                        <td class="p-3 font-mono font-bold text-blue-800">
+                                            <div class="flex items-center justify-end sm:justify-start gap-1.5">
                                                 <span>{{ $st->nisn ?? ($conflict->nisn ?? '-') }}</span>
                                                 @if($st && filled($st->nisn))
-                                                    <button type="button" 
-                                                            onclick="copyText('{{ $st->nisn }}', 'NISN')"
-                                                            class="text-slate-400 hover:text-black p-0.5 cursor-pointer"
+                                                    <button type="button"
+                                                            data-copy-text="{{ $st->nisn }}"
+                                                            data-copy-label="NISN"
+                                                            onclick="copyFromButton(this)"
+                                                            aria-label="Salin NISN {{ $st->nisn }}"
+                                                            class="dup-touch-target inline-flex items-center justify-center p-1.5 text-slate-500 hover:text-black hover:bg-slate-100 rounded border border-transparent hover:border-black cursor-pointer"
                                                             title="Salin NISN untuk dicek di VervalPD">
-                                                        📋
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                        </svg>
                                                     </button>
                                                 @endif
                                             </div>
@@ -295,12 +442,12 @@
                                         </td>
 
                                         <!-- NIK -->
-                                        <td class="p-3 border-r-2 border-black font-mono text-slate-700">
+                                        <td class="p-3 font-mono text-slate-700">
                                             {{ $st->nik ?? ($conflict->nik ?? '-') }}
                                         </td>
 
                                         <!-- Status & Catatan -->
-                                        <td class="p-3 border-r-2 border-black">
+                                        <td class="p-3">
                                             @if($isResolved)
                                                 <span class="inline-block px-2 py-0.5 bg-[#D3F9D8] text-green-900 border border-black font-black text-[10px] shadow-[1px_1px_0px_#000]">
                                                     ✓ Terverifikasi
@@ -326,10 +473,16 @@
                                         <!-- Aksi -->
                                         <td class="p-3 text-center">
                                             @if($st)
-                                                <button type="button" 
-                                                        onclick="openResolveModal('{{ $conflict->id }}', '{{ addslashes($st->user->name) }}', '{{ $st->nisn }}', '{{ $st->nis }}', '{{ $conflict->duplicate_nis }}')"
-                                                        class="neo-btn bg-[#20C997] hover:bg-[#12b886] text-black px-3 py-1.5 text-xs font-heading font-black shadow-[2px_2px_0px_#000] cursor-pointer inline-flex items-center gap-1.5">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <button type="button"
+                                                        data-resolve-url="{{ route('admin.students.cek-duplikat.resolve', $conflict) }}"
+                                                        data-student-name="{{ $st->user->name ?? '-' }}"
+                                                        data-nisn="{{ $st->nisn ?? ($conflict->nisn ?? '-') }}"
+                                                        data-current-nis="{{ $st->nis }}"
+                                                        data-duplicate-nis="{{ $conflict->duplicate_nis }}"
+                                                        data-notes="{{ $isResolved ? ($conflict->resolution_notes ?? '') : '' }}"
+                                                        onclick="openResolveModalFromButton(this)"
+                                                        class="dup-touch-target neo-btn bg-[#20C997] hover:bg-[#12b886] text-black px-3 py-2 text-xs font-heading font-black shadow-[2px_2px_0px_#000] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                                     </svg>
                                                     <span>{{ $isResolved ? 'Ubah NIS' : 'Verifikasi & Ganti NIS' }}</span>
@@ -338,7 +491,7 @@
                                                 <form action="{{ route('admin.students.cek-duplikat.destroy', $conflict->id) }}" method="POST" onsubmit="return confirm('Hapus riwayat konflik ini?')">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="text-red-600 hover:underline text-[10px] font-bold">
+                                                    <button type="submit" class="dup-touch-target text-red-600 hover:underline text-xs font-bold px-2 py-1 cursor-pointer">
                                                         Hapus Log
                                                     </button>
                                                 </form>
@@ -360,115 +513,122 @@
     @endif
 </div>
 
-<!-- Modal Verifikasi & Ganti NIS -->
-<div id="resolveConflictModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 hidden p-4">
-    <div class="bg-white neo-box border-4 border-black shadow-[8px_8px_0px_#000] w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <!-- Header Modal -->
-        <div class="bg-[#FFD43B] p-4 border-b-2 border-black flex items-center justify-between">
-            <h3 class="font-heading font-black text-base text-black flex items-center gap-2">
-                <span>📝</span> Verifikasi & Tetapkan NIS Siswa
-            </h3>
-            <button type="button" onclick="closeResolveModal()" class="text-black hover:bg-black hover:text-white p-1 font-black text-base border border-black shadow-[1px_1px_0px_#000] leading-none">
-                ✕
-            </button>
+<!-- Modal Native Dialog: Verifikasi & Ganti NIS -->
+<dialog id="resolveConflictDialog" closedby="any" aria-labelledby="resolveDialogTitle" class="m-auto bg-white neo-box border-4 border-black shadow-[8px_8px_0px_#000] w-[92vw] max-w-lg p-0 overflow-hidden">
+    <div class="bg-[#FFD43B] p-4 border-b-2 border-black flex items-center justify-between">
+        <h3 id="resolveDialogTitle" class="font-heading font-black text-base text-black flex items-center gap-2">
+            <span aria-hidden="true">📝</span> Verifikasi &amp; Tetapkan NIS Siswa
+        </h3>
+        <button type="button" onclick="closeResolveModal()" aria-label="Tutup dialog" class="dup-touch-target text-black hover:bg-black hover:text-white px-2 py-1 font-black text-base border border-black shadow-[1px_1px_0px_#000] leading-none cursor-pointer">
+            ✕
+        </button>
+    </div>
+
+    <form id="resolveForm" method="POST" action="">
+        @csrf
+        @method('PUT')
+
+        <div class="p-5 space-y-4 text-xs">
+            <div class="bg-[#FFF9DB] border-2 border-black p-3 space-y-1.5 shadow-[2px_2px_0px_#000]">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-slate-600 font-bold">Nama Siswa:</span>
+                    <span id="modalStudentName" class="font-black text-black text-sm text-right">-</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-slate-600 font-bold">NISN Siswa:</span>
+                    <span id="modalStudentNisn" class="font-mono font-bold text-blue-900 bg-blue-50 px-1.5 py-0.5 border border-blue-800">-</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-slate-600 font-bold">Nomor Duplikat Asal:</span>
+                    <span id="modalDuplicateNis" class="font-mono text-red-900 font-bold">-</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-slate-600 font-bold">NIS Saat Ini:</span>
+                    <span id="modalCurrentNis" class="font-mono text-slate-800 font-bold">-</span>
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <label for="inputNis" class="block font-heading font-black text-black uppercase tracking-wider text-[11px]">
+                    Nomor NIS Resmi Baru <span class="text-red-500">*</span>
+                </label>
+                <input type="text"
+                       id="inputNis"
+                       name="nis"
+                       required
+                       class="w-full neo-input border-2 border-black p-2.5 font-mono font-black text-sm text-black shadow-[2px_2px_0px_#000] focus:bg-[#FFF9DB]"
+                       placeholder="Contoh: 111118060002240072" />
+                <p class="text-[10px] text-slate-500 font-medium">
+                    Nomor NIS resmi madrasah dari buku induk atau penetapan kepala madrasah. Wajib unik di database.
+                </p>
+            </div>
+
+            <div class="space-y-1">
+                <label for="inputNotes" class="block font-heading font-black text-black uppercase tracking-wider text-[11px]">
+                    Catatan Verifikasi / Referensi Dokumen <span class="text-slate-400 font-normal normal-case">(Opsional)</span>
+                </label>
+                <textarea id="inputNotes"
+                          name="notes"
+                          rows="3"
+                          class="w-full neo-input border-2 border-black p-2.5 text-xs text-black shadow-[2px_2px_0px_#000]"
+                          placeholder="Contoh: Sesuai Buku Induk Siswa Reg. No 072/MIN2/2024 setelah verifikasi NISN di VervalPD."></textarea>
+            </div>
         </div>
 
-        <!-- Form Update NIS -->
-        <form id="resolveForm" method="POST" action="">
-            @csrf
-            @method('PUT')
-            
-            <div class="p-5 space-y-4 text-xs">
-                <!-- Info Siswa -->
-                <div class="bg-[#FFF9DB] border-2 border-black p-3 space-y-1.5 shadow-[2px_2px_0px_#000]">
-                    <div class="flex justify-between items-center">
-                        <span class="text-slate-600 font-bold">Nama Siswa:</span>
-                        <span id="modalStudentName" class="font-black text-black text-sm">-</span>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-slate-600 font-bold">NISN Siswa:</span>
-                        <span id="modalStudentNisn" class="font-mono font-bold text-blue-900 bg-blue-50 px-1.5 py-0.5 border border-blue-800">-</span>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-slate-600 font-bold">Nomor Duplikat Asal:</span>
-                        <span id="modalDuplicateNis" class="font-mono text-red-900 font-bold">-</span>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-slate-600 font-bold">NIS Saat Ini:</span>
-                        <span id="modalCurrentNis" class="font-mono text-slate-800 font-bold">-</span>
-                    </div>
-                </div>
-
-                <!-- Input NIS Baru -->
-                <div class="space-y-1">
-                    <label for="inputNis" class="block font-heading font-black text-black uppercase tracking-wider text-[11px]">
-                        Nomor NIS Resmi Baru <span class="text-red-500">*</span>
-                    </label>
-                    <input type="text" 
-                           id="inputNis" 
-                           name="nis" 
-                           required 
-                           class="w-full neo-input border-2 border-black p-2.5 font-mono font-black text-sm text-black shadow-[2px_2px_0px_#000] focus:bg-[#FFF9DB]" 
-                           placeholder="Contoh: 111118060002240072" />
-                    <p class="text-[10px] text-slate-500 font-medium">
-                        Nomor NIS resmi madrasah dari buku induk atau penetapan kepala madrasah. Wajib unik di database.
-                    </p>
-                </div>
-
-                <!-- Input Catatan Verifikasi -->
-                <div class="space-y-1">
-                    <label for="inputNotes" class="block font-heading font-black text-black uppercase tracking-wider text-[11px]">
-                        Catatan Verifikasi / Referensi Dokumen <span class="text-slate-400 font-normal normal-case">(Opsional)</span>
-                    </label>
-                    <textarea id="inputNotes" 
-                              name="notes" 
-                              rows="3" 
-                              class="w-full neo-input border-2 border-black p-2.5 text-xs text-black shadow-[2px_2px_0px_#000]" 
-                              placeholder="Contoh: Sesuai Buku Induk Siswa Reg. No 072/MIN2/2024 setelah verifikasi NISN di VervalPD."></textarea>
-                </div>
-            </div>
-
-            <!-- Footer Modal -->
-            <div class="bg-slate-100 p-4 border-t-2 border-black flex items-center justify-end gap-2">
-                <button type="button" 
-                        onclick="closeResolveModal()" 
-                        class="neo-btn bg-white hover:bg-slate-200 text-black px-4 py-2 text-xs font-heading font-black border-2 border-black shadow-[2px_2px_0px_#000]">
-                    Batal
-                </button>
-                <button type="submit" 
-                        class="neo-btn bg-[#20C997] hover:bg-[#12b886] text-black px-5 py-2 text-xs font-heading font-black border-2 border-black shadow-[2px_2px_0px_#000]">
-                    ✓ Simpan & Selesaikan Konflik
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
+        <div class="bg-slate-100 p-4 border-t-2 border-black flex items-center justify-end gap-2">
+            <button type="button"
+                    onclick="closeResolveModal()"
+                    class="dup-touch-target neo-btn bg-white hover:bg-slate-200 text-black px-4 py-2 text-xs font-heading font-black border-2 border-black shadow-[2px_2px_0px_#000] cursor-pointer">
+                Batal
+            </button>
+            <button type="submit"
+                    class="dup-touch-target neo-btn bg-[#20C997] hover:bg-[#12b886] text-black px-5 py-2 text-xs font-heading font-black border-2 border-black shadow-[2px_2px_0px_#000] cursor-pointer">
+                ✓ Simpan &amp; Selesaikan Konflik
+            </button>
+        </div>
+    </form>
+</dialog>
 
 @push('scripts')
 <script>
-    function openResolveModal(conflictId, studentName, nisn, currentNis, duplicateNis) {
-        document.getElementById('modalStudentName').textContent = studentName || '-';
-        document.getElementById('modalStudentNisn').textContent = nisn || '-';
-        document.getElementById('modalDuplicateNis').textContent = duplicateNis || '-';
-        document.getElementById('modalCurrentNis').textContent = currentNis || '-';
-        
-        // Default saran nomor NIS: jika NIS saat ini berbeda dari duplicate NIS (misal NISN), biarkan atau sarankan
+    function openResolveModalFromButton(btn) {
+        const d = btn.dataset;
+        document.getElementById('modalStudentName').textContent = d.studentName || '-';
+        document.getElementById('modalStudentNisn').textContent = d.nisn || '-';
+        document.getElementById('modalDuplicateNis').textContent = d.duplicateNis || '-';
+        document.getElementById('modalCurrentNis').textContent = d.currentNis || '-';
+
         const inputNis = document.getElementById('inputNis');
-        inputNis.value = currentNis || duplicateNis || '';
-        
-        // Action route
+        inputNis.value = d.currentNis || d.duplicateNis || '';
+
+        const inputNotes = document.getElementById('inputNotes');
+        if (inputNotes) {
+            inputNotes.value = d.notes || '';
+        }
+
         const form = document.getElementById('resolveForm');
-        form.action = `/admin/students/cek-duplikat/${conflictId}/resolve`;
-        
-        document.getElementById('resolveConflictModal').classList.remove('hidden');
-        setTimeout(() => inputNis.focus(), 100);
+        form.action = d.resolveUrl || '';
+
+        const dialog = document.getElementById('resolveConflictDialog');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+        setTimeout(() => inputNis.focus(), 60);
     }
 
     function closeResolveModal() {
-        document.getElementById('resolveConflictModal').classList.add('hidden');
+        const dialog = document.getElementById('resolveConflictDialog');
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+    }
+
+    function copyFromButton(btn) {
+        copyText(btn.dataset.copyText || '', btn.dataset.copyLabel || 'Teks');
     }
 
     function copyText(text, label) {
+        if (!text) return;
         navigator.clipboard.writeText(text).then(() => {
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
@@ -479,18 +639,28 @@
                     showConfirmButton: false,
                     timer: 2000
                 });
-            } else {
-                alert(`${label} ${text} disalin!`);
             }
         });
     }
 
-    // Tutup modal jika klik di luar box
-    document.getElementById('resolveConflictModal')?.addEventListener('click', function(e) {
-        if (e.target === this) {
-            closeResolveModal();
+    (function () {
+        const dialog = document.getElementById('resolveConflictDialog');
+        if (dialog && !('closedBy' in HTMLDialogElement.prototype)) {
+            dialog.addEventListener('click', (event) => {
+                if (event.target !== dialog) return;
+                const rect = dialog.getBoundingClientRect();
+                const isInside = (
+                    rect.top <= event.clientY &&
+                    event.clientY <= rect.top + rect.height &&
+                    rect.left <= event.clientX &&
+                    event.clientX <= rect.left + rect.width
+                );
+                if (!isInside) {
+                    dialog.close();
+                }
+            });
         }
-    });
+    })();
 </script>
 @endpush
 @endsection

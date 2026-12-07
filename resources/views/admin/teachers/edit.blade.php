@@ -71,6 +71,7 @@
     <form action="{{ route('admin.teachers.update', $teacher) }}"
           method="POST"
           enctype="multipart/form-data"
+          autocomplete="off"
           class="space-y-6">
         @csrf
         @method('PUT')
@@ -152,6 +153,10 @@
                                    id="email"
                                    name="email"
                                    value="{{ old('email', $teacher->user?->email) }}"
+                                   autocomplete="off"
+                                   readonly
+                                   onfocus="this.removeAttribute('readonly')"
+                                   onpointerdown="this.removeAttribute('readonly')"
                                    placeholder="email@domain.com (kosongkan untuk hapus)"
                                    class="w-full rounded-lg border-2 border-black bg-white px-3.5 py-2 text-sm font-semibold text-black placeholder:font-normal placeholder:text-slate-400 shadow-[2px_2px_0px_0px_#000] transition-all focus:bg-[#FFFDF0] focus:shadow-[3px_3px_0px_0px_#000] focus:outline-none">
                             @error('email')
@@ -167,6 +172,10 @@
                                 <input type="password"
                                        id="password"
                                        name="password"
+                                       autocomplete="new-password"
+                                       readonly
+                                       onfocus="this.removeAttribute('readonly')"
+                                       onpointerdown="this.removeAttribute('readonly')"
                                        placeholder="Biarkan kosong jika tidak diubah"
                                        class="w-full rounded-lg border-2 border-black bg-white py-2 pl-3.5 pr-10 font-mono text-sm font-semibold text-black placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 shadow-[2px_2px_0px_0px_#000] transition-all focus:bg-[#FFFDF0] focus:shadow-[3px_3px_0px_0px_#000] focus:outline-none">
                                 <button type="button"

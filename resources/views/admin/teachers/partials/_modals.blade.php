@@ -247,6 +247,7 @@
                             <input type="password"
                                    id="create_password"
                                    name="password"
+                                   autocomplete="new-password"
                                    placeholder="Default: password"
                                    class="w-full rounded-lg border-2 border-black bg-white py-2 pl-3.5 pr-10 font-mono text-sm font-semibold text-black placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 shadow-[2px_2px_0px_0px_#000] transition-all focus:bg-[#FFFDF0] focus:shadow-[3px_3px_0px_0px_#000] focus:outline-none">
                             <button type="button"
@@ -398,6 +399,15 @@
                                 <span>🎯</span>
                                 <span>Terapkan ke Rombel</span>
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- Banner Info Auto-Select 5 Mapel Wajib Wali Kelas MI -->
+                    <div id="assignment_mi_auto_notice" class="hidden rounded-xl border-2 border-black bg-[#FFF9DB] p-3 text-xs font-semibold text-amber-950 shadow-[2px_2px_0px_0px_#000] flex items-start gap-2.5">
+                        <span class="text-base leading-none shrink-0">✨</span>
+                        <div>
+                            <span class="font-black text-black">Draft Otomatis Wali Kelas Tingkat MI:</span>
+                            5 mata pelajaran pokok (Bahasa Indonesia, IPAS, Matematika, Pendidikan Pancasila, Seni dan Budaya) beserta rombel perwalian telah dicentang otomatis karena guru belum memiliki penugasan. Klik <strong>Simpan Penugasan</strong> untuk menyimpan.
                         </div>
                     </div>
 

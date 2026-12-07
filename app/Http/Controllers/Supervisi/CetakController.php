@@ -24,7 +24,7 @@ class CetakController extends Controller
         $this->guard->ensureCanViewJadwal($request->user(), $jadwal);
 
         $isPolos = $request->boolean('polos');
-        $payload = $this->printService->buildJadwalPrintPayload($jadwal, $isPolos);
+        $payload = $this->printService->buildJadwalPrintPayload($jadwal, $isPolos, $type);
         $payload['type'] = $type;
 
         $viewName = match ($type) {
