@@ -377,8 +377,7 @@ class SupervisiScoringService
         $activeJenisList = SupervisiJenisPenilaian::with('aspekPenilaians')
             ->active()
             ->where('kategori_supervisi', '!=', SupervisiJenisPenilaian::KATEGORI_KMA_6334)
-            ->orderByRaw("CASE kategori_supervisi WHEN 'perangkat_ajar' THEN 1 WHEN 'reguler' THEN 2 ELSE 3 END")
-            ->orderBy('id')
+            ->orderedCanonical()
             ->get();
 
         $allResults = SupervisiHasil::query()
@@ -398,79 +397,15 @@ class SupervisiScoringService
             ->orderByDesc('supervisi_jadwal.id')
             ->get();
 
-        $latestByJenis = [];
+        $latestByJenis = collect();
         foreach ($allResults as $hasil) {
             $jid = (int) $hasil->jenis_penilaian_id;
-            if (! isset($latestByJenis[$jid]) && $hasil->detailHasils->isNotEmpty()) {
-                $latestByJenis[$jid] = $hasil;
+            if (! $latestByJenis->has($jid) && $hasil->detailHasils->isNotEmpty()) {
+                $latestByJenis->put($jid, $hasil);
             }
         }
 
-        $doneCount = 0;
-        $partialCount = 0;
-        $grandSkor = 0;
-        $grandMax = 0;
-
-        $forms = $activeJenisList->values()->map(function (SupervisiJenisPenilaian $jenis, int $idx) use (
-            $latestByJenis,
-            &$doneCount,
-            &$partialCount,
-            &$grandSkor,
-            &$grandMax
-        ): array {
-            /** @var SupervisiHasil|null $hasil */
-            $hasil = $latestByJenis[(int) $jenis->id] ?? null;
-            $requiredCount = $jenis->aspekPenilaians->count();
-            $filledCount = $hasil ? $hasil->detailHasils->count() : 0;
-
-            $formMax = (int) $jenis->aspekPenilaians->sum(
-                fn (SupervisiAspekPenilaian $aspek): int => $this->aspectMaxScore($aspek, $jenis)
-            );
-            $formSkor = $hasil ? (int) $hasil->total_skor : 0;
-            $formNilai = $formMax > 0 && $hasil ? round(($formSkor / $formMax) * 100, 2) : 0.0;
-
-            if (! $hasil || $filledCount === 0) {
-                $state = 'empty';
-                $icon = '✕';
-                $statusLabel = 'Belum Dinilai';
-                $badgeClass = 'bg-rose-200 text-rose-950 border-black';
-            } elseif ($requiredCount > 0 && $filledCount < $requiredCount) {
-                $state = 'partial';
-                $icon = '⏳';
-                $statusLabel = "Sebagian ({$filledCount}/{$requiredCount})";
-                $badgeClass = 'bg-[#FFD43B] text-black border-black';
-                $partialCount++;
-            } else {
-                $state = 'done';
-                $icon = '✓';
-                $statusLabel = 'Lengkap';
-                $badgeClass = 'bg-emerald-200 text-emerald-950 border-black';
-                $doneCount++;
-            }
-
-            $grandSkor += $formSkor;
-            $grandMax += $formMax;
-
-            return [
-                'nomor' => $idx + 1,
-                'jenis' => $jenis,
-                'hasil' => $hasil,
-                'jadwal' => $hasil?->jadwal,
-                'details_by_aspek' => $hasil ? $hasil->detailHasils->keyBy('aspek_id') : collect(),
-                'state' => $state,
-                'icon' => $icon,
-                'status_label' => $statusLabel,
-                'badge_class' => $badgeClass,
-                'filled_count' => $filledCount,
-                'required_count' => $requiredCount,
-                'total_skor' => $formSkor,
-                'skor_maksimal' => $formMax,
-                'nilai_akhir' => $formNilai,
-                'ketercapaian' => $hasil ? $this->predikat($formNilai) : '-',
-            ];
-        });
-
-        $nilaiAkhir = $grandMax > 0 ? round(($grandSkor / $grandMax) * 100, 2) : 0.0;
+        $summary = $this->buildOrderedInstrumentSummary($activeJenisList, $latestByJenis);
         $periodLabel = $scope === 'tahun'
             ? "Tahun Pelajaran {$referenceYear->name} (Semester Ganjil & Genap)"
             : "Tahun Ajaran {$referenceYear->name} — Semester ".ucfirst((string) $referenceYear->semester);
@@ -480,14 +415,135 @@ class SupervisiScoringService
             'referenceYear' => $referenceYear,
             'scope' => $scope,
             'periodLabel' => $periodLabel,
+            ...$summary,
+        ];
+    }
+
+    /**
+     * Susun koleksi baris instrumen terstandar beserta ringkasan agregatnya.
+     *
+     * @param  Collection<int, SupervisiJenisPenilaian>  $jenisList
+     * @param  Collection<int, SupervisiHasil>  $hasilsByJenis
+     * @return array{
+     *     forms: Collection<int, array<string, mixed>>,
+     *     doneCount: int,
+     *     partialCount: int,
+     *     totalForms: int,
+     *     totalSkor: int,
+     *     skorMaksimal: int,
+     *     nilaiAkhir: float,
+     *     ketercapaian: string
+     * }
+     */
+    public function buildOrderedInstrumentSummary(
+        Collection $jenisList,
+        Collection $hasilsByJenis,
+        ?SupervisiJadwal $fallbackJadwal = null
+    ): array {
+        $doneCount = 0;
+        $partialCount = 0;
+        $grandSkor = 0;
+        $grandMax = 0;
+
+        $forms = $jenisList->values()->map(function (SupervisiJenisPenilaian $jenis, int $idx) use (
+            $hasilsByJenis,
+            $fallbackJadwal,
+            &$doneCount,
+            &$partialCount,
+            &$grandSkor,
+            &$grandMax
+        ): array {
+            /** @var SupervisiHasil|null $hasil */
+            $hasil = $hasilsByJenis->get((int) $jenis->id);
+            $row = $this->formatFormRow($jenis, $hasil, $idx + 1, $fallbackJadwal);
+
+            if ($row['state'] === 'done') {
+                $doneCount++;
+            } elseif ($row['state'] === 'partial') {
+                $partialCount++;
+            }
+
+            $grandSkor += (int) $row['total_skor'];
+            $grandMax += (int) $row['skor_maksimal'];
+
+            return $row;
+        });
+
+        $nilaiAkhir = $grandMax > 0 ? round(($grandSkor / $grandMax) * 100, 2) : 0.0;
+
+        return [
             'forms' => $forms,
             'doneCount' => $doneCount,
             'partialCount' => $partialCount,
-            'totalForms' => $activeJenisList->count(),
+            'totalForms' => $jenisList->count(),
             'totalSkor' => $grandSkor,
             'skorMaksimal' => $grandMax,
             'nilaiAkhir' => $nilaiAkhir,
             'ketercapaian' => $grandMax > 0 && ($doneCount > 0 || $partialCount > 0) ? $this->predikat($nilaiAkhir) : 'Belum Dinilai',
+        ];
+    }
+
+    /**
+     * Format satu baris data form penilaian untuk Hub, Portofolio Guru, dan Cetak PDF.
+     *
+     * @return array<string, mixed>
+     */
+    public function formatFormRow(
+        SupervisiJenisPenilaian $jenis,
+        ?SupervisiHasil $hasil,
+        int $nomor,
+        ?SupervisiJadwal $fallbackJadwal = null
+    ): array {
+        $requiredCount = $jenis->aspekPenilaians->count();
+        $filledCount = $hasil ? $hasil->detailHasils->count() : 0;
+
+        $formMax = (int) $jenis->aspekPenilaians->sum(
+            fn (SupervisiAspekPenilaian $aspek): int => $this->aspectMaxScore($aspek, $jenis)
+        );
+        if ($formMax === 0 && $hasil) {
+            $formMax = (int) $hasil->skor_maksimal;
+        }
+
+        $formSkor = $hasil ? (int) $hasil->total_skor : 0;
+        $formNilai = $formMax > 0 && $hasil ? round(($formSkor / $formMax) * 100, 2) : 0.0;
+
+        if (! $hasil || $filledCount === 0) {
+            $state = 'empty';
+            $icon = '✕';
+            $statusLabel = 'Belum Dinilai';
+            $badgeClass = 'bg-rose-200 text-rose-950 border-black';
+        } elseif ($requiredCount > 0 && $filledCount < $requiredCount) {
+            $state = 'partial';
+            $icon = '⏳';
+            $statusLabel = "Sebagian ({$filledCount}/{$requiredCount})";
+            $badgeClass = 'bg-[#FFD43B] text-black border-black';
+        } else {
+            $state = 'done';
+            $icon = '✓';
+            $statusLabel = 'Lengkap';
+            $badgeClass = 'bg-emerald-200 text-emerald-950 border-black';
+        }
+
+        $jadwal = $hasil?->relationLoaded('jadwal') ? ($hasil->jadwal ?? $fallbackJadwal) : $fallbackJadwal;
+
+        return [
+            'nomor' => $nomor,
+            'group_key' => $jenis->groupKey(),
+            'group_title' => $jenis->groupLabel(),
+            'jenis' => $jenis,
+            'hasil' => $hasil,
+            'jadwal' => $jadwal,
+            'details_by_aspek' => $hasil ? $hasil->detailHasils->keyBy('aspek_id') : collect(),
+            'state' => $state,
+            'icon' => $icon,
+            'status_label' => $statusLabel,
+            'badge_class' => $badgeClass,
+            'filled_count' => $filledCount,
+            'required_count' => $requiredCount,
+            'total_skor' => $formSkor,
+            'skor_maksimal' => $formMax,
+            'nilai_akhir' => $formNilai,
+            'ketercapaian' => $hasil && $filledCount > 0 ? $this->predikat($formNilai) : '-',
         ];
     }
 

@@ -143,7 +143,7 @@
                     @endif
                 </td>
                 <td style="width: 50%; text-align: center; vertical-align: top;">
-                    {{ $kotaMadrasah }}, {{ $tglPenetapan }}<br>
+                    {{ $kotaMadrasah }}, <span class="js-print-date" data-date="{{ ($program->tanggal_penetapan ?? now())->format('Y-m-d') }}">{{ $tglPenetapan }}</span><br>
                     <strong>Kepala Madrasah</strong>
                     <div style="height: 55px;"></div>
                     <div style="font-weight: bold; text-decoration: underline;">{{ $namaKepala }}</div>

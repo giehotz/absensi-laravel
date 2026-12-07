@@ -51,39 +51,18 @@
         </tr>
     </table>
 
-    <div style="background-color: #EAEAEA; padding: 5px 10px; font-weight: bold; font-size: 10pt; border-left: 4px solid #0b5ed7; margin-bottom: 8px;">
-        Rekapitulasi Ketuntasan &amp; Nilai Seluruh 14 Form Penilaian
+    <div style="background-color: #EAEAEA; padding: 5px 10px; font-weight: bold; font-size: 10pt; border-left: 4px solid #0b5ed7; margin-bottom: 8px; page-break-after: avoid; break-after: avoid;">
+        Rekapitulasi Ketuntasan &amp; Nilai Seluruh {{ $totalForms }} Form Penilaian
     </div>
 
-    <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-bottom: 12px;">
-        <thead>
-            <tr style="background: #f8fafc;">
-                <th style="border: 1px solid #000; padding: 4px; width: 28px; text-align: center;">No</th>
-                <th style="border: 1px solid #000; padding: 4px; text-align: left;">Kode &amp; Nama Form Penilaian</th>
-                <th style="border: 1px solid #000; padding: 4px; width: 95px; text-align: center;">Status</th>
-                <th style="border: 1px solid #000; padding: 4px; width: 70px; text-align: center;">Tgl Nilai</th>
-                <th style="border: 1px solid #000; padding: 4px; width: 65px; text-align: center;">Skor</th>
-                <th style="border: 1px solid #000; padding: 4px; width: 65px; text-align: center;">Nilai (%)</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($forms as $f)
-                <tr>
-                    <td style="border: 1px solid #000; padding: 4px; text-align: center;">{{ $f['nomor'] }}</td>
-                    <td style="border: 1px solid #000; padding: 4px;"><strong>{{ $f['jenis']->kode }}</strong> — {{ $f['jenis']->nama }}</td>
-                    <td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">{{ $f['icon'] }} {{ $f['status_label'] }}</td>
-                    <td style="border: 1px solid #000; padding: 4px; text-align: center;">{{ $f['jadwal']?->tanggal?->format('d/m/Y') ?? '-' }}</td>
-                    <td style="border: 1px solid #000; padding: 4px; text-align: center;">{{ $f['total_skor'] }}/{{ $f['skor_maksimal'] }}</td>
-                    <td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">{{ number_format((float) $f['nilai_akhir'], 2) }}%</td>
-                </tr>
-            @endforeach
-            <tr style="background: #f1f5f9; font-weight: bold;">
-                <td colspan="4" style="border: 1px solid #000; padding: 5px; text-align: center;">TOTAL AKUMULASI {{ $totalForms }} FORM</td>
-                <td style="border: 1px solid #000; padding: 5px; text-align: center;">{{ $totalSkor }}/{{ $skorMaksimal }}</td>
-                <td style="border: 1px solid #000; padding: 5px; text-align: center;">{{ number_format((float) $nilaiAkhir, 2) }}%</td>
-            </tr>
-        </tbody>
-    </table>
+    @include('supervisi.pdf.partials._rekap_forms_table', [
+        'forms' => $forms,
+        'totalForms' => $totalForms,
+        'totalSkor' => $totalSkor,
+        'skorMaksimal' => $skorMaksimal,
+        'nilaiAkhir' => $nilaiAkhir,
+        'totalLabel' => 'TOTAL AKUMULASI ' . $totalForms . ' FORM',
+    ])
 
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; page-break-inside: avoid;">
         <tr>
@@ -109,63 +88,15 @@
         </tr>
     </table>
 
-    <!-- Halaman 2+: Rincian Seluruh Aspek (81 Aspek + Keterangan) -->
+    <!-- Halaman 2+: Rincian Seluruh Aspek (Terkelompok & Terurut Kanonik) -->
     @if($forms->isNotEmpty())
         <div class="page-break"></div>
 
-        @foreach($forms as $f)
-            @php $jenis = $f['jenis']; @endphp
-            <div style="margin-bottom: 12px; page-break-inside: avoid;">
-                <div style="background: #e2e8f0; border: 1px solid #000; padding: 4px 8px; font-size: 9.2pt; font-weight: bold;">
-                    {{ $f['nomor'] }}. [{{ $jenis->kode }}] {{ $jenis->nama }} — {{ $f['total_skor'] }}/{{ $f['skor_maksimal'] }} ({{ number_format((float) $f['nilai_akhir'], 2) }}% · {{ $f['status_label'] }})
-                </div>
-                <table style="width: 100%; border-collapse: collapse; font-size: 8pt;">
-                    <thead>
-                        <tr style="background: #f8fafc;">
-                            <th style="border: 1px solid #000; padding: 3px; width: 24px; text-align: center;">No</th>
-                            <th style="border: 1px solid #000; padding: 3px; text-align: left; width: 44%;">Aspek &amp; Keterangan Indikator</th>
-                            <th style="border: 1px solid #000; padding: 3px; width: 40px; text-align: center;">Skor</th>
-                            <th style="border: 1px solid #000; padding: 3px; text-align: left;">Catatan Penilai</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($jenis->aspekPenilaians as $aspek)
-                            @php $d = $f['details_by_aspek']->get($aspek->id); @endphp
-                            <tr>
-                                <td style="border: 1px solid #000; padding: 3px; text-align: center; vertical-align: top;">{{ $aspek->urutan }}</td>
-                                <td style="border: 1px solid #000; padding: 3px; vertical-align: top;">
-                                    <div style="font-weight: bold;">{{ $aspek->nama_aspek }}</div>
-                                    @if($aspek->fokus_perilaku)
-                                        <div style="font-size: 7.5pt; color: #475569;">{{ $aspek->fokus_perilaku }}</div>
-                                    @endif
-                                </td>
-                                <td style="border: 1px solid #000; padding: 3px; text-align: center; font-weight: bold; vertical-align: top;">
-                                    {{ $d ? $d->skor : '-' }}
-                                </td>
-                                <td style="border: 1px solid #000; padding: 3px; vertical-align: top;">{{ $d?->catatan ?: '-' }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                @if($f['hasil']?->rekomendasi)
-                    <div style="border: 1px solid #000; border-top: none; padding: 4px 6px; font-size: 8pt;">
-                        <strong>Rekomendasi:</strong> {{ $f['hasil']->rekomendasi }}
-                    </div>
-                @endif
-            </div>
-        @endforeach
+        @include('supervisi.pdf.partials._detail_aspek_forms', [
+            'forms' => $forms,
+            'trailingSignatureView' => 'supervisi.pdf.partials._portfolio_signature',
+        ])
+    @else
+        @include('supervisi.pdf.partials._portfolio_signature')
     @endif
-
-    <table style="width: 100%; border-collapse: collapse; margin-top: 16px; page-break-inside: avoid; font-size: 9pt;">
-        <tr>
-            <td style="width: 60%;"></td>
-            <td style="width: 40%; text-align: center;">
-                {{ $kotaMadrasah }}, {{ now()->translatedFormat('d F Y') }}<br>
-                <strong>Kepala Madrasah</strong>
-                <div style="height: 55px;"></div>
-                <div style="font-weight: bold; text-decoration: underline;">{{ $namaKepala }}</div>
-                <div style="font-size: 8pt; color: #475569;">NIP. {{ $nipKepala }}</div>
-            </td>
-        </tr>
-    </table>
 </x-print-preview-layout>

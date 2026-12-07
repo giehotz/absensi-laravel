@@ -28,25 +28,33 @@ class SupervisiPrintService
      *
      * @return array<string, mixed>
      */
-    public function buildJadwalPrintPayload(SupervisiJadwal $jadwal, bool $isPolos = false): array
+    public function buildJadwalPrintPayload(SupervisiJadwal $jadwal, bool $isPolos = false, string $type = 'detail'): array
     {
-        $jadwal->loadMissing([
+        $relations = [
             'academicYear',
             'teacher.user',
             'supervisorTeacher.user',
             'supervisorUser',
             'schoolClass',
             'subject',
-            'indikatorPmm.aspekPenilaians',
-            'praObservasi',
-            'dokumenAjars',
             'hasils.jenisPenilaian',
-            'hasils.detailHasils.aspek',
+            'hasils.detailHasils',
             'fotoBuktis',
-            'tindakLanjut',
-            'coachingTirtas',
             'signatures',
-        ]);
+        ];
+
+        if ($type !== 'detail') {
+            $relations = array_merge($relations, [
+                'indikatorPmm.aspekPenilaians',
+                'praObservasi',
+                'dokumenAjars',
+                'hasils.detailHasils.aspek',
+                'tindakLanjut',
+                'coachingTirtas',
+            ]);
+        }
+
+        $jadwal->loadMissing($relations);
 
         $setting = AttendanceSetting::query()->with('headmasterTeacher.user')->first();
         $signatures = $this->signatureService->getSignaturesByJadwal($jadwal);
@@ -65,13 +73,18 @@ class SupervisiPrintService
             }
         }
 
-        $fokusDipilihIds = $jadwal->praObservasi?->fokus_perilaku_dipilih ?? [];
+        $fokusDipilihIds = $type !== 'detail' ? ($jadwal->praObservasi?->fokus_perilaku_dipilih ?? []) : [];
         $fokusDipilihList = ! empty($fokusDipilihIds)
-            ? SupervisiAspekPenilaian::whereIn('id', $fokusDipilihIds)->orderBy('urutan')->get()
+            ? SupervisiAspekPenilaian::whereIn('id', $fokusDipilihIds)->orderBy('urutan')->orderBy('id')->get()
             : collect();
 
         $summary = $this->scoringService->recalculateJadwalSummary($jadwal);
-        ['komponen' => $ringkasanKomponen, 'summary' => $ringkasanSummary, 'legend' => $kategoriSkorLegend] = $this->buildRingkasanNilai($jadwal);
+        [
+            'komponen' => $ringkasanKomponen,
+            'summary' => $ringkasanSummary,
+            'legend' => $kategoriSkorLegend,
+            'portfolio' => $portfolioSummary,
+        ] = $this->buildRingkasanNilai($jadwal);
 
         return [
             'jadwal' => $jadwal,
@@ -86,7 +99,7 @@ class SupervisiPrintService
             'ringkasanKomponen' => $ringkasanKomponen,
             'ringkasanSummary' => $ringkasanSummary,
             'kategoriSkorLegend' => $kategoriSkorLegend,
-            'tirtaTemplates' => SupervisiCoachingTemplate::forAllStages(),
+            'tirtaTemplates' => $type !== 'detail' ? SupervisiCoachingTemplate::forAllStages() : [],
             'kotaMadrasah' => $setting?->school_district ?: ($setting?->school_city ?: 'Madrasah'),
             'namaKepala' => $setting?->headmasterTeacher?->user?->name
                 ?? $setting?->card_principal_name
@@ -94,6 +107,7 @@ class SupervisiPrintService
             'nipKepala' => $setting?->headmasterTeacher?->nip
                 ?? $setting?->card_principal_nip
                 ?? '-',
+            ...$portfolioSummary,
         ];
     }
 
@@ -103,20 +117,21 @@ class SupervisiPrintService
      * @return array{
      *     komponen: Collection<int, array<string, mixed>>,
      *     summary: array{total_skor: int, skor_maksimal: int, nilai_akhir: float, ketercapaian: string},
-     *     legend: array<int, array{label: string, range: string, bg: string, color: string}>
+     *     legend: array<int, array{label: string, range: string, bg: string, color: string}>,
+     *     portfolio: array<string, mixed>
      * }
      */
     private function buildRingkasanNilai(SupervisiJadwal $jadwal): array
     {
         $masterJenisList = SupervisiJenisPenilaian::with('aspekPenilaians')
             ->active()
-            ->orderByRaw("CASE kategori_supervisi WHEN 'perangkat_ajar' THEN 1 WHEN 'observasi_kelas_pmm' THEN 2 ELSE 3 END")
-            ->orderBy('id')
+            ->orderedCanonical()
             ->get();
 
         if ($jadwal->isKurmer()) {
             $filteredJenis = $masterJenisList->filter(
                 fn (SupervisiJenisPenilaian $jenis): bool => $jenis->kategori_supervisi === SupervisiJenisPenilaian::KATEGORI_PERANGKAT_AJAR
+                    || $jenis->kode === 'REG-ADM'
                     || (int) $jenis->id === (int) $jadwal->indikator_pmm_id
             )->values();
         } else {
@@ -134,35 +149,24 @@ class SupervisiPrintService
             }
         }
 
+        $filteredJenis = $filteredJenis
+            ->sortBy(fn (SupervisiJenisPenilaian $jenis): array => [$jenis->canonicalRank(), (int) $jenis->id])
+            ->values();
+
         $hasilsByJenis = $jadwal->hasils->keyBy('jenis_penilaian_id');
-        $totalSkor = 0;
-        $totalMaksimal = 0;
+        $portfolioSummary = $this->scoringService->buildOrderedInstrumentSummary($filteredJenis, $hasilsByJenis, $jadwal);
 
-        $komponen = $filteredJenis->values()->map(function (SupervisiJenisPenilaian $jenis, int $index) use ($hasilsByJenis, &$totalSkor, &$totalMaksimal): array {
-            $hasil = $hasilsByJenis->get($jenis->id);
-            $skorDiperoleh = $hasil ? (int) $hasil->total_skor : 0;
+        $komponen = $portfolioSummary['forms']->map(fn (array $row): array => [
+            'tahap_no' => $row['nomor'],
+            'label' => 'Tahap '.$row['nomor'].': '.$row['jenis']->nama,
+            'skor' => $row['total_skor'],
+            'skor_maksimal' => $row['skor_maksimal'],
+            'persentase' => $row['nilai_akhir'],
+        ]);
 
-            $skorMaksimal = $jenis->aspekPenilaians->sum(
-                fn (SupervisiAspekPenilaian $aspek): int => $this->scoringService->aspectMaxScore($aspek, $jenis)
-            );
-            if ($skorMaksimal === 0 && $hasil) {
-                $skorMaksimal = (int) $hasil->skor_maksimal;
-            }
-
-            $persentase = $skorMaksimal > 0 ? round(($skorDiperoleh / $skorMaksimal) * 100, 2) : 0.0;
-            $totalSkor += $skorDiperoleh;
-            $totalMaksimal += $skorMaksimal;
-
-            return [
-                'tahap_no' => $index + 1,
-                'label' => 'Tahap '.($index + 1).': '.$jenis->nama,
-                'skor' => $skorDiperoleh,
-                'skor_maksimal' => $skorMaksimal,
-                'persentase' => $persentase,
-            ];
-        });
-
-        $nilaiAkhir = $totalMaksimal > 0 ? round(($totalSkor / $totalMaksimal) * 100, 2) : 0.0;
+        $totalSkor = (int) $portfolioSummary['totalSkor'];
+        $totalMaksimal = (int) $portfolioSummary['skorMaksimal'];
+        $nilaiAkhir = (float) $portfolioSummary['nilaiAkhir'];
         $ketercapaian = $totalMaksimal > 0 ? $this->scoringService->predikat($nilaiAkhir) : 'Kurang';
 
         $legend = [
@@ -181,6 +185,7 @@ class SupervisiPrintService
                 'ketercapaian' => $ketercapaian,
             ],
             'legend' => $legend,
+            'portfolio' => $portfolioSummary,
         ];
     }
 
@@ -200,8 +205,7 @@ class SupervisiPrintService
 
         $masterJenisList = SupervisiJenisPenilaian::with('aspekPenilaians')
             ->active()
-            ->orderByRaw("CASE kategori_supervisi WHEN 'reguler' THEN 1 WHEN 'perangkat_ajar' THEN 2 ELSE 3 END")
-            ->orderBy('id')
+            ->orderedCanonical()
             ->get();
 
         $targetInstruments = $masterJenisList

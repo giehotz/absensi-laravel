@@ -293,7 +293,7 @@
         <tr>
             <td style="width: 60%;"></td>
             <td style="width: 40%; text-align: center;">
-                {{ $kotaMadrasah }}, {{ now()->translatedFormat('d F Y') }}<br>
+                {{ $kotaMadrasah }}, <span class="js-print-date" data-date="{{ now()->format('Y-m-d') }}">{{ now()->locale('id')->translatedFormat('d F Y') }}</span><br>
                 <strong>Kepala Madrasah</strong>
                 <div style="height: 55px;"></div>
                 <div style="font-weight: bold; text-decoration: underline;">{{ $namaKepala }}</div>

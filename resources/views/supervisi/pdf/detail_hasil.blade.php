@@ -1,5 +1,5 @@
 <x-print-preview-layout title="Laporan Hasil Supervisi Guru" paperSize="A4" orientation="portrait"
-    customStyle=".detail-page-one .kop-surat-container { margin-bottom: 6px !important; } .detail-page-one .kop-surat-container img { width: 62px !important; height: 62px !important; } .detail-page-one-compact { page-break-inside: avoid; break-inside: avoid; }">
+    customStyle=".detail-page-one .kop-surat-container { margin-bottom: 6px !important; } .detail-page-one .kop-surat-container img { width: 62px !important; height: 62px !important; }">
     @php
         $nilaiAkhirDisplay = (float) ($ringkasanSummary['nilai_akhir'] ?? $summary['nilai_akhir'] ?? 0);
         $kategoriDisplay = $ringkasanSummary['ketercapaian'] ?? ($summary['ketercapaian'] ?? 'Kurang');
@@ -14,7 +14,7 @@
         };
     @endphp
 
-    <div class="detail-page-one detail-page-one-compact">
+    <div class="detail-page-one">
     <!-- Halaman 1: Kop Surat, Identitas & Ringkasan Nilai Supervisi -->
     <x-kop-surat :useBase64="true" />
 
@@ -49,36 +49,14 @@
             Hasil Penilaian: Ringkasan Nilai Supervisi
         </div>
 
-        <table style="width: 100%; border-collapse: collapse; font-size: 7.4pt; line-height: 1.15; margin-bottom: 6px;">
-            <thead>
-                <tr style="background-color: #f8fafc;">
-                    <th style="border: 1px solid #000; padding: 2px 4px; width: 5%; text-align: center;">No</th>
-                    <th style="border: 1px solid #000; padding: 2px 6px; text-align: left;">Tahap &amp; Komponen Penilaian</th>
-                    <th style="border: 1px solid #000; padding: 2px 6px; width: 14%; text-align: center;">Skor Diperoleh</th>
-                    <th style="border: 1px solid #000; padding: 2px 6px; width: 15%; text-align: center;">Persentase (%)</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($ringkasanKomponen as $row)
-                    <tr>
-                        <td style="border: 1px solid #000; padding: 1.8px 4px; text-align: center;">{{ $row['tahap_no'] }}</td>
-                        <td style="border: 1px solid #000; padding: 1.8px 6px;">{{ $row['label'] }}</td>
-                        <td style="border: 1px solid #000; padding: 1.8px 6px; text-align: center;">{{ $row['skor'] }}</td>
-                        <td style="border: 1px solid #000; padding: 1.8px 6px; text-align: center;">{{ number_format((float) $row['persentase'], 2) }}%</td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="4" style="border: 1px solid #000; padding: 4px; text-align: center;">Belum ada komponen instrumen penilaian.</td>
-                    </tr>
-                @endforelse
-                <tr style="font-weight: bold; background-color: #f1f5f9;">
-                    <td style="border: 1px solid #000; padding: 2px 4px;"></td>
-                    <td style="border: 1px solid #000; padding: 2px 6px; text-align: center;">Total</td>
-                    <td style="border: 1px solid #000; padding: 2px 6px; text-align: center;">{{ $totalSkorDisplay }}</td>
-                    <td style="border: 1px solid #000; padding: 2px 6px; text-align: center;">{{ number_format($nilaiAkhirDisplay, 2) }}%</td>
-                </tr>
-            </tbody>
-        </table>
+        @include('supervisi.pdf.partials._rekap_forms_table', [
+            'forms' => $forms,
+            'totalForms' => $totalForms,
+            'totalSkor' => $totalSkorDisplay,
+            'skorMaksimal' => $skorMaksDisplay,
+            'nilaiAkhir' => $nilaiAkhirDisplay,
+            'totalLabel' => 'TOTAL AKUMULASI (' . $totalForms . ' KOMPONEN)',
+        ])
 
         <table style="width: 100%; border-collapse: collapse; page-break-inside: avoid; break-inside: avoid;">
             <tr>
@@ -122,47 +100,17 @@
     </div>
     </div>
 
-    @if($jadwal->hasils->isNotEmpty())
+    @if($forms->isNotEmpty())
         <div class="page-break"></div>
 
-        <!-- Halaman 2+: Detail Penilaian Per Komponen -->
-        @foreach($jadwal->hasils as $hasil)
-            <div style="margin-bottom: 12px;">
-                <div style="font-weight: bold; font-size: 10pt; background: #e2e8f0; padding: 4px 8px; border: 1px solid #000; page-break-after: avoid; break-after: avoid;">
-                    {{ $hasil->jenisPenilaian?->nama }} — Skor: {{ $hasil->total_skor }}/{{ $hasil->skor_maksimal }} ({{ number_format((float) $hasil->nilai_akhir, 2) }}% &middot; {{ $hasil->ketercapaian }})
-                </div>
-                <table style="width: 100%; border-collapse: collapse; font-size: 9pt;">
-                    <thead>
-                        <tr style="background: #f8fafc;">
-                            <th style="border: 1px solid #000; padding: 4px; width: 32px;">No</th>
-                            <th style="border: 1px solid #000; padding: 4px; text-align: left;">Aspek Penilaian</th>
-                            <th style="border: 1px solid #000; padding: 4px; width: 55px;">Skor</th>
-                            <th style="border: 1px solid #000; padding: 4px; text-align: left;">Catatan</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($hasil->detailHasils as $idx => $detail)
-                            <tr>
-                                <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: top;">{{ $idx + 1 }}</td>
-                                <td style="border: 1px solid #000; padding: 4px; vertical-align: top;">
-                                    <div style="font-weight: bold;">{{ $detail->aspek?->nama_aspek }}</div>
-                                    @if($detail->aspek?->fokus_perilaku)
-                                        <div style="font-size: 8pt; color: #475569; margin-top: 1px;">{{ $detail->aspek->fokus_perilaku }}</div>
-                                    @endif
-                                </td>
-                                <td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; vertical-align: top;">{{ $detail->skor }}</td>
-                                <td style="border: 1px solid #000; padding: 4px; vertical-align: top;">{{ $detail->catatan ?: '-' }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                @if($hasil->rekomendasi)
-                    <div style="border: 1px solid #000; border-top: none; padding: 5px 8px; font-size: 9pt;"><strong>Rekomendasi:</strong> {{ $hasil->rekomendasi }}</div>
-                @endif
-            </div>
-        @endforeach
+        <!-- Halaman 2+: Detail Penilaian Per Komponen (Urutan & Grup Kanonik) -->
+        @include('supervisi.pdf.partials._detail_aspek_forms', [
+            'forms' => $forms,
+            'trailingSignatureView' => 'supervisi.pdf.partials.signature_blocks',
+        ])
+    @else
+        @include('supervisi.pdf.partials.signature_blocks')
     @endif
 
-    @include('supervisi.pdf.partials.signature_blocks')
     @include('supervisi.pdf.partials.foto_bukti')
 </x-print-preview-layout>

@@ -56,33 +56,20 @@
     $uploadFotoRoute = route("supervisi.{$portalPrefix}.penilaian.foto.upload", $jadwal);
     $deleteFotoRouteName = "supervisi.{$portalPrefix}.penilaian.foto.delete";
 
-    $groupA = $jenisList->filter(
-        fn (SupervisiJenisPenilaian $j): bool => $j->kode === 'REG-ADM'
-            || $j->kategori_supervisi === SupervisiJenisPenilaian::KATEGORI_PERANGKAT_AJAR
-    )->values();
-
-    $groupB = $jenisList->filter(
-        fn (SupervisiJenisPenilaian $j): bool => $j->kategori_supervisi === SupervisiJenisPenilaian::KATEGORI_REGULER
-            && $j->kode !== 'REG-ADM'
-    )->values();
-
-    $groupC = $jenisList->filter(
-        fn (SupervisiJenisPenilaian $j): bool => $j->kategori_supervisi === SupervisiJenisPenilaian::KATEGORI_OBSERVASI_PMM
-    )->values();
-
-    $groupD = $jenisList->filter(
-        fn (SupervisiJenisPenilaian $j): bool => $j->kategori_supervisi === SupervisiJenisPenilaian::KATEGORI_KMA_6334
-    )->values();
+    $groupA = $jenisList->filter(fn (SupervisiJenisPenilaian $j): bool => $j->groupKey() === 'A')->values();
+    $groupB = $jenisList->filter(fn (SupervisiJenisPenilaian $j): bool => $j->groupKey() === 'B')->values();
+    $groupC = $jenisList->filter(fn (SupervisiJenisPenilaian $j): bool => $j->groupKey() === 'C')->values();
+    $groupD = $jenisList->filter(fn (SupervisiJenisPenilaian $j): bool => $j->groupKey() === 'D')->values();
 
     $standardJenisList = $jenisList->filter(
         fn (SupervisiJenisPenilaian $j): bool => $j->kategori_supervisi !== SupervisiJenisPenilaian::KATEGORI_KMA_6334
     )->values();
 
     $groups = [
-        ['title' => 'A. Administrasi & Telaah Perangkat Ajar', 'items' => $groupA],
-        ['title' => 'B. Proses, Evaluasi & Pengembangan Diri', 'items' => $groupB],
-        ['title' => 'C. Observasi Praktik Kinerja PMM', 'items' => $groupC],
-        ['title' => 'D. Instrumen Juknis SK 6334/2021 (MI)', 'items' => $groupD],
+        ['title' => SupervisiJenisPenilaian::labelForGroup('A'), 'items' => $groupA],
+        ['title' => SupervisiJenisPenilaian::labelForGroup('B'), 'items' => $groupB],
+        ['title' => SupervisiJenisPenilaian::labelForGroup('C'), 'items' => $groupC],
+        ['title' => SupervisiJenisPenilaian::labelForGroup('D'), 'items' => $groupD],
     ];
 
     $completedOnJadwal = 0;
@@ -466,10 +453,11 @@
 
         @if($grandMaxSkor > 0)
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                @foreach($existingHasils as $h)
-                    @if($h->detailHasils->isNotEmpty())
+                @foreach($jenisList as $jItem)
+                    @php $h = $existingHasils->get($jItem->id); @endphp
+                    @if($h && $h->detailHasils->isNotEmpty())
                         <div class="p-3 rounded-lg border-2 border-black bg-slate-50 flex items-center justify-between gap-2">
-                            <span class="text-xs font-black">{{ $h->jenisPenilaian?->nama }}</span>
+                            <span class="text-xs font-black">{{ $jItem->nama }}</span>
                             <span class="px-2 py-0.5 rounded border border-black bg-[#FFD43B] text-xs font-black tabular-nums">
                                 {{ $h->total_skor }}/{{ $h->skor_maksimal }} ({{ number_format((float) $h->nilai_akhir, 2) }}%)
                             </span>
@@ -484,18 +472,35 @@
         @endif
     </div>
 
-    <div class="bg-white border-2 border-black rounded-xl p-4 shadow-[4px_4px_0px_0px_#000] flex flex-wrap justify-between gap-2">
+    <div class="bg-white border-2 border-black rounded-xl p-4 shadow-[4px_4px_0px_0px_#000] flex flex-wrap items-center justify-between gap-2">
         <button type="button" data-hub-go="2" enterkeyhint="previous" class="px-4 py-2 bg-white hover:bg-slate-100 text-black text-xs font-black rounded-lg border-2 border-black cursor-pointer">
             ← Kembali ke Step 2
         </button>
 
-        <form action="{{ $completeRoute }}" method="POST">
-            @csrf
-            <button type="submit" enterkeyhint="done"
-                class="px-5 py-2.5 bg-[#20C997] hover:bg-emerald-400 text-black text-xs font-black rounded-lg border-2 border-black shadow-[3px_3px_0px_0px_#000] cursor-pointer">
-                ✅ Selesaikan Penilaian Observasi
-            </button>
-        </form>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('supervisi.cetak', ['jadwal' => $jadwal, 'type' => 'detail']) }}" target="_blank"
+                class="px-3 py-2 bg-sky-100 hover:bg-sky-200 text-black text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                🖨️ PDF Hasil Jadwal
+            </a>
+            <a href="{{ route('supervisi.cetak', ['jadwal' => $jadwal, 'type' => 'detail', 'polos' => 1]) }}" target="_blank"
+                class="px-3 py-2 bg-white hover:bg-slate-100 text-black text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                📄 PDF Polos
+            </a>
+            @if($jadwal->teacher)
+                <a href="{{ route('supervisi.cetak.portofolio', ['teacher' => $jadwal->teacher_id, 'academic_year_id' => $jadwal->academic_year_id]) }}" target="_blank"
+                    class="px-3 py-2 bg-emerald-100 hover:bg-emerald-200 text-black text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                    📑 Portofolio 14 Form
+                </a>
+            @endif
+
+            <form action="{{ $completeRoute }}" method="POST">
+                @csrf
+                <button type="submit" enterkeyhint="done"
+                    class="px-5 py-2.5 bg-[#20C997] hover:bg-emerald-400 text-black text-xs font-black rounded-lg border-2 border-black shadow-[3px_3px_0px_0px_#000] cursor-pointer">
+                    ✅ Selesaikan Penilaian Observasi
+                </button>
+            </form>
+        </div>
     </div>
 </section>
 @endsection

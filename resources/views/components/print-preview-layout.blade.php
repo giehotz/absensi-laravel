@@ -265,6 +265,16 @@
                 if (window.innerWidth < naturalWidth + 40) {
                     window.fitToWidth();
                 }
+
+                const input = document.getElementById('printDateInput');
+                const firstPrintDate = document.querySelector('.js-print-date[data-date]');
+                if (input && firstPrintDate && firstPrintDate.dataset.date) {
+                    input.value = firstPrintDate.dataset.date;
+                }
+                if (input) {
+                    input.addEventListener('change', updatePrintDatePreview);
+                }
+
                 updatePrintDatePreview();
             });
 
