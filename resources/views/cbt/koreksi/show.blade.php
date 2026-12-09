@@ -78,6 +78,11 @@
         </div>
     @endif
 
+    @include('cbt.partials._recap_lock_banner', [
+        'schedule' => $schedule,
+        'lockContext' => $lockContext ?? [],
+    ])
+
     <form method="POST" action="{{ route('cbt.manage.koreksi.store', ['schedule' => $schedule->id, 'student' => $student->id]) }}" class="space-y-4">
         @csrf
 

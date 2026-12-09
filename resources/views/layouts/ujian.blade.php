@@ -84,7 +84,7 @@
                 </button>
             </div>
 
-            <!-- Navigation Links (6 Grup Kronologis) -->
+            <!-- Navigation Links (Ringkasan + 4 Fase Alur Ujian + Navigasi) -->
             <nav id="sidebarNav" class="flex-1 overflow-y-auto sidebar-scroll px-3.5 py-4 space-y-4">
                 {{-- Ringkasan --}}
                 <div>
@@ -106,14 +106,19 @@
                 </div>
 
                 @if($isPanitiaOrAdmin)
-                {{-- 1. Persiapan & Master --}}
+                {{-- 1. Persiapan --}}
                 <div>
-                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">1. Persiapan &amp; Master</div>
+                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">1. Persiapan</div>
                     <div class="space-y-1">
                         <a href="{{ route('ujian.jenis.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('ujian.jenis.*') || request()->routeIs('ujian.periode.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
                             @include('partials._sidebar-icon', ['name' => 'tag'])<span>Jenis &amp; Periode Ujian</span>
+                        </a>
+                        <a href="{{ route('ujian.pengaturan-ttd.index') }}"
+                           class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
+                           {{ request()->routeIs('ujian.pengaturan-ttd.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
+                            @include('partials._sidebar-icon', ['name' => 'pencil'])<span>Pengaturan Kop &amp; TTD</span>
                         </a>
                         <a href="{{ route('ujian.ruang.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
@@ -129,42 +134,47 @@
                 </div>
                 @endif
 
-                {{-- 2. Bank Soal (CBT) --}}
+                {{-- 2. Jadwal, Soal & Berkas --}}
                 <div>
-                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">2. Bank Soal (CBT)</div>
+                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">2. Jadwal, Soal &amp; Berkas</div>
                     <div class="space-y-1">
+                        @if($isPanitiaOrAdmin)
+                            <a href="{{ route('ujian.jadwal.index') }}"
+                               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
+                               {{ request()->routeIs('ujian.jadwal.*', 'cbt.manage.jadwal.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
+                                @include('partials._sidebar-icon', ['name' => 'calendar'])<span>Jadwal Ujian &amp; CBT</span>
+                            </a>
+                        @endif
                         <a href="{{ route('cbt.manage.bank-soal.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                            {{ request()->routeIs('cbt.manage.bank-soal.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
                             @include('partials._sidebar-icon', ['name' => 'book'])<span>Bank Soal &amp; Import</span>
                         </a>
+                        @if($isPanitiaOrAdmin)
+                            <a href="{{ route('ujian.pengawas.index') }}"
+                               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
+                               {{ request()->routeIs('ujian.pengawas.*') && !request()->routeIs('ujian.pengawas.presensi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
+                                @include('partials._sidebar-icon', ['name' => 'shield'])<span>Jadwal Pengawas Ruang</span>
+                            </a>
+                            <a href="{{ route('ujian.administrasi.index') }}"
+                               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
+                               {{ request()->routeIs('ujian.administrasi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
+                                @include('partials._sidebar-icon', ['name' => 'folder'])<span>Administrasi &amp; Cetak</span>
+                            </a>
+                        @endif
                     </div>
                 </div>
 
-                @if($isPanitiaOrAdmin)
-                {{-- 3. Penjadwalan --}}
+                {{-- 3. Pelaksanaan --}}
                 <div>
-                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">3. Penjadwalan</div>
-                    <div class="space-y-1">
-                        <a href="{{ route('ujian.jadwal.index') }}"
-                           class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
-                           {{ request()->routeIs('ujian.jadwal.*', 'cbt.manage.jadwal.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            @include('partials._sidebar-icon', ['name' => 'calendar'])<span>Jadwal Ujian &amp; CBT</span>
-                        </a>
-                        <a href="{{ route('ujian.pengawas.index') }}"
-                           class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
-                           {{ request()->routeIs('ujian.pengawas.*') && !request()->routeIs('ujian.pengawas.presensi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            @include('partials._sidebar-icon', ['name' => 'shield'])<span>Jadwal Pengawas Ruang</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
-                {{-- 4. Pelaksanaan --}}
-                <div>
-                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">4. Pelaksanaan</div>
+                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">3. Pelaksanaan</div>
                     <div class="space-y-1">
                         @if($isPanitiaOrAdmin)
+                            <a href="{{ route('ujian.pengawas.presensi.index') }}"
+                               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
+                               {{ request()->routeIs('ujian.pengawas.presensi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
+                                @include('partials._sidebar-icon', ['name' => 'clipboard'])<span>Presensi Pengawas</span>
+                            </a>
                             <a href="{{ route('cbt.manage.token.index') }}"
                                class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
                                {{ request()->routeIs('cbt.manage.token.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
@@ -176,19 +186,12 @@
                            {{ request()->routeIs('cbt.manage.monitoring.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
                             @include('partials._sidebar-icon', ['name' => 'signal'])<span>Monitoring &amp; Reset</span>
                         </a>
-                        @if($isPanitiaOrAdmin)
-                            <a href="{{ route('ujian.pengawas.presensi.index') }}"
-                               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
-                               {{ request()->routeIs('ujian.pengawas.presensi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                                @include('partials._sidebar-icon', ['name' => 'clipboard'])<span>Presensi Pengawas</span>
-                            </a>
-                        @endif
                     </div>
                 </div>
 
-                {{-- 5. Penilaian & Arsip --}}
+                {{-- 4. Penilaian & Arsip --}}
                 <div>
-                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">5. Penilaian &amp; Arsip</div>
+                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">4. Penilaian &amp; Arsip</div>
                     <div class="space-y-1">
                         <a href="{{ route('cbt.manage.nilai.index') }}"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
@@ -207,25 +210,6 @@
                         </a>
                     </div>
                 </div>
-
-                @if($isPanitiaOrAdmin)
-                {{-- 6. Administrasi & Cetak --}}
-                <div>
-                    <div class="px-2 mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 font-heading">6. Administrasi &amp; Cetak</div>
-                    <div class="space-y-1">
-                        <a href="{{ route('ujian.pengaturan-ttd.index') }}"
-                           class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
-                           {{ request()->routeIs('ujian.pengaturan-ttd.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            @include('partials._sidebar-icon', ['name' => 'pencil'])<span>Pengaturan Kop &amp; TTD</span>
-                        </a>
-                        <a href="{{ route('ujian.administrasi.index') }}"
-                           class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all border-2
-                           {{ request()->routeIs('ujian.administrasi.*') ? 'bg-[#FFD43B] text-black border-black font-black shadow-[3px_3px_0px_0px_#000] translate-x-1' : 'text-slate-300 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            @include('partials._sidebar-icon', ['name' => 'folder'])<span>Administrasi &amp; Cetak</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
 
                 {{-- Kembali ke Dashboard Utama --}}
                 <div>

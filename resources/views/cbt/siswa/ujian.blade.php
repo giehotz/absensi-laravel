@@ -69,6 +69,78 @@
                 border-bottom-right-radius: 0;
             }
         }
+        /* Question text scale driven by --cbt-question-font-size (overrides .cbt-prose 14px & pasted inline sizes) */
+        #questionBodyContainer {
+            --cbt-question-font-size: 16px;
+            font-size: var(--cbt-question-font-size);
+        }
+        #questionBodyContainer .cbt-prose {
+            font-size: 1em;
+            line-height: 1.7;
+            color: #0F172A;
+        }
+        #questionBodyContainer .cbt-prose h1 { font-size: 1.5em; }
+        #questionBodyContainer .cbt-prose h2 { font-size: 1.25em; }
+        #questionBodyContainer .cbt-prose h3 { font-size: 1.125em; }
+        #questionBodyContainer .cbt-prose :where(p, div, span, li, td, th, strong, em, b, i, u, label, blockquote, font):not(.katex):not(.katex *) {
+            font-size: inherit;
+        }
+        #questionBodyContainer .cbt-prose [style*="font-size"]:not(.katex):not(.katex *) {
+            font-size: 1em !important;
+        }
+        #questionBodyContainer .cbt-prose.cbt-match-text {
+            font-size: 0.9em;
+            line-height: 1.55;
+        }
+        #questionBodyContainer #answerInputArea input[type="text"],
+        #questionBodyContainer #answerInputArea textarea {
+            font-size: 1em;
+        }
+        /* Compact landscape layout for Settings & Exam Info modal */
+        @media (orientation: landscape) and (max-height: 540px) {
+            #examSettingsDialog {
+                margin: auto;
+                width: min(92vw, 38rem);
+                max-width: min(92vw, 38rem);
+                max-height: calc(100dvh - 1.25rem);
+                border-radius: 1rem;
+            }
+            #examSettingsDialog .cbt-sheet-handle {
+                display: none;
+            }
+            #examSettingsDialog .cbt-settings-header {
+                padding: 0.625rem 1rem;
+            }
+            #examSettingsDialog .cbt-settings-body {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+                gap: 0.75rem 1rem;
+                padding: 0.875rem 1rem;
+                align-items: stretch;
+            }
+            #examSettingsDialog .cbt-settings-student {
+                grid-column: 1;
+                grid-row: 1;
+                padding: 0.75rem;
+            }
+            #examSettingsDialog .cbt-settings-font {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                padding: 0.75rem;
+                border-radius: 0.75rem;
+                background-color: #F8FAFC;
+                border: 1px solid #E2E8F0;
+            }
+            #examSettingsDialog .cbt-settings-fullscreen {
+                grid-column: 1;
+                grid-row: 2;
+                align-self: end;
+                min-height: 44px;
+            }
+        }
         .cbt-shimmer {
             background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
             background-size: 200% 100%;
@@ -210,7 +282,7 @@
                     </div>
 
                     <!-- Question & Answer Body -->
-                    <div id="questionBodyContainer" class="p-4 sm:p-7 space-y-6 text-base">
+                    <div id="questionBodyContainer" class="p-4 sm:p-7 space-y-6">
                         <div id="questionHtmlBox" class="cbt-prose max-w-prose font-normal">
                             Memuat soal...
                         </div>
@@ -356,7 +428,7 @@
     </main>
 
     <!-- Daftar Soal Bottom Sheet (Mobile & Tablet) -->
-    <dialog id="questionGridDialog" aria-labelledby="questionGridTitle" class="cbt-sheet sm:m-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl w-full sm:w-[92vw] max-w-lg max-h-[85dvh] overflow-hidden">
+    <dialog id="questionGridDialog" closedby="any" aria-labelledby="questionGridTitle" class="cbt-sheet sm:m-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl w-full sm:w-[92vw] max-w-lg max-h-[85dvh] overflow-hidden">
         <div class="flex flex-col max-h-[85dvh]">
             <!-- Mobile Handle Bar -->
             <div class="sm:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
@@ -441,46 +513,48 @@
     </dialog>
 
     <!-- Settings & Exam Info Dialog (Zero External Polyfill) -->
-    <dialog id="examSettingsDialog" aria-labelledby="examSettingsTitle" class="cbt-sheet sm:m-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl w-full sm:w-[90vw] max-w-sm overflow-hidden">
-        <div class="sm:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
-            <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
-        </div>
-        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <h2 id="examSettingsTitle" class="text-base font-bold text-slate-900">Pengaturan &amp; Info Ujian</h2>
-            <button type="button" onclick="document.getElementById('examSettingsDialog').close()" class="cbt-focus w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center justify-center cursor-pointer" aria-label="Tutup pengaturan">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </div>
-        <div class="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
-            <!-- Student Identity Card -->
-            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
-                <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Peserta Ujian</div>
-                <div class="text-sm font-bold text-slate-900">{{ $student->user?->name }}</div>
-                <div class="text-xs font-medium text-slate-600">{{ $schedule->ujianJenis?->nama_jenis ?? 'Ujian CBT' }} · {{ $schedule->questionBank?->subject?->name }}</div>
+    <dialog id="examSettingsDialog" closedby="any" aria-labelledby="examSettingsTitle" class="cbt-sheet sm:m-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl w-full sm:w-[90vw] max-w-sm max-h-[calc(100dvh-1.5rem)] overflow-hidden">
+        <div class="flex flex-col max-h-[calc(100dvh-1.5rem)]">
+            <div class="cbt-sheet-handle sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+                <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
             </div>
-
-            <!-- Font Size Control -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-700">Ukuran Teks Soal</span>
-                    <span id="fontSizeIndicator" class="text-xs font-bold text-blue-700 tabular-nums">16px</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <button type="button" onclick="adjustFontScale(-1)" class="cbt-focus min-h-[44px] px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 cursor-pointer">A- Kecil</button>
-                    <button type="button" onclick="resetFontScale()" class="cbt-focus min-h-[44px] px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 cursor-pointer">Normal</button>
-                    <button type="button" onclick="adjustFontScale(1)" class="cbt-focus min-h-[44px] px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 cursor-pointer">A+ Besar</button>
-                </div>
+            <div class="cbt-settings-header px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+                <h2 id="examSettingsTitle" class="text-base font-bold text-slate-900">Pengaturan &amp; Info Ujian</h2>
+                <button type="button" onclick="document.getElementById('examSettingsDialog').close()" class="cbt-focus w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0" aria-label="Tutup pengaturan">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
             </div>
+            <div class="cbt-settings-body p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-5 overflow-y-auto overscroll-contain min-h-0">
+                <!-- Student Identity Card -->
+                <div class="cbt-settings-student rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Peserta Ujian</div>
+                    <div class="text-sm font-bold text-slate-900 truncate">{{ $student->user?->name }}</div>
+                    <div class="text-xs font-medium text-slate-600">{{ $schedule->ujianJenis?->nama_jenis ?? 'Ujian CBT' }} · {{ $schedule->questionBank?->subject?->name }}</div>
+                </div>
 
-            <!-- Fullscreen Mode -->
-            <button type="button" onclick="requestFullscreenMode(); document.getElementById('examSettingsDialog').close();" class="cbt-focus w-full min-h-[48px] px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-xl text-sm font-semibold cursor-pointer inline-flex items-center justify-center gap-2">
-                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-                </svg>
-                <span>Mode Layar Penuh</span>
-            </button>
+                <!-- Font Size Control -->
+                <div class="cbt-settings-font space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-slate-700">Ukuran Teks Soal</span>
+                        <span id="fontSizeIndicator" class="text-xs font-bold text-blue-700 tabular-nums">16px</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" id="fontScaleDecBtn" onclick="adjustFontScale(-1)" class="cbt-focus min-h-[44px] px-2.5 py-2 bg-white hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-300 rounded-xl text-xs font-bold text-slate-800 cursor-pointer transition-colors">A- Kecil</button>
+                        <button type="button" id="fontScaleResetBtn" onclick="resetFontScale()" aria-pressed="true" class="cbt-focus min-h-[44px] px-2.5 py-2 bg-blue-50 hover:bg-slate-200 border border-blue-400 rounded-xl text-xs font-bold text-blue-800 cursor-pointer transition-colors">Normal</button>
+                        <button type="button" id="fontScaleIncBtn" onclick="adjustFontScale(1)" class="cbt-focus min-h-[44px] px-2.5 py-2 bg-white hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-300 rounded-xl text-xs font-bold text-slate-800 cursor-pointer transition-colors">A+ Besar</button>
+                    </div>
+                </div>
+
+                <!-- Fullscreen Mode -->
+                <button type="button" onclick="requestFullscreenMode(); document.getElementById('examSettingsDialog').close();" class="cbt-settings-fullscreen cbt-focus w-full min-h-[48px] px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-xl text-sm font-semibold cursor-pointer inline-flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                    </svg>
+                    <span>Mode Layar Penuh</span>
+                </button>
+            </div>
         </div>
     </dialog>
 
@@ -622,12 +696,40 @@
             }
         }, 1000);
 
+        const FONT_SIZE_MIN = 12;
+        const FONT_SIZE_MAX = 24;
+        const FONT_SIZE_DEFAULT = 16;
+
         function applyFontSize(px) {
-            fontSizePx = Math.min(24, Math.max(13, Number(px) || 16));
+            const parsed = Number(px);
+            fontSizePx = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Number.isFinite(parsed) && parsed > 0 ? parsed : FONT_SIZE_DEFAULT));
             const body = document.getElementById('questionBodyContainer');
-            if (body) body.style.fontSize = `${fontSizePx}px`;
+            if (body) {
+                body.style.setProperty('--cbt-question-font-size', `${fontSizePx}px`);
+                body.style.fontSize = `${fontSizePx}px`;
+            }
             const ind = document.getElementById('fontSizeIndicator');
             if (ind) ind.textContent = `${fontSizePx}px`;
+
+            const decBtn = document.getElementById('fontScaleDecBtn');
+            const resetBtn = document.getElementById('fontScaleResetBtn');
+            const incBtn = document.getElementById('fontScaleIncBtn');
+            if (decBtn) decBtn.disabled = fontSizePx <= FONT_SIZE_MIN;
+            if (incBtn) incBtn.disabled = fontSizePx >= FONT_SIZE_MAX;
+            if (resetBtn) {
+                const isDefault = fontSizePx === FONT_SIZE_DEFAULT;
+                resetBtn.setAttribute('aria-pressed', isDefault ? 'true' : 'false');
+                resetBtn.classList.toggle('bg-blue-50', isDefault);
+                resetBtn.classList.toggle('border-blue-400', isDefault);
+                resetBtn.classList.toggle('text-blue-800', isDefault);
+                resetBtn.classList.toggle('bg-slate-100', !isDefault);
+                resetBtn.classList.toggle('border-slate-300', !isDefault);
+                resetBtn.classList.toggle('text-slate-800', !isDefault);
+            }
+
+            if (typeof activeMatchingResizeHandler === 'function') {
+                requestAnimationFrame(activeMatchingResizeHandler);
+            }
             try {
                 window.localStorage.setItem(FONT_SCALE_KEY, String(fontSizePx));
             } catch (_) {}
@@ -638,7 +740,7 @@
         }
 
         function resetFontScale() {
-            applyFontSize(16);
+            applyFontSize(FONT_SIZE_DEFAULT);
         }
 
         function requestFullscreenMode() {
@@ -1031,7 +1133,7 @@
                             btn.style.boxShadow = isActive ? '0 0 0 2px rgba(37,99,235,0.25)' : 'none';
 
                             const txt = document.createElement('div');
-                            txt.className = 'cbt-prose text-xs sm:text-sm font-medium text-slate-900 min-w-0';
+                            txt.className = 'cbt-prose cbt-match-text font-medium text-slate-900 min-w-0';
                             txt.innerHTML = r.html || r.key;
 
                             const dot = document.createElement('span');
@@ -1070,7 +1172,7 @@
                             dot.style.background = color;
 
                             const txt = document.createElement('div');
-                            txt.className = 'cbt-prose text-xs sm:text-sm font-medium text-slate-900 min-w-0';
+                            txt.className = 'cbt-prose cbt-match-text font-medium text-slate-900 min-w-0';
                             txt.innerHTML = c.html || c.key;
 
                             btn.appendChild(dot);
@@ -1677,12 +1779,21 @@
             });
         }
 
-        // Backdrop click to close native dialogs
+        // Backdrop click to close native dialogs (fallback for browsers without closedby="any")
         function bindDialogBackdropClose(dialogId) {
+            if ('closedBy' in HTMLDialogElement.prototype) return;
             const dlg = document.getElementById(dialogId);
             if (!dlg) return;
-            dlg.addEventListener('click', (event) => {
-                if (event.target === dlg) dlg.close();
+            const isOutside = (e) => {
+                const r = dlg.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            dlg.addEventListener('pointerdown', (e) => {
+                pressedOutside = isOutside(e);
+            });
+            dlg.addEventListener('pointerup', (e) => {
+                if (pressedOutside && isOutside(e)) dlg.close();
             });
         }
 
@@ -1702,10 +1813,12 @@
         });
 
         document.addEventListener('DOMContentLoaded', () => {
+            let initialFont = FONT_SIZE_DEFAULT;
             try {
                 const savedFont = window.localStorage.getItem(FONT_SCALE_KEY);
-                if (savedFont) applyFontSize(Number(savedFont));
+                if (savedFont) initialFont = Number(savedFont);
             } catch (_) {}
+            applyFontSize(initialFont);
 
             bindDialogBackdropClose('questionGridDialog');
             bindDialogBackdropClose('examSettingsDialog');

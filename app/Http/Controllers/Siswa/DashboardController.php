@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\SlotTemplate;
 use App\Models\Student;
 use App\Models\StudentNote;
+use App\Services\Cbt\ExamEligibilityService;
 use App\Services\QrCodeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class DashboardController extends Controller
     /**
      * Tampilkan Dashboard Siswa yang dioptimalkan untuk Mobile-First.
      */
-    public function index(Request $request): View
+    public function index(Request $request, ExamEligibilityService $examEligibilityService): View
     {
         $user = Auth::user();
         $student = $user->student;
@@ -157,6 +158,9 @@ class DashboardController extends Controller
         // 8. Tabungan Siswa (Status Rekening)
         $savingsAccount = $student->savingsAccount;
 
+        // 9. Ringkasan Jadwal CBT Aktif Hari Ini (Non-blocking Banner)
+        $todayActiveCbtCount = $examEligibilityService->countTodayActiveSchedulesForStudent($student, $academicYear?->id);
+
         return view('siswa.dashboard', compact(
             'student',
             'todayAttendance',
@@ -172,7 +176,8 @@ class DashboardController extends Controller
             'history',
             'studentNotes',
             'savingsAccount',
-            'allSlotsByDay'
+            'allSlotsByDay',
+            'todayActiveCbtCount'
         ));
     }
 }

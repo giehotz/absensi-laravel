@@ -35,6 +35,13 @@
         </select>
     </form>
 
+    @if($selectedSchedule)
+        @include('cbt.partials._recap_lock_banner', [
+            'schedule' => $selectedSchedule,
+            'lockContext' => $lockContext ?? [],
+        ])
+    @endif
+
     @if($selectedSchedule && $analysis)
         @php
             $summary = $analysis['summary'] ?? [];

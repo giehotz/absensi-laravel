@@ -133,17 +133,17 @@ class RekapController extends Controller
     public function lockSchedule(Request $request, CbtSchedule $schedule, RecapService $recapService): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user && ($user->isAdmin() || $user->isPanitiaUjian()), 403);
+        abort_unless($user && ! $user->isKepala() && ($user->isAdmin() || $user->isPanitiaUjian()), 403);
 
         $recapService->lockSchedule($schedule, $user);
 
-        return back()->with('success', 'Rekap jadwal CBT berhasil dikunci (Final).');
+        return $this->redirectAfterLockChange($request, 'Rekap jadwal CBT berhasil dikunci (Final).');
     }
 
     public function unlockSchedule(Request $request, CbtSchedule $schedule, RecapService $recapService): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user && ($user->isAdmin() || $user->isPanitiaUjian()), 403);
+        abort_unless($user && ! $user->isKepala() && ($user->isAdmin() || $user->isPanitiaUjian()), 403);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:255'],
@@ -151,7 +151,21 @@ class RekapController extends Controller
 
         $recapService->unlockSchedule($schedule, $user, trim($validated['reason']));
 
-        return back()->with('success', 'Kunci rekap jadwal CBT berhasil dibuka.');
+        return $this->redirectAfterLockChange($request, 'Kunci rekap jadwal CBT berhasil dibuka.');
+    }
+
+    private function redirectAfterLockChange(Request $request, string $message): RedirectResponse
+    {
+        $target = trim((string) $request->input('redirect_to', ''));
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $targetHost = $target !== '' ? parse_url($target, PHP_URL_HOST) : null;
+
+        $isSafeLocalUrl = $target !== '' && (
+            (str_starts_with($target, '/') && ! str_starts_with($target, '//'))
+            || ($appHost && $targetHost && strcasecmp($targetHost, $appHost) === 0)
+        );
+
+        return ($isSafeLocalUrl ? redirect($target) : back())->with('success', $message);
     }
 
     public function store(Request $request, RecapService $recapService): RedirectResponse

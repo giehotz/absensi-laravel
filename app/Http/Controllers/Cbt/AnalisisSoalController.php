@@ -43,11 +43,14 @@ class AnalisisSoalController extends Controller
             $canWrite = $this->canMutateSchedule($request, $selectedSchedule);
         }
 
+        $lockContext = $this->buildLockBannerContext($request, $selectedSchedule);
+
         return view('cbt.analisis.index', compact(
             'schedules',
             'selectedSchedule',
             'analysis',
-            'canWrite'
+            'canWrite',
+            'lockContext'
         ));
     }
 

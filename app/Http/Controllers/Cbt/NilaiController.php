@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cbt;
 
 use App\Http\Controllers\Cbt\Concerns\ResolvesCbtScheduleScope;
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\Cbt\CbtGradeAudit;
 use App\Models\Cbt\CbtQuestion;
 use App\Models\Cbt\CbtSchedule;
@@ -12,6 +13,7 @@ use App\Models\Cbt\CbtStudentQuestion;
 use App\Models\Cbt\CbtStudentScore;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Services\Cbt\CbtRekapScopeService;
 use App\Services\Cbt\ExcelExportService;
 use App\Services\Cbt\KatrolService;
 use App\Services\Cbt\ScoringService;
@@ -27,7 +29,7 @@ class NilaiController extends Controller
 {
     use ResolvesCbtScheduleScope;
 
-    public function index(Request $request, KatrolService $katrolService): View
+    public function index(Request $request, KatrolService $katrolService, CbtRekapScopeService $scopeService): View
     {
         $schedules = $this->accessibleSchedulesQuery($request)
             ->orderByDesc('start_date')
@@ -45,7 +47,7 @@ class NilaiController extends Controller
             $this->authorizeScheduleRead($request, $selectedSchedule);
         }
 
-        $classList = SchoolClass::ordered()->get();
+        $classList = collect();
         $selectedClassId = $request->filled('school_class_id') ? $request->integer('school_class_id') : null;
         $search = trim((string) $request->query('search', ''));
         $statusFilter = (string) $request->query('status_filter', 'all');
@@ -77,8 +79,35 @@ class NilaiController extends Controller
             $selectedSchedule->loadMissing(['questionBank', 'ujianJadwal']);
             $kkm = (float) ($selectedSchedule->questionBank?->kkm ?? 75);
 
+            $targetClassIds = $this->resolveTargetClassIds($selectedSchedule);
+            $user = $request->user();
+            $isPureGuru = (bool) ($user && $user->isGuru() && ! $user->isAdmin() && ! $user->isPanitiaUjian() && ! $user->isKepala());
+            if ($isPureGuru && $user->teacher?->hasTeachingRestrictions()) {
+                $allowedClassIds = $scopeService->getAllowedClassIdsForSubject(
+                    $user,
+                    (int) ($selectedSchedule->questionBank?->subject_id ?? 0)
+                );
+                if ($allowedClassIds !== null) {
+                    $targetClassIds = array_values(array_intersect($targetClassIds, $allowedClassIds->all()));
+                }
+            }
+
+            $classList = empty($targetClassIds)
+                ? collect()
+                : SchoolClass::ordered()->whereIn('id', $targetClassIds)->get();
+
+            // Reset filter kelas lama bila tidak termasuk kelas relevan jadwal terpilih.
+            if ($selectedClassId !== null && ! in_array($selectedClassId, $targetClassIds, true)) {
+                $selectedClassId = null;
+            }
+
             $allScores = CbtStudentScore::query()
                 ->where('cbt_schedule_id', $selectedSchedule->id)
+                ->when(
+                    ! empty($targetClassIds),
+                    fn ($q) => $q->whereHas('student', fn ($sq) => $sq->whereIn('school_class_id', $targetClassIds)),
+                    fn ($q) => $q->whereRaw('1 = 0')
+                )
                 ->get();
             $katrolSummary = $katrolService->summarize($allScores);
             $remedialCount = $allScores->filter(function (CbtStudentScore $s) use ($kkm): bool {
@@ -100,7 +129,6 @@ class NilaiController extends Controller
                 ->map(fn ($id): int => (int) $id)
                 ->all();
 
-            $targetClassIds = $this->resolveTargetClassIds($selectedSchedule);
             $notStartedQuery = Student::query()
                 ->with(['user', 'schoolClass'])
                 ->when(! empty($targetClassIds), fn ($q) => $q->whereIn('school_class_id', $targetClassIds), fn ($q) => $q->whereRaw('1 = 0'))
@@ -122,6 +150,11 @@ class NilaiController extends Controller
                 $scores = CbtStudentScore::query()
                     ->with(['student.schoolClass', 'student.user'])
                     ->where('cbt_schedule_id', $selectedSchedule->id)
+                    ->when(
+                        ! empty($targetClassIds),
+                        fn ($q) => $q->whereHas('student', fn ($sq) => $sq->whereIn('school_class_id', $targetClassIds)),
+                        fn ($q) => $q->whereRaw('1 = 0')
+                    )
                     ->when($selectedClassId, function ($q) use ($selectedClassId): void {
                         $q->whereHas('student', fn ($sq) => $sq->where('school_class_id', $selectedClassId));
                     })
@@ -161,6 +194,8 @@ class NilaiController extends Controller
             $canWrite = $this->canMutateSchedule($request, $selectedSchedule) && ! $selectedSchedule->is_recapped;
         }
 
+        $lockContext = $this->buildLockBannerContext($request, $selectedSchedule);
+
         return view('cbt.nilai.index', compact(
             'schedules',
             'selectedSchedule',
@@ -178,7 +213,8 @@ class NilaiController extends Controller
             'remedialCount',
             'notStartedCount',
             'gradeAudits',
-            'canWrite'
+            'canWrite',
+            'lockContext'
         ));
     }
 
@@ -298,9 +334,42 @@ class NilaiController extends Controller
                 })
                 ->pluck('id')
                 ->map(fn ($id): int => (int) $id)
+                ->values()
                 ->all();
         }
 
-        return array_map('intval', $schedule->questionBank?->target_class_ids ?? []);
+        $bankClassIds = array_values(array_filter(array_map('intval', $schedule->questionBank?->target_class_ids ?? [])));
+
+        $scoreClassIds = CbtStudentScore::query()
+            ->join('students', 'students.id', '=', 'cbt_student_scores.student_id')
+            ->where('cbt_student_scores.cbt_schedule_id', $schedule->id)
+            ->whereNotNull('students.school_class_id')
+            ->distinct()
+            ->pluck('students.school_class_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $durationClassIds = CbtStudentDuration::query()
+            ->join('students', 'students.id', '=', 'cbt_student_durations.student_id')
+            ->where('cbt_student_durations.cbt_schedule_id', $schedule->id)
+            ->whereNotNull('students.school_class_id')
+            ->distinct()
+            ->pluck('students.school_class_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $combined = array_values(array_unique(array_merge($bankClassIds, $scoreClassIds, $durationClassIds)));
+        if (! empty($combined)) {
+            return $combined;
+        }
+
+        $fallbackYearId = $schedule->academic_year_id ?: AcademicYear::activeSemester()?->id;
+
+        return SchoolClass::query()
+            ->when($fallbackYearId, fn ($q) => $q->where('academic_year_id', $fallbackYearId))
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
     }
 }

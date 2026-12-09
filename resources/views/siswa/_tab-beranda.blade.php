@@ -2,7 +2,29 @@
 <!-- TAB 1: BERANDA (PLAYFUL NEO-BRUTALISM) -->
 <!-- ========================================================================= -->
 <div id="tabContent-beranda" class="tab-pane space-y-4 sm:space-y-5">
-    
+
+    @if(($todayActiveCbtCount ?? 0) > 0)
+        <!-- Non-Blocking Banner Jadwal CBT Aktif Hari Ini -->
+        <div class="bg-[#FFF3BF] rounded-2xl border-2 sm:border-[2.5px] border-black p-4 sm:p-5 shadow-[4px_4px_0px_0px_#000] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div class="min-w-0">
+                <span class="inline-flex items-center gap-1.5 bg-[#FFD43B] px-2.5 py-0.5 rounded-full border border-black text-[10px] font-black uppercase tracking-wider text-black shadow-[1.5px_1.5px_0px_0px_#000]">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                    Jadwal CBT Hari Ini
+                </span>
+                <h2 class="font-heading font-black text-base sm:text-lg text-black mt-1.5 leading-snug">
+                    Ada {{ $todayActiveCbtCount }} Ujian CBT Hari Ini
+                </h2>
+                <p class="text-xs font-bold text-slate-800 mt-0.5">
+                    Langsung masuk ke portal ujian tanpa perlu logout atau centang mode CBT ulang.
+                </p>
+            </div>
+            <a href="{{ route('cbt.siswa.index') }}"
+               class="bg-[#5294FF] hover:bg-[#3b82f6] text-white px-4 py-3 rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_0px_#000] transition-all inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-black uppercase tracking-wide shrink-0">
+                <span>Masuk Portal Ujian CBT →</span>
+            </a>
+        </div>
+    @endif
+
     <!-- Status Kehadiran Hari Ini Card -->
     <div class="rounded-2xl border-2 sm:border-[2.5px] border-black p-4 sm:p-5 shadow-[4px_4px_0px_0px_#000] relative overflow-hidden
         @if($todayAttendance)
@@ -244,7 +266,7 @@
     </div>
 
     <!-- Quick Shortcut Actions -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button type="button" onclick="openModal('modalLeaveRequest')" class="bg-[#FF6B6B] hover:bg-[#fa5252] text-white p-3.5 sm:p-4 rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_0px_#000] transition-all flex items-center justify-center gap-2.5 text-xs sm:text-sm uppercase font-black tracking-wider cursor-pointer">
             <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -257,6 +279,12 @@
             </svg>
             <span>Cek Jadwal Pelajaran</span>
         </button>
+        <a href="{{ route('cbt.siswa.index') }}" class="bg-[#FFD43B] hover:bg-[#fcc419] text-black p-3.5 sm:p-4 rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_0px_#000] transition-all flex items-center justify-center gap-2.5 text-xs sm:text-sm uppercase font-black tracking-wider cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+            <span>Ujian CBT</span>
+        </a>
     </div>
 
     <!-- Ringkasan Jadwal Pelajaran Hari Ini -->

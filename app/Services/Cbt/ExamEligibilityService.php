@@ -128,6 +128,76 @@ class ExamEligibilityService
     }
 
     /**
+     * Hitung secara ringan jadwal CBT aktif hari ini yang layak diikuti siswa
+     * (sedang berlangsung atau terjadwal hari ini, serta belum diselesaikan).
+     */
+    public function countTodayActiveSchedulesForStudent(Student $student, ?int $academicYearId = null): int
+    {
+        $student->loadMissing('schoolClass');
+
+        $now = now();
+        $startOfToday = $now->copy()->startOfDay();
+        $endOfToday = $now->copy()->endOfDay();
+        $activeYearId = $academicYearId ?? AcademicYear::activeSemester()?->id;
+
+        $schedules = CbtSchedule::query()
+            ->with([
+                'questionBank:id,is_active,is_questions_ready,target_class_ids,religion_filter',
+                'ujianJadwal:id,school_class_id,tingkat',
+            ])
+            ->whereNotNull('cbt_question_bank_id')
+            ->where('is_active', true)
+            ->when($activeYearId, fn ($q) => $q->where('academic_year_id', $activeYearId))
+            ->where(fn ($q) => $q->whereNull('start_date')->orWhere('start_date', '<=', $endOfToday))
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', $startOfToday))
+            ->get(['id', 'academic_year_id', 'cbt_question_bank_id', 'ujian_periode_id', 'ujian_jadwal_id', 'start_date', 'end_date']);
+
+        if ($schedules->isEmpty()) {
+            return 0;
+        }
+
+        $periodeIds = $schedules->pluck('ujian_periode_id')->filter()->unique()->values()->all();
+        $eligiblePeriodeIds = empty($periodeIds)
+            ? []
+            : UjianPeserta::query()
+                ->where('student_id', $student->id)
+                ->whereIn('ujian_periode_id', $periodeIds)
+                ->where('is_eligible', true)
+                ->pluck('ujian_periode_id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+
+        $candidateIds = $schedules->filter(function (CbtSchedule $schedule) use ($student, $eligiblePeriodeIds): bool {
+            $bank = $schedule->questionBank;
+            if (! $bank || ! $bank->is_active || ! $bank->is_questions_ready) {
+                return false;
+            }
+            if (! $this->matchesStudentTarget($student, $schedule->ujianJadwal, $bank)) {
+                return false;
+            }
+            if ($schedule->ujian_periode_id !== null && ! in_array((int) $schedule->ujian_periode_id, $eligiblePeriodeIds, true)) {
+                return false;
+            }
+
+            return $this->matchesReligionFilter($student, $bank);
+        })->pluck('id')->values();
+
+        if ($candidateIds->isEmpty()) {
+            return 0;
+        }
+
+        $finishedIds = CbtStudentDuration::query()
+            ->where('student_id', $student->id)
+            ->whereIn('cbt_schedule_id', $candidateIds)
+            ->where('status', CbtStudentDuration::STATUS_FINISHED)
+            ->pluck('cbt_schedule_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        return $candidateIds->reject(fn ($id): bool => in_array((int) $id, $finishedIds, true))->count();
+    }
+
+    /**
      * Evaluasi state machine status tombol ujian per jadwal.
      *
      * @param  Collection<int, CbtSchedule>  $allStudentSchedules

@@ -105,11 +105,10 @@
             </div>
         @endif
 
-        @if($selectedSchedule->is_recapped)
-            <div class="p-3 bg-indigo-100 border-2 border-black rounded-lg text-xs font-black text-indigo-950">
-                🔒 Jadwal ini sudah direkap/dikunci (`is_recapped`). Perubahan koreksi, katrol, dan hitung ulang dinonaktifkan.
-            </div>
-        @endif
+        @include('cbt.partials._recap_lock_banner', [
+            'schedule' => $selectedSchedule,
+            'lockContext' => $lockContext ?? [],
+        ])
 
         @if($canWrite)
             <div class="bg-amber-50 border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 space-y-4">
@@ -174,6 +173,11 @@
                         </form>
                     </div>
                 </div>
+
+                @include('cbt.partials._katrol_guide', [
+                    'mode' => 'full',
+                    'kkm' => $kkm,
+                ])
 
                 <div id="katrolPreviewBox" class="hidden bg-white border-2 border-black rounded-lg p-3 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black">

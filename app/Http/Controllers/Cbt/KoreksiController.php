@@ -71,6 +71,7 @@ class KoreksiController extends Controller
         ];
 
         $canWrite = $this->canMutateSchedule($request, $schedule) && ! $schedule->is_recapped;
+        $lockContext = $this->buildLockBannerContext($request, $schedule);
 
         return view('cbt.koreksi.show', compact(
             'schedule',
@@ -79,7 +80,8 @@ class KoreksiController extends Controller
             'score',
             'maxPointsByType',
             'forensic',
-            'canWrite'
+            'canWrite',
+            'lockContext'
         ));
     }
 
@@ -212,6 +214,7 @@ class KoreksiController extends Controller
             ->count();
 
         $canWrite = $this->canMutateSchedule($request, $schedule) && ! $schedule->is_recapped;
+        $lockContext = $this->buildLockBannerContext($request, $schedule);
 
         return view('cbt.koreksi.by-question', compact(
             'schedule',
@@ -224,7 +227,8 @@ class KoreksiController extends Controller
             'blindMode',
             'totalManualAll',
             'gradedManualAll',
-            'canWrite'
+            'canWrite',
+            'lockContext'
         ));
     }
 

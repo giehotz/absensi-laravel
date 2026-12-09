@@ -17,6 +17,11 @@
         </a>
     </div>
 
+    @include('cbt.partials._recap_lock_banner', [
+        'schedule' => $schedule,
+        'lockContext' => $lockContext ?? [],
+    ])
+
     <form method="GET" action="{{ route('cbt.manage.koreksi.by-question', $schedule) }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 flex flex-wrap items-end gap-4">
         <div class="min-w-[260px] flex-1">
             <label for="cbt_question_id" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Pilih Nomor Soal (Isian / Esai)</label>

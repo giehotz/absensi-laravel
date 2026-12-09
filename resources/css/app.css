@@ -281,11 +281,16 @@
 }
 
 /* Native Modal Dialogs & Tabs (Modern Web Guidance) */
+@layer base {
+    dialog:modal {
+        margin: auto;
+        max-inline-size: calc(100vw - 1.5rem);
+        max-block-size: calc(100dvh - 2rem);
+    }
+}
+
 dialog:modal {
     overscroll-behavior: contain;
-    margin: auto;
-    max-inline-size: calc(100vw - 1.5rem);
-    max-block-size: calc(100dvh - 2rem);
 }
 
 dialog::backdrop {
