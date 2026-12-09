@@ -23,19 +23,39 @@
 
         {{-- Navigasi Tab Header --}}
         <div class="flex items-center gap-1.5 p-1 bg-slate-100 border-2 border-black rounded-xl shrink-0 shadow-[2px_2px_0px_0px_#000]">
-            <button type="button" 
-                    id="tabBtnRuang"
-                    onclick="switchMainTab('ruang')"
-                    class="px-3.5 py-2 rounded-lg text-xs font-black transition-all border-2 border-black bg-[#FFD43B] text-black shadow-[1.5px_1.5px_0px_0px_#000]">
-                🏫 Master Ruang Ujian
-            </button>
-            <button type="button" 
-                    id="tabBtnSesi"
-                    onclick="switchMainTab('sesi')"
-                    class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all border-2 border-transparent bg-transparent text-slate-600 hover:bg-slate-200">
-                ⏱️ Pengaturan Sesi Ujian
-            </button>
+            @if(($activeMode ?? 'tertulis') === 'cbt')
+                <button type="button"
+                        id="tabBtnSesi"
+                        onclick="switchMainTab('sesi')"
+                        class="px-3.5 py-2 rounded-lg text-xs font-black transition-all border-2 border-black bg-[#FFD43B] text-black shadow-[1.5px_1.5px_0px_0px_#000]">
+                    ⏱️ Pengaturan Sesi CBT
+                </button>
+                <button type="button"
+                        id="tabBtnRuang"
+                        onclick="switchMainTab('ruang')"
+                        class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all border-2 border-transparent bg-transparent text-slate-600 hover:bg-slate-200">
+                    🏫 Ruang CBT
+                </button>
+            @else
+                <button type="button"
+                        id="tabBtnRuang"
+                        onclick="switchMainTab('ruang')"
+                        class="px-3.5 py-2 rounded-lg text-xs font-black transition-all border-2 border-black bg-[#FFD43B] text-black shadow-[1.5px_1.5px_0px_0px_#000]">
+                    🏫 Master Ruang Ujian
+                </button>
+            @endif
         </div>
+    </div>
+
+    {{-- Segmented Mode Switcher Persisten --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <x-ujian.mode-switcher
+            :active-mode="$activeMode ?? 'tertulis'"
+            :tertulis-count="$tertulisCount ?? 0"
+            :cbt-count="$cbtCount ?? 0"
+            route-name="ujian.ruang.index"
+            :query="request()->query()"
+        />
     </div>
 
     {{-- Alerts --}}
@@ -62,7 +82,7 @@
     @endif
 
     {{-- ================= TAB 1: MASTER RUANG UJIAN ================= --}}
-    <div id="tabContentRuang" class="space-y-6">
+    <div id="tabContentRuang" class="space-y-6 {{ ($activeMode ?? 'tertulis') === 'cbt' ? 'hidden' : '' }}">
         <div class="p-5 bg-white border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000]">
             <div class="pb-3 border-b-2 border-black flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
@@ -135,12 +155,14 @@
                                 <td class="p-2.5 border-r border-black text-slate-600">{{ $r->keterangan ?: '-' }}</td>
                                 <td class="p-2.5 text-center">
                                     <div class="flex items-center justify-center gap-1.5">
-                                        <a href="{{ route('ujian.ruang.print-label-pintu', $r) }}" target="_blank" class="px-2 py-1 bg-[#FFD43B] hover:bg-yellow-400 text-black border border-black rounded text-[10px] font-bold shadow-[1px_1px_0px_0px_#000]" title="Cetak Label Pintu (A4 Landscape)">
-                                            🚪 Pintu
-                                        </a>
-                                        <a href="{{ route('ujian.ruang.print-denah', $r) }}" target="_blank" class="px-2 py-1 bg-[#20C997] hover:bg-emerald-400 text-black border border-black rounded text-[10px] font-bold shadow-[1px_1px_0px_0px_#000]" title="Cetak Denah Duduk (A4 Portrait)">
-                                            🪑 Denah
-                                        </a>
+                                        @if(($activeMode ?? 'tertulis') === 'tertulis')
+                                            <a href="{{ route('ujian.ruang.print-label-pintu', $r) }}" target="_blank" class="px-2 py-1 bg-[#FFD43B] hover:bg-yellow-400 text-black border border-black rounded text-[10px] font-bold shadow-[1px_1px_0px_0px_#000]" title="Cetak Label Pintu (A4 Landscape)">
+                                                🚪 Pintu
+                                            </a>
+                                            <a href="{{ route('ujian.ruang.print-denah', $r) }}" target="_blank" class="px-2 py-1 bg-[#20C997] hover:bg-emerald-400 text-black border border-black rounded text-[10px] font-bold shadow-[1px_1px_0px_0px_#000]" title="Cetak Denah Duduk (A4 Portrait)">
+                                                🪑 Denah
+                                            </a>
+                                        @endif
 
                                         <button type="button" 
                                                 onclick="openEditRuangModal({{ $r->id }}, '{{ addslashes($r->kode_ruang) }}', '{{ addslashes($r->nama_ruang) }}', {{ $r->kapasitas_maksimal }}, '{{ addslashes($r->lokasi_gedung ?? '') }}', '{{ addslashes($r->keterangan ?? '') }}')" 
@@ -173,7 +195,8 @@
     </div>
 
     {{-- ================= TAB 2: PENGATURAN SESI UJIAN ================= --}}
-    <div id="tabContentSesi" class="space-y-6 hidden">
+    @if(($activeMode ?? 'tertulis') === 'cbt')
+    <div id="tabContentSesi" class="space-y-6">
         <div class="p-5 bg-white border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000]">
             <div class="pb-3 border-b-2 border-black flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
@@ -282,6 +305,7 @@
             </div>
         </div>
     </div>
+    @endif
 </div>
 
 {{-- Modal Sinkronisasi Kelas --}}

@@ -108,82 +108,159 @@
     padding: 0.15rem 0.5rem;
 }
 
-/* Responsive Data Tables (container queries + sticky headers + mobile stacked cards) */
+/* Responsive Data Tables (container queries + sticky headers + mobile stacked cards + matrix sticky col) */
+@layer base {
+    :where(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap) thead {
+        background-color: #f8fafc;
+    }
+
+    :where(.responsive-table-wrap, .supervisi-table-wrap) tbody tr:not(:last-child) > :where(td, th) {
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    :where(.table-matrix-wrap) thead > tr:first-child > :first-child:not([colspan]) {
+        background-color: inherit;
+    }
+
+    :where(.table-matrix-wrap) tbody > tr > :first-child:not([colspan]) {
+        background-color: #ffffff;
+    }
+}
+
+.responsive-table-wrap,
 .supervisi-table-wrap {
     width: 100%;
     max-inline-size: 100%;
     overflow: auto;
-    max-block-size: min(74vh, 680px);
+    max-block-size: min(72dvh, 680px);
     container-type: inline-size;
+    scrollbar-gutter: stable;
+    overscroll-behavior-x: contain;
     border-radius: 0.5rem;
 }
 
+.table-matrix-wrap {
+    width: 100%;
+    max-inline-size: 100%;
+    overflow: auto;
+    max-block-size: min(74dvh, 720px);
+    scrollbar-gutter: stable;
+    overscroll-behavior-x: contain;
+    border-radius: 0.5rem;
+}
+
+dialog :is(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap),
+:is(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap).is-compact-table-wrap {
+    max-block-size: none;
+}
+
 @media (width < 640px) {
+    .responsive-table-wrap,
     .supervisi-table-wrap {
         overflow: visible;
         max-block-size: none;
+        scrollbar-gutter: auto;
     }
 }
 
-.supervisi-table-wrap:focus-visible {
+:is(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap):focus-visible {
     outline: 3px solid #5294ff;
     outline-offset: 2px;
 }
 
+:is(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap) :where(td, th) {
+    overflow-wrap: break-word;
+}
+
+:is(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap) :where(code, a:not(.neo-btn):not([class*="px-"])) {
+    overflow-wrap: anywhere;
+}
+
+:is(.responsive-table-wrap, .supervisi-table-wrap, .table-matrix-wrap) :where(.neo-btn, td button, td a[class*="px-"]) {
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+/* Matrix / Wide Tables: always 2D scroll with sticky header & sticky first column */
+.table-matrix-wrap table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.table-matrix-wrap thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+}
+
+.table-matrix-wrap thead > tr:first-child > :first-child:not([colspan]) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 4;
+    box-shadow: 2px 0 0 0 rgba(15, 23, 42, 0.12);
+}
+
+.table-matrix-wrap tbody > tr > :first-child:not([colspan]) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    box-shadow: 2px 0 0 0 rgba(15, 23, 42, 0.1);
+}
+
 @container (width >= 640px) {
-    .supervisi-table-wrap table {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) table {
         border-collapse: separate;
         border-spacing: 0;
     }
 
-    .supervisi-table-wrap thead {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) thead {
         position: sticky;
         inset-block-start: 0;
         z-index: 2;
     }
 
-    .supervisi-table-wrap th,
-    .supervisi-table-wrap td {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) th,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) td {
         border-top-width: 0;
         border-left-width: 0;
     }
 
-    .supervisi-table-wrap tr > :last-child {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tr > :last-child {
         border-right-width: 0;
     }
 
-    .supervisi-table-wrap tbody tr:last-child > td,
-    .supervisi-table-wrap tbody tr:last-child > th {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody tr:last-child > td,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody tr:last-child > th {
         border-bottom-width: 0;
     }
 }
 
 @container (width < 640px) {
-    .supervisi-table-wrap table,
-    .supervisi-table-wrap tbody,
-    .supervisi-table-wrap tr,
-    .supervisi-table-wrap tbody th,
-    .supervisi-table-wrap td {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) table,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tr,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody th,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) td {
         display: block;
         width: 100%;
     }
 
-    .supervisi-table-wrap thead {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) thead {
         display: none;
     }
 
-    .supervisi-table-wrap table {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) table {
         border: 0;
         background: transparent;
     }
 
-    .supervisi-table-wrap tbody {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody {
         display: flex;
         flex-direction: column;
         gap: 0.875rem;
     }
 
-    .supervisi-table-wrap tbody tr {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody tr {
         border: 2px solid #000000;
         border-radius: 0.75rem;
         background-color: #ffffff;
@@ -191,12 +268,12 @@
         overflow: hidden;
     }
 
-    .supervisi-table-wrap tbody tr:nth-child(even) {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody tr:nth-child(even) {
         background-color: #f8fafc;
     }
 
-    .supervisi-table-wrap tbody td,
-    .supervisi-table-wrap tbody th {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody th {
         border: 0;
         border-bottom: 1px solid #cbd5e1;
         padding: 0.625rem 0.875rem;
@@ -205,11 +282,12 @@
         line-height: 1.45;
     }
 
-    .supervisi-table-wrap tbody tr > :last-child {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody tr > :last-child {
         border-bottom: 0;
     }
 
-    .supervisi-table-wrap tbody td:has(> input[type='checkbox']:only-child) {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:has(> input[type='checkbox']:only-child),
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:has(> label > input[type='checkbox']:only-child) {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -217,28 +295,30 @@
         border-bottom: 2px solid #000000;
     }
 
-    .supervisi-table-wrap tbody td:has(> input[type='checkbox']:only-child)::before {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:has(> input[type='checkbox']:only-child)::before,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:has(> label > input[type='checkbox']:only-child)::before {
         margin-block-end: 0;
         color: #0f172a;
     }
 
-    .supervisi-table-wrap tbody td:has(> input[type='checkbox']:only-child) input[type='checkbox'] {
-        inline-size: 1.125rem;
-        block-size: 1.125rem;
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:has(> input[type='checkbox']:only-child) input[type='checkbox'],
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:has(> label > input[type='checkbox']:only-child) input[type='checkbox'] {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
     }
 
-    .supervisi-table-wrap tbody td[colspan] {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td[colspan] {
         text-align: center;
         padding: 1.25rem 1rem;
         color: #64748b;
     }
 
-    .supervisi-table-wrap tbody td[colspan]::before {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td[colspan]::before {
         content: none;
         display: none;
     }
 
-    .supervisi-table-wrap tbody td:not([colspan])::before {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:not([colspan])::before {
         display: block;
         font-size: 0.6875rem;
         font-weight: 800;
@@ -248,34 +328,41 @@
         margin-block-end: 0.25rem;
     }
 
-    .supervisi-table-wrap tbody td:nth-child(1):not([colspan])::before { content: var(--label-1, ''); }
-    .supervisi-table-wrap tbody td:nth-child(2):not([colspan])::before { content: var(--label-2, ''); }
-    .supervisi-table-wrap tbody td:nth-child(3):not([colspan])::before { content: var(--label-3, ''); }
-    .supervisi-table-wrap tbody td:nth-child(4):not([colspan])::before { content: var(--label-4, ''); }
-    .supervisi-table-wrap tbody td:nth-child(5):not([colspan])::before { content: var(--label-5, ''); }
-    .supervisi-table-wrap tbody td:nth-child(6):not([colspan])::before { content: var(--label-6, ''); }
-    .supervisi-table-wrap tbody td:nth-child(7):not([colspan])::before { content: var(--label-7, ''); }
-    .supervisi-table-wrap tbody td:nth-child(8):not([colspan])::before { content: var(--label-8, ''); }
-    .supervisi-table-wrap tbody td:nth-child(9):not([colspan])::before { content: var(--label-9, ''); }
-    .supervisi-table-wrap tbody td:nth-child(10):not([colspan])::before { content: var(--label-10, ''); }
-    .supervisi-table-wrap tbody td:nth-child(11):not([colspan])::before { content: var(--label-11, ''); }
-    .supervisi-table-wrap tbody td:nth-child(12):not([colspan])::before { content: var(--label-12, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(1):not([colspan])::before { content: var(--label-1, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(2):not([colspan])::before { content: var(--label-2, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(3):not([colspan])::before { content: var(--label-3, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(4):not([colspan])::before { content: var(--label-4, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(5):not([colspan])::before { content: var(--label-5, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(6):not([colspan])::before { content: var(--label-6, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(7):not([colspan])::before { content: var(--label-7, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(8):not([colspan])::before { content: var(--label-8, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(9):not([colspan])::before { content: var(--label-9, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(10):not([colspan])::before { content: var(--label-10, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(11):not([colspan])::before { content: var(--label-11, ''); }
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td:nth-child(12):not([colspan])::before { content: var(--label-12, ''); }
 
-    .supervisi-table-wrap tbody td .inline-flex {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td :is(.inline-flex, .flex) {
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-start;
         gap: 0.375rem;
     }
 
-    .supervisi-table-wrap tbody td a,
-    .supervisi-table-wrap tbody td button {
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td a,
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td button {
         min-height: 2.25rem;
         display: inline-flex;
         align-items: center;
     }
 
-    .supervisi-table-wrap tbody td input[type='date'] {
+    @media (pointer: coarse) {
+        :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td a,
+        :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td button {
+            min-height: 2.75rem;
+        }
+    }
+
+    :is(.responsive-table-wrap, .supervisi-table-wrap) tbody td input[type='date'] {
         max-width: 100%;
     }
 }

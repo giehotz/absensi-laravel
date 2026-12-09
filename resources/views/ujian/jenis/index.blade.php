@@ -145,6 +145,21 @@
                 </div>
             </div>
 
+            <div class="p-3 bg-slate-50 border-2 border-black rounded-lg space-y-2">
+                <div class="text-[11px] font-black uppercase text-slate-800">Default Mode Pelaksanaan per Tingkat</div>
+                <div class="grid grid-cols-3 gap-2">
+                    @for($lvl = 1; $lvl <= 6; $lvl++)
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Kelas {{ $lvl }}</label>
+                            <select name="by_level[{{ $lvl }}]" class="w-full px-2 py-1.5 border border-black rounded bg-white text-[11px] font-bold">
+                                <option value="tertulis" @selected($lvl < 4)>📝 Tertulis</option>
+                                <option value="cbt" @selected($lvl >= 4)>💻 CBT</option>
+                            </select>
+                        </div>
+                    @endfor
+                </div>
+            </div>
+
             <div class="pt-3 flex items-center justify-end gap-2 border-t border-black">
                 <button type="button" onclick="document.getElementById('modalTambahPeriode').classList.add('hidden')" class="px-3 py-2 border-2 border-black rounded-lg text-black bg-slate-100 hover:bg-slate-200 font-bold text-xs">
                     Batal
@@ -219,6 +234,21 @@
                 <div>
                     <label class="block text-slate-700 font-bold mb-1">Tanggal Cetak Kartu</label>
                     <input type="date" name="tanggal_cetak_kartu" id="edit_tanggal_cetak_kartu" class="w-full px-3 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs">
+                </div>
+            </div>
+
+            <div class="p-3 bg-slate-50 border-2 border-black rounded-lg space-y-2">
+                <div class="text-[11px] font-black uppercase text-slate-800">Default Mode Pelaksanaan per Tingkat</div>
+                <div class="grid grid-cols-3 gap-2">
+                    @for($lvl = 1; $lvl <= 6; $lvl++)
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Kelas {{ $lvl }}</label>
+                            <select name="by_level[{{ $lvl }}]" id="edit_by_level_{{ $lvl }}" class="w-full px-2 py-1.5 border border-black rounded bg-white text-[11px] font-bold">
+                                <option value="tertulis">📝 Tertulis</option>
+                                <option value="cbt">💻 CBT</option>
+                            </select>
+                        </div>
+                    @endfor
                 </div>
             </div>
 
@@ -315,6 +345,13 @@
             document.getElementById('edit_tanggal_selesai').value = data.tanggal_selesai || '';
             document.getElementById('edit_tempat_cetak').value = data.tempat_cetak || 'Tanggamus';
             document.getElementById('edit_tanggal_cetak_kartu').value = data.tanggal_cetak_kartu || '';
+            const byLevel = data.by_level || {};
+            for (let lvl = 1; lvl <= 6; lvl++) {
+                const el = document.getElementById(`edit_by_level_${lvl}`);
+                if (el) {
+                    el.value = byLevel[String(lvl)] || (lvl >= 4 ? 'cbt' : 'tertulis');
+                }
+            }
 
             modal.classList.remove('hidden');
         }

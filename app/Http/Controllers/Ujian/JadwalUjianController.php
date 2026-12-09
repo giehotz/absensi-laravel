@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Ujian;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ujian\Concerns\ResolvesUjianMode;
 use App\Http\Requests\Ujian\ImportJadwalExcelRequest;
 use App\Models\AttendanceSetting;
 use App\Models\Cbt\CbtQuestionBank;
+use App\Models\Cbt\CbtSchedule;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\Ujian\UjianJadwal;
@@ -32,6 +34,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class JadwalUjianController extends Controller
 {
+    use ResolvesUjianMode;
+
     public function __construct(
         protected JadwalConflictService $conflictService,
         protected JadwalLevelSyncService $syncService
@@ -43,11 +47,7 @@ class JadwalUjianController extends Controller
         $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
         $activePeriode = $periodes->firstWhere('id', $selectedPeriodeId);
         $selectedTingkat = $request->query('tingkat', 'all');
-        $selectedMetode = (string) $request->query('metode', 'all');
-        $activeTab = $request->query('tab', 'master');
-        if (! in_array($activeTab, ['master', 'cbt'], true)) {
-            $activeTab = 'master';
-        }
+        $activeMode = $this->resolveOperationalMode($request);
 
         $allJadwals = collect();
         if ($activePeriode) {
@@ -58,15 +58,22 @@ class JadwalUjianController extends Controller
                 ->get();
         }
 
-        $jadwals = $allJadwals;
+        $standaloneCbtSchedules = $activePeriode
+            ? CbtSchedule::with(['questionBank.subject', 'ujianJenis'])
+                ->whereNull('ujian_jadwal_id')
+                ->where('ujian_periode_id', $activePeriode->id)
+                ->orderBy('start_date')
+                ->get()
+            : collect();
+
+        $tertulisCount = $allJadwals->where('metode_ujian', 'tertulis')->count();
+        $cbtCount = $allJadwals->where('metode_ujian', 'cbt')->count() + $standaloneCbtSchedules->count();
+
+        $jadwals = $allJadwals->filter(fn (UjianJadwal $j): bool => $j->metode_ujian === $activeMode)->values();
         if ($selectedTingkat !== 'all' && is_numeric($selectedTingkat)) {
             $jadwals = $jadwals->filter(function ($j) use ($selectedTingkat) {
                 return in_array((string) $selectedTingkat, $j->getTargetLevels(), true);
             })->values();
-        }
-
-        if (in_array($selectedMetode, ['tertulis', 'cbt'], true)) {
-            $jadwals = $jadwals->filter(fn (UjianJadwal $j): bool => $j->metode_ujian === $selectedMetode)->values();
         }
 
         $cbtJadwals = $allJadwals->filter(fn (UjianJadwal $j): bool => $j->metode_ujian === 'cbt')->values();
@@ -97,7 +104,7 @@ class JadwalUjianController extends Controller
                 'name' => $schoolClass->name,
                 'level' => $classLevels[$schoolClass->id] ?? (string) $schoolClass->level,
             ])->values(),
-            'jadwals' => $allJadwals->map(fn (UjianJadwal $jadwal) => [
+            'jadwals' => $allJadwals->where('metode_ujian', $activeMode)->map(fn (UjianJadwal $jadwal) => [
                 'id' => $jadwal->id,
                 'subject_id' => $jadwal->subject_id,
                 'nama_mapel_kustom' => $jadwal->nama_mapel_kustom,
@@ -136,8 +143,10 @@ class JadwalUjianController extends Controller
             'sesis',
             'bentukUjianList',
             'selectedTingkat',
-            'selectedMetode',
-            'activeTab',
+            'activeMode',
+            'tertulisCount',
+            'cbtCount',
+            'standaloneCbtSchedules',
             'coverageData',
             'pemetaanConfigs'
         ));

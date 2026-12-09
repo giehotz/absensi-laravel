@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Ujian;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ujian\Concerns\ResolvesUjianMode;
 use App\Models\AttendanceSetting;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Ujian\UjianJadwal;
 use App\Models\Ujian\UjianPengaturanTtd;
 use App\Models\Ujian\UjianPeriode;
 use App\Models\Ujian\UjianPeserta;
@@ -18,6 +20,8 @@ use Illuminate\View\View;
 
 class PesertaKartuUjianController extends Controller
 {
+    use ResolvesUjianMode;
+
     public function __construct(
         protected NomorPesertaGeneratorService $pesertaService
     ) {}
@@ -31,6 +35,32 @@ class PesertaKartuUjianController extends Controller
         $selectedClassId = $request->query('class_id');
         $selectedRuangId = $request->query('ruang_id');
         $search = $request->query('search');
+        $activeMode = $this->resolveOperationalMode($request);
+        $hasExplicitModeRules = ! empty($activePeriode?->metode_ujian_rules['by_level'])
+            || ! empty($activePeriode?->metode_ujian_rules['by_class']);
+
+        $fallbackTertulisLevels = [];
+        $fallbackCbtLevels = [];
+        if ($activePeriode && ! $hasExplicitModeRules) {
+            $periodJadwals = UjianJadwal::query()
+                ->where('ujian_periode_id', $activePeriode->id)
+                ->get(['tingkat', 'school_class_id', 'metode_ujian']);
+            $fallbackTertulisLevels = $periodJadwals->where('metode_ujian', 'tertulis')
+                ->flatMap(fn (UjianJadwal $j) => $j->getTargetLevels())
+                ->unique()->values()->all();
+            $fallbackCbtLevels = $periodJadwals->where('metode_ujian', 'cbt')
+                ->flatMap(fn (UjianJadwal $j) => $j->getTargetLevels())
+                ->unique()->values()->all();
+        }
+
+        $allClasses = SchoolClass::ordered()->get();
+        $tertulisClassIds = $allClasses->filter(fn (SchoolClass $c) => $this->classMatchesMode($c, $activePeriode, 'tertulis', $fallbackTertulisLevels))->pluck('id')->all();
+        $cbtClassIds = $allClasses->filter(fn (SchoolClass $c) => $this->classMatchesMode($c, $activePeriode, 'cbt', $fallbackCbtLevels))->pluck('id')->all();
+        $targetClassIds = $activeMode === 'cbt' ? $cbtClassIds : $tertulisClassIds;
+
+        if ($selectedClassId && $selectedClassId !== 'SEMUA' && ! in_array((int) $selectedClassId, array_map('intval', $targetClassIds), true)) {
+            $selectedClassId = 'SEMUA';
+        }
 
         // Sinkronisasi cerdas: jika memilih rombel tertentu dan ruang kelas lain yang tidak cocok, sesuaikan secara otomatis
         if ($selectedClassId && $selectedClassId !== 'SEMUA' && $selectedRuangId) {
@@ -41,10 +71,21 @@ class PesertaKartuUjianController extends Controller
             }
         }
 
+        $tertulisCount = 0;
+        $cbtCount = 0;
         $pesertas = collect();
         if ($activePeriode) {
+            $tertulisCount = empty($tertulisClassIds) ? 0 : UjianPeserta::where('ujian_periode_id', $activePeriode->id)->whereIn('school_class_id', $tertulisClassIds)->count();
+            $cbtCount = empty($cbtClassIds) ? 0 : UjianPeserta::where('ujian_periode_id', $activePeriode->id)->whereIn('school_class_id', $cbtClassIds)->count();
+
             $query = UjianPeserta::with(['student', 'schoolClass', 'ruang'])
                 ->where('ujian_periode_id', $activePeriode->id);
+
+            if (empty($targetClassIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('school_class_id', $targetClassIds);
+            }
 
             if ($selectedClassId && $selectedClassId !== 'SEMUA') {
                 $query->where('school_class_id', $selectedClassId);
@@ -71,8 +112,10 @@ class PesertaKartuUjianController extends Controller
                 ->withQueryString();
         }
 
-        $classes = SchoolClass::ordered()->get();
-        $ruangs = UjianRuang::orderBy('kode_ruang')->get();
+        $classes = $allClasses->whereIn('id', $targetClassIds)->values();
+        $ruangs = UjianRuang::orderBy('kode_ruang')->get()->filter(function (UjianRuang $r) use ($targetClassIds): bool {
+            return ! $r->isKelas() || in_array((int) $r->school_class_id, array_map('intval', $targetClassIds), true);
+        })->values();
 
         return view('ujian.kartu.index', compact(
             'periodes',
@@ -82,7 +125,11 @@ class PesertaKartuUjianController extends Controller
             'ruangs',
             'selectedClassId',
             'selectedRuangId',
-            'search'
+            'search',
+            'activeMode',
+            'tertulisCount',
+            'cbtCount',
+            'hasExplicitModeRules'
         ));
     }
 

@@ -38,13 +38,13 @@
             confirmButtonText: opts.confirmText || tone.confirmText,
             cancelButtonText: opts.cancelText || 'Batal',
             confirmButtonColor: tone.btnColor,
-            cancelButtonColor: '#E2E8F0',
+            cancelButtonColor: '#334155',
             reverseButtons: true,
             focusCancel: (opts.tone || 'danger') === 'danger',
             customClass: {
                 ...SWAL_CLASSES,
                 confirmButton: `${SWAL_CLASSES.confirmButton} ${(opts.tone === 'warning' || opts.tone === 'success') ? 'text-black' : 'text-white'}`,
-                cancelButton: `${SWAL_CLASSES.cancelButton} text-slate-900`,
+                cancelButton: `${SWAL_CLASSES.cancelButton} text-white`,
             },
         });
 

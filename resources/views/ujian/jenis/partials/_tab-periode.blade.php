@@ -71,6 +71,7 @@
                                     'tanggal_selesai' => $p->tanggal_selesai ? $p->tanggal_selesai->format('Y-m-d') : '',
                                     'tempat_cetak' => $p->tempat_cetak ?? 'Tanggamus',
                                     'tanggal_cetak_kartu' => $p->tanggal_cetak_kartu ? $p->tanggal_cetak_kartu->format('Y-m-d') : '',
+                                    'by_level' => $p->metode_ujian_rules['by_level'] ?? [],
                                 ]) }})"
                                 class="px-2 py-1 bg-[#4DABF7] hover:bg-blue-400 text-white rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000] cursor-pointer inline-flex items-center gap-1"
                                 title="Edit Periode">

@@ -521,6 +521,7 @@
                 labelSingle.textContent = 'Bentuk Ujian';
             }
         }
+        syncJadwalModalModeFields('add');
     }
 
     function openEditJadwalModal(j) {
@@ -573,6 +574,12 @@
 
         document.getElementById('edit_catatan').value = j.catatan || '';
 
+        const editMetodeEl = document.getElementById('edit_metode_ujian');
+        if (editMetodeEl) {
+            editMetodeEl.value = j.metode_ujian || '';
+            syncJadwalModalModeFields('edit');
+        }
+
         const selectedLevels = (j.tingkat || '').split(',').map(s => s.trim()).filter(Boolean);
         document.querySelectorAll('.edit-tingkat-cb').forEach(cb => {
             cb.checked = selectedLevels.includes(cb.value);
@@ -581,8 +588,24 @@
         document.getElementById('modalEditJadwal').classList.remove('hidden');
     }
 
+    function syncJadwalModalModeFields(prefix) {
+        const selectEl = document.getElementById(`${prefix}_metode_ujian`);
+        const panelEl = document.getElementById(`${prefix}_cbt_fields_panel`);
+        if (!selectEl || !panelEl) return;
+
+        let resolved = selectEl.value;
+        if (!resolved && prefix === 'add') {
+            const checkedLevels = Array.from(document.querySelectorAll('#modalTambahJadwal input[name="tingkat_list[]"]:checked')).map(cb => cb.value);
+            const rules = @json($activePeriode?->metode_ujian_rules['by_level'] ?? []);
+            resolved = checkedLevels.some(lvl => (rules[String(lvl)] || (Number(lvl) >= 4 ? 'cbt' : 'tertulis')) === 'cbt') ? 'cbt' : 'tertulis';
+        }
+
+        panelEl.classList.toggle('hidden', resolved !== 'cbt');
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         updateBentukUjianAddForm();
+        syncJadwalModalModeFields('add');
         updateCoverageScopeOptions();
         updateBulkJadwalState();
     });

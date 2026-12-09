@@ -704,6 +704,7 @@
         }
     </script>
     @include('partials._sidebar-scroll-persistence', ['portalKey' => 'guru'])
+    @include('partials._responsive-table-script')
     @stack('scripts')
 </body>
 </html>

@@ -16,21 +16,6 @@
                 Kelas {{ $lvl }}
             </a>
         @endfor
-
-        <span class="mx-1 text-slate-400">|</span>
-        @php $curMetode = request('metode', $selectedMetode ?? 'all'); @endphp
-        <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['metode' => 'all'])) }}"
-           class="px-2.5 py-1 text-xs font-black rounded-lg border-2 border-black {{ $curMetode === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700' }}">
-            Semua Metode
-        </a>
-        <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['metode' => 'tertulis'])) }}"
-           class="px-2.5 py-1 text-xs font-black rounded-lg border-2 border-black {{ $curMetode === 'tertulis' ? 'bg-slate-700 text-white' : 'bg-white text-slate-700' }}">
-            📝 Tertulis
-        </a>
-        <a href="{{ route('ujian.jadwal.index', array_merge(request()->query(), ['metode' => 'cbt'])) }}"
-           class="px-2.5 py-1 text-xs font-black rounded-lg border-2 border-black {{ $curMetode === 'cbt' ? 'bg-[#5294FF] text-white' : 'bg-white text-slate-700' }}">
-            💻 CBT
-        </a>
     </div>
 
     <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -91,8 +76,10 @@
                     <th class="p-2.5 border-r border-black text-center w-28">Durasi (Menit)</th>
                     <th class="p-2.5 border-r border-black text-center w-28">Bentuk Ujian</th>
                     <th class="p-2.5 border-r border-black">Mata Pelajaran</th>
-                    <th class="p-2.5 border-r border-black">Rombel / Tingkat</th>
-                    <th class="p-2.5 border-r border-black text-center">Mode CBT</th>
+                    <th class="p-2.5 border-r border-black whitespace-nowrap min-w-[110px]">Rombel / Tingkat</th>
+                    @if(($activeMode ?? 'tertulis') === 'cbt')
+                        <th class="p-2.5 border-r border-black text-center">Status Bank Soal CBT</th>
+                    @endif
                     <th class="p-2.5 text-center w-24">Aksi</th>
                 </tr>
             </thead>
@@ -112,8 +99,8 @@
                             <div>{{ $j->tanggal_ujian->locale('id')->translatedFormat('l') }}</div>
                             <div class="text-[11px] font-mono font-normal text-slate-600">{{ $j->tanggal_ujian->format('d/m/Y') }}</div>
                         </td>
-                        <td class="p-2.5 border-r border-black text-center">
-                            <span class="px-2 py-0.5 rounded bg-[#FFD43B] border border-black font-black text-[11px] shadow-[1px_1px_0px_0px_#000]">
+                        <td class="p-2.5 border-r border-black text-center whitespace-nowrap">
+                            <span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded bg-[#FFD43B] border border-black font-black text-[11px] shadow-[1px_1px_0px_0px_#000]">
                                 Sesi {{ $j->sesi_ke }}
                             </span>
                         </td>
@@ -123,8 +110,8 @@
                         <td class="p-2.5 border-r border-black text-center font-mono font-bold text-black">
                             {{ substr($j->jam_selesai, 0, 5) }}
                         </td>
-                        <td class="p-2.5 border-r border-black text-center font-bold">
-                            <span class="px-2 py-0.5 rounded bg-blue-100 border border-blue-400 text-blue-950 text-[11px]">
+                        <td class="p-2.5 border-r border-black text-center font-bold whitespace-nowrap">
+                            <span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded bg-blue-100 border border-blue-400 text-blue-950 text-[11px]">
                                 {{ $j->durasi_menit }} Menit
                             </span>
                         </td>
@@ -149,35 +136,37 @@
                         <td class="p-2.5 border-r border-black font-bold text-black text-sm">
                             {{ $j->nama_mapel }}
                         </td>
-                        <td class="p-2.5 border-r border-black">
-                            <span class="px-2 py-0.5 rounded font-black text-[11px] bg-[#E7F5FF] text-blue-950 border border-black">
+                        <td class="p-2.5 border-r border-black whitespace-nowrap">
+                            <span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded font-black text-[11px] bg-[#E7F5FF] text-blue-950 border border-black">
                                 {{ $j->target_kelas }}
                             </span>
                         </td>
-                        <td class="p-2.5 border-r border-black text-center whitespace-nowrap">
-                            @if($j->cbtSchedule)
-                                <div class="flex flex-col items-center gap-1">
-                                    <span class="px-2 py-0.5 rounded bg-[#20C997] text-black border border-black font-black text-[10px]">CBT Siap</span>
-                                    <div class="flex gap-1">
-                                        <a href="{{ route('cbt.manage.monitoring.index', ['cbt_schedule_id' => $j->cbtSchedule->id]) }}" class="underline text-[10px] font-bold text-blue-900">Monitoring</a>
-                                        <a href="{{ route('cbt.manage.nilai.index', ['cbt_schedule_id' => $j->cbtSchedule->id]) }}" class="underline text-[10px] font-bold text-indigo-900">Nilai</a>
+                        @if(($activeMode ?? 'tertulis') === 'cbt')
+                            <td class="p-2.5 border-r border-black text-center whitespace-nowrap">
+                                @if($j->cbtSchedule && $j->cbtSchedule->cbt_question_bank_id)
+                                    <div class="flex flex-col items-center gap-1">
+                                        <span class="px-2 py-0.5 rounded {{ $j->cbtSchedule->is_active ? 'bg-[#20C997] text-black' : 'bg-slate-200 text-slate-800' }} border border-black font-black text-[10px]">
+                                            {{ $j->cbtSchedule->is_active ? 'Aktif' : 'Siap (Nonaktif)' }}: {{ $j->cbtSchedule->questionBank?->bank_code ?? '-' }}
+                                        </span>
+                                        <div class="flex gap-1.5">
+                                            <a href="{{ route('cbt.manage.jadwal.edit', $j->cbtSchedule) }}" class="underline text-[10px] font-bold text-slate-900">Edit CBT</a>
+                                            <a href="{{ route('cbt.manage.monitoring.index', ['cbt_schedule_id' => $j->cbtSchedule->id]) }}" class="underline text-[10px] font-bold text-blue-900">Monitoring</a>
+                                            <a href="{{ route('cbt.manage.nilai.index', ['cbt_schedule_id' => $j->cbtSchedule->id]) }}" class="underline text-[10px] font-bold text-indigo-900">Nilai</a>
+                                        </div>
                                     </div>
-                                </div>
-                            @elseif($j->metode_ujian === 'cbt')
-                                <a href="{{ route('cbt.manage.jadwal.create', ['ujian_jadwal_id' => $j->id]) }}"
-                                   class="inline-block px-2.5 py-1 bg-[#FFF3BF] hover:bg-yellow-300 text-amber-950 rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000]">
-                                    CBT — Pilih Bank Soal
-                                </a>
-                            @else
-                                <div class="flex flex-col items-center gap-1">
-                                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 border border-slate-500 font-black text-[10px]">Tertulis</span>
-                                    <a href="{{ route('cbt.manage.jadwal.create', ['ujian_jadwal_id' => $j->id]) }}"
-                                       class="text-[10px] font-bold text-blue-800 underline">
-                                        Aktifkan CBT
+                                @elseif($j->cbtSchedule)
+                                    <a href="{{ route('cbt.manage.jadwal.edit', $j->cbtSchedule) }}"
+                                       class="inline-block px-2.5 py-1 bg-[#FFF3BF] hover:bg-yellow-300 text-amber-950 rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000]">
+                                        Pilih Bank Soal
                                     </a>
-                                </div>
-                            @endif
-                        </td>
+                                @else
+                                    <a href="{{ route('cbt.manage.jadwal.create', ['ujian_jadwal_id' => $j->id]) }}"
+                                       class="inline-block px-2.5 py-1 bg-[#FFF3BF] hover:bg-yellow-300 text-amber-950 rounded text-[10px] font-black border border-black shadow-[1px_1px_0px_0px_#000]">
+                                        CBT — Pilih Bank Soal
+                                    </a>
+                                @endif
+                            </td>
+                        @endif
                         <td class="p-2.5 text-center">
                             <div class="flex items-center justify-center gap-1.5">
                                 <button type="button" 
@@ -197,13 +186,13 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="12" class="p-6 text-center text-slate-500 italic">
-                            Belum ada slot jadwal ujian untuk periode ini. Klik <strong>+ Tambah Slot Jadwal</strong> untuk mulai menyusun.
+                        <td colspan="{{ ($activeMode ?? 'tertulis') === 'cbt' ? 12 : 11 }}" class="p-6 text-center text-slate-500 italic">
+                            Belum ada slot jadwal {{ ($activeMode ?? 'tertulis') === 'cbt' ? 'Ujian CBT' : 'Ujian Tertulis' }} untuk periode ini.
                         </td>
                     </tr>
                 @endforelse
                 <tr id="empty_search_row" style="display: none;">
-                    <td colspan="12" class="p-6 text-center text-slate-500 font-bold italic">
+                    <td colspan="{{ ($activeMode ?? 'tertulis') === 'cbt' ? 12 : 11 }}" class="p-6 text-center text-slate-500 font-bold italic">
                         Tidak ada jadwal ujian yang cocok dengan pencarian atau filter bentuk ujian.
                     </td>
                 </tr>

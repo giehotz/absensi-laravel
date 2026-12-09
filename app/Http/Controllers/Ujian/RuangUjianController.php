@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Ujian;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ujian\Concerns\ResolvesUjianMode;
 use App\Models\AttendanceSetting;
 use App\Models\SchoolClass;
+use App\Models\Ujian\UjianJadwal;
 use App\Models\Ujian\UjianPengaturanTtd;
 use App\Models\Ujian\UjianPeriode;
 use App\Models\Ujian\UjianPeserta;
@@ -16,18 +18,53 @@ use Illuminate\View\View;
 
 class RuangUjianController extends Controller
 {
-    public function index(): View
+    use ResolvesUjianMode;
+
+    public function index(Request $request): View
     {
-        $ruangs = UjianRuang::with('schoolClass')
+        $activeMode = $this->resolveOperationalMode($request);
+        $activePeriode = UjianPeriode::where('is_active', true)->orderByDesc('id')->first()
+            ?? UjianPeriode::orderByDesc('id')->first();
+
+        $fallbackTertulisLevels = [];
+        $fallbackCbtLevels = [];
+        if ($activePeriode && empty($activePeriode->metode_ujian_rules)) {
+            $periodJadwals = UjianJadwal::query()
+                ->where('ujian_periode_id', $activePeriode->id)
+                ->get(['tingkat', 'metode_ujian']);
+            $fallbackTertulisLevels = $periodJadwals->where('metode_ujian', 'tertulis')
+                ->flatMap(fn (UjianJadwal $j) => $j->getTargetLevels())
+                ->unique()->values()->all();
+            $fallbackCbtLevels = $periodJadwals->where('metode_ujian', 'cbt')
+                ->flatMap(fn (UjianJadwal $j) => $j->getTargetLevels())
+                ->unique()->values()->all();
+        }
+
+        $allRuangs = UjianRuang::with('schoolClass')
             ->withCount(['pesertas', 'jadwalPengawas'])
             ->orderBy('kode_ruang')
             ->get();
+
+        $tertulisRuangs = $allRuangs->filter(fn (UjianRuang $r): bool => ! $r->isKelas() || ! $r->schoolClass || $this->classMatchesMode($r->schoolClass, $activePeriode, 'tertulis', $fallbackTertulisLevels))->values();
+        $cbtRuangs = $allRuangs->filter(fn (UjianRuang $r): bool => ! $r->isKelas() || ! $r->schoolClass || $this->classMatchesMode($r->schoolClass, $activePeriode, 'cbt', $fallbackCbtLevels))->values();
+
+        $ruangs = $activeMode === 'cbt' ? $cbtRuangs : $tertulisRuangs;
+        $tertulisCount = $tertulisRuangs->count();
+        $cbtCount = $cbtRuangs->count();
 
         $totalKelas = SchoolClass::count();
         $totalKelasNon6 = SchoolClass::where('level', '!=', '6')->count();
         $sesis = UjianSesi::orderBy('sesi_ke')->get();
 
-        return view('ujian.ruang.index', compact('ruangs', 'totalKelas', 'totalKelasNon6', 'sesis'));
+        return view('ujian.ruang.index', compact(
+            'ruangs',
+            'totalKelas',
+            'totalKelasNon6',
+            'sesis',
+            'activeMode',
+            'tertulisCount',
+            'cbtCount'
+        ));
     }
 
     public function syncFromClasses(Request $request): RedirectResponse

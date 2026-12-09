@@ -101,18 +101,18 @@
                                     <span class="neo-badge bg-[#FFF3BF] text-amber-950">Draft</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3">
+                            <td class="px-4 py-3 whitespace-nowrap">
                                 <div class="flex items-center justify-end gap-2">
                                     <a href="{{ route('cbt.manage.bank-soal.show', $bank) }}"
-                                       class="neo-btn bg-[#5294FF] text-white px-3 py-1.5 text-xs">Kelola</a>
+                                       class="neo-btn bg-[#5294FF] text-white px-3 py-1.5 text-xs whitespace-nowrap">Kelola</a>
                                     @can('update', $bank)
                                         <a href="{{ route('cbt.manage.bank-soal.edit', $bank) }}"
-                                           class="neo-btn bg-white px-3 py-1.5 text-xs">Edit</a>
+                                           class="neo-btn bg-white px-3 py-1.5 text-xs whitespace-nowrap">Edit</a>
                                         <form action="{{ route('cbt.manage.bank-soal.destroy', $bank) }}" method="POST"
                                               data-confirm="Hapus bank soal {{ $bank->bank_code }} beserta seluruh soal dan medianya?">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="neo-btn bg-[#FF6B6B] text-white px-3 py-1.5 text-xs">Hapus</button>
+                                            <button type="submit" class="neo-btn bg-[#FF6B6B] text-white px-3 py-1.5 text-xs whitespace-nowrap">Hapus</button>
                                         </form>
                                     @endcan
                                 </div>

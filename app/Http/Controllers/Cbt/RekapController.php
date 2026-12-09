@@ -147,6 +147,11 @@ class RekapController extends Controller
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ], [
+            'reason.required' => 'Alasan buka kunci wajib diisi.',
+            'reason.string' => 'Alasan buka kunci harus berupa teks yang valid.',
+            'reason.min' => 'Alasan buka kunci minimal 3 karakter (contoh: Revisi nilai).',
+            'reason.max' => 'Alasan buka kunci maksimal 255 karakter.',
         ]);
 
         $recapService->unlockSchedule($schedule, $user, trim($validated['reason']));

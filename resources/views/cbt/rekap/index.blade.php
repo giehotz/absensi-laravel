@@ -60,7 +60,7 @@
                                     @if($sch->is_recapped)
                                         <form method="POST" action="{{ route('cbt.manage.rekap.unlock', $sch) }}" class="inline-flex items-center gap-1">
                                             @csrf
-                                            <input type="text" name="reason" required placeholder="Alasan buka kunci..." class="neo-input text-[11px] bg-white w-36 py-1">
+                                            <input type="text" name="reason" required minlength="3" maxlength="255" placeholder="Alasan (min. 3 karakter)..." aria-label="Alasan buka kunci" class="neo-input text-[11px] bg-white w-44 py-1">
                                             <button type="submit" class="px-2.5 py-1 bg-rose-200 border border-black rounded text-[10px] font-black cursor-pointer">Buka Kunci</button>
                                         </form>
                                     @else

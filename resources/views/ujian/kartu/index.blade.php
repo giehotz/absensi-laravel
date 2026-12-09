@@ -40,14 +40,16 @@
                 </button>
 
                 {{-- Tombol Bagi Ruang --}}
-                <form action="{{ route('ujian.kartu.allocate-rooms') }}" method="POST" data-confirm="Distribusikan peserta ke ruang ujian secara otomatis?" data-confirm-tone="primary">
-                    @csrf
-                    <input type="hidden" name="ujian_periode_id" value="{{ $activePeriode->id }}">
-                    <button type="submit" class="px-3.5 py-2 bg-[#F3D9FA] hover:bg-purple-300 text-purple-950 border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
-                        <span>🏫</span>
-                        <span>Bagi Ruang</span>
-                    </button>
-                </form>
+                @if(($activeMode ?? 'tertulis') === 'tertulis')
+                    <form action="{{ route('ujian.kartu.allocate-rooms') }}" method="POST" data-confirm="Distribusikan peserta ke ruang ujian secara otomatis?" data-confirm-tone="primary">
+                        @csrf
+                        <input type="hidden" name="ujian_periode_id" value="{{ $activePeriode->id }}">
+                        <button type="submit" class="px-3.5 py-2 bg-[#F3D9FA] hover:bg-purple-300 text-purple-950 border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
+                            <span>🏫</span>
+                            <span>Bagi Ruang</span>
+                        </button>
+                    </form>
+                @endif
 
                 {{-- Tombol Tambah Peserta Manual --}}
                 <button type="button" onclick="openModalTambahPeserta()" 
@@ -59,10 +61,28 @@
         </div>
     </div>
 
+    {{-- Segmented Mode Switcher Persisten --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <x-ujian.mode-switcher
+            :active-mode="$activeMode ?? 'tertulis'"
+            :tertulis-count="$tertulisCount ?? 0"
+            :cbt-count="$cbtCount ?? 0"
+            route-name="ujian.kartu.index"
+            :query="request()->query()"
+        />
+        @if($activePeriode && ! ($hasExplicitModeRules ?? true))
+            <a href="{{ route('ujian.jadwal.index', ['periode_id' => $activePeriode->id]) }}"
+               class="text-xs font-bold text-blue-800 bg-[#E7F5FF] border-2 border-black rounded-lg px-3 py-2 hover:bg-blue-100">
+                ⚙️ Atur pemetaan tingkat Tertulis/CBT di Jadwal Periode →
+            </a>
+        @endif
+    </div>
+
     {{-- Filter Bar & Tombol Cetak Kartu --}}
     <div class="p-4 bg-white border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] space-y-3">
         <form method="GET" action="{{ route('ujian.kartu.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input type="hidden" name="periode_id" value="{{ $activePeriode?->id }}">
+            <input type="hidden" name="mode" value="{{ $activeMode ?? 'tertulis' }}">
 
             <div>
                 <label class="block text-[11px] font-black text-slate-700 uppercase mb-1">Filter Rombel / Kelas</label>
@@ -128,12 +148,14 @@
                         <span>Cetak Terpilih (<span class="jumlahTerpilihBadge">0</span>)</span>
                     </button>
 
-                    {{-- Tombol Cetak Label Meja Grid A4 --}}
-                    <a href="{{ route('ujian.kartu.print-label-meja', ['periode_id' => $activePeriode->id, 'class_id' => $selectedClassId, 'ruang_id' => $selectedRuangId]) }}" target="_blank"
-                       class="px-3.5 py-1.5 bg-[#FFD43B] hover:bg-yellow-400 text-black border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
-                        <span>🏷️</span>
-                        <span>Cetak Label Meja</span>
-                    </a>
+                    {{-- Tombol Cetak Label Meja Grid A4 (Khusus Tertulis / Ruang Fisik) --}}
+                    @if(($activeMode ?? 'tertulis') === 'tertulis')
+                        <a href="{{ route('ujian.kartu.print-label-meja', ['periode_id' => $activePeriode->id, 'class_id' => $selectedClassId, 'ruang_id' => $selectedRuangId]) }}" target="_blank"
+                           class="px-3.5 py-1.5 bg-[#FFD43B] hover:bg-yellow-400 text-black border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
+                            <span>🏷️</span>
+                            <span>Cetak Label Meja</span>
+                        </a>
+                    @endif
 
                     {{-- Tombol Cetak Filter (Semua / Kelas Terpilih) --}}
                     <button type="button" onclick="cetakKartuFilter()"
@@ -175,7 +197,11 @@
                         <th class="p-2.5 border-r border-black whitespace-nowrap min-w-[110px]">NIS / NISN</th>
                         <th class="p-2.5 border-r border-black text-center whitespace-nowrap min-w-[90px]">Kelas</th>
                         <th class="p-2.5 border-r border-black min-w-[160px]">Tempat, Tanggal Lahir</th>
-                        <th class="p-2.5 border-r border-black text-center whitespace-nowrap min-w-[120px]">Ruang / Sesi</th>
+                        @if(($activeMode ?? 'tertulis') === 'cbt')
+                            <th class="p-2.5 border-r border-black text-center whitespace-nowrap min-w-[150px]">Sesi &amp; Kelayakan CBT</th>
+                        @else
+                            <th class="p-2.5 border-r border-black text-center whitespace-nowrap min-w-[120px]">Ruang / Kursi</th>
+                        @endif
                         <th class="p-2.5 text-center whitespace-nowrap w-28">Aksi</th>
                     </tr>
                 </thead>
@@ -223,7 +249,16 @@
                                 {{ $p->tempat_tanggal_lahir }}
                             </td>
                             <td class="p-2.5 border-r border-black text-center whitespace-nowrap">
-                                @if($p->ruang)
+                                @if(($activeMode ?? 'tertulis') === 'cbt')
+                                    <div class="font-bold text-black">Sesi {{ $p->sesi ?: 1 }}</div>
+                                    <div class="mt-0.5">
+                                        @if($p->is_eligible)
+                                            <span class="px-2 py-0.5 rounded bg-[#D3F9D8] text-emerald-950 border border-black font-black text-[10px]">Eligible CBT</span>
+                                        @else
+                                            <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-600 font-black text-[10px]">Non-Eligible</span>
+                                        @endif
+                                    </div>
+                                @elseif($p->ruang)
                                     <div class="font-bold text-black">{{ $p->ruang->nama_ruang }}</div>
                                     <div class="text-[10px] text-slate-500">Kursi: {{ $p->nomor_kursi ?: '-' }}</div>
                                 @else
@@ -611,10 +646,12 @@
                         class="px-4 py-2 bg-[#20C997] hover:bg-emerald-400 text-black border-2 border-black rounded-lg text-xs font-heading font-black uppercase shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
                     <span>🖨️</span> Cetak Kartu (<span class="jumlahTerpilihBadge">0</span>)
                 </button>
-                <button type="button" onclick="cetakLabelMejaTerpilih()" 
-                        class="px-4 py-2 bg-[#5294FF] hover:bg-blue-500 text-white border-2 border-black rounded-lg text-xs font-heading font-black uppercase shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
-                    <span>🏷️</span> Cetak Label Meja (<span class="jumlahTerpilihBadge">0</span>)
-                </button>
+                @if(($activeMode ?? 'tertulis') === 'tertulis')
+                    <button type="button" onclick="cetakLabelMejaTerpilih()" 
+                            class="px-4 py-2 bg-[#5294FF] hover:bg-blue-500 text-white border-2 border-black rounded-lg text-xs font-heading font-black uppercase shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer">
+                        <span>🏷️</span> Cetak Label Meja (<span class="jumlahTerpilihBadge">0</span>)
+                    </button>
+                @endif
             </div>
         </div>
     </div>

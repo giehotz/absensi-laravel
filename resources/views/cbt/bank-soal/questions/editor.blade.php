@@ -246,7 +246,7 @@
                         </div>
 
                         <div id="matchTableViewArea" class="hidden overflow-x-auto border-2 border-black rounded-xl bg-white shadow-[3px_3px_0px_0px_#111]">
-                            <table id="matchMatrixTable" class="w-full border-collapse text-xs">
+                            <table id="matchMatrixTable" class="w-full border-collapse text-xs no-responsive-table">
                                 <thead id="matchMatrixHead"></thead>
                                 <tbody id="matchMatrixBody"></tbody>
                             </table>

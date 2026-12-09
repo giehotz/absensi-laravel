@@ -153,9 +153,23 @@ class JenisUjianController extends Controller
             'tanggal_selesai' => ['nullable', 'date'],
             'tempat_cetak' => ['nullable', 'string', 'max:100'],
             'tanggal_cetak_kartu' => ['nullable', 'date'],
+            'by_level' => ['nullable', 'array'],
+            'by_level.*' => ['required', 'in:tertulis,cbt'],
         ]);
 
-        $validated['tempat_cetak'] = $validated['tempat_cetak'] ?: 'Tanggamus';
+        if (! empty($validated['by_level'])) {
+            $byLevel = [];
+            foreach ($validated['by_level'] as $lvl => $metode) {
+                $byLevel[(string) $lvl] = $metode;
+            }
+            $validated['metode_ujian_rules'] = [
+                'by_level' => $byLevel,
+                'by_class' => [],
+            ];
+        }
+        unset($validated['by_level']);
+
+        $validated['tempat_cetak'] = ! empty($validated['tempat_cetak']) ? $validated['tempat_cetak'] : 'Tanggamus';
         $validated['is_active'] = true;
 
         $periode = UjianPeriode::create($validated);
@@ -178,7 +192,7 @@ class JenisUjianController extends Controller
             'nama_kepala' => $principalName,
             'nip_kepala' => $principalNip,
             'tempat_penetapan' => $validated['tempat_cetak'],
-            'tanggal_penetapan' => $validated['tanggal_cetak_kartu'] ?: now()->toDateString(),
+            'tanggal_penetapan' => ! empty($validated['tanggal_cetak_kartu']) ? $validated['tanggal_cetak_kartu'] : now()->toDateString(),
             'path_logo_kiri' => $setting?->logo,
             'path_watermark' => $setting?->logo,
             'path_gambar_ttd' => $setting?->card_signature_image,
@@ -200,9 +214,24 @@ class JenisUjianController extends Controller
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'tempat_cetak' => ['nullable', 'string', 'max:100'],
             'tanggal_cetak_kartu' => ['nullable', 'date'],
+            'by_level' => ['nullable', 'array'],
+            'by_level.*' => ['required', 'in:tertulis,cbt'],
         ]);
 
-        $validated['tempat_cetak'] = $validated['tempat_cetak'] ?: 'Tanggamus';
+        if (! empty($validated['by_level'])) {
+            $existingRules = $periode->metode_ujian_rules ?? [];
+            $byLevel = [];
+            foreach ($validated['by_level'] as $lvl => $metode) {
+                $byLevel[(string) $lvl] = $metode;
+            }
+            $validated['metode_ujian_rules'] = [
+                'by_level' => $byLevel,
+                'by_class' => $existingRules['by_class'] ?? [],
+            ];
+        }
+        unset($validated['by_level']);
+
+        $validated['tempat_cetak'] = ! empty($validated['tempat_cetak']) ? $validated['tempat_cetak'] : 'Tanggamus';
 
         $periode->update($validated);
 

@@ -69,7 +69,7 @@
     </div>
 
     <div class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
+        <table class="w-full text-left border-collapse text-xs table-matrix">
             <thead>
                 <tr class="bg-slate-900 text-white uppercase text-[11px] font-black">
                     <th class="px-3 py-3 border-r border-slate-700">No</th>

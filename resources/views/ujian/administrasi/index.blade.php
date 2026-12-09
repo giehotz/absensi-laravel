@@ -24,6 +24,7 @@
 
             <!-- Periode Selector -->
             <form action="{{ route('ujian.administrasi.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="mode" value="{{ $activeMode ?? 'tertulis' }}">
                 <label class="text-xs font-bold text-slate-700 whitespace-nowrap">Periode Ujian:</label>
                 <select name="periode_id" onchange="this.form.submit()" class="px-3 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
                     @forelse($periodes as $p)
@@ -38,6 +39,17 @@
         </div>
     </div>
 
+    {{-- Segmented Mode Switcher Persisten --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <x-ujian.mode-switcher
+            :active-mode="$activeMode ?? 'tertulis'"
+            :tertulis-count="$tertulisCount ?? 0"
+            :cbt-count="$cbtCount ?? 0"
+            route-name="ujian.administrasi.index"
+            :query="request()->query()"
+        />
+    </div>
+
     @if(!$activePeriode)
         <div class="p-6 bg-amber-50 border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] text-center">
             <div class="text-3xl mb-2">⚠️</div>
@@ -45,30 +57,54 @@
             <p class="text-xs text-slate-600 mt-1">Silakan aktifkan periode ujian terlebih dahulu pada menu <strong>Jenis & Periode Ujian</strong>.</p>
         </div>
     @else
-        @if(($cbtSchedules ?? collect())->isNotEmpty())
-            <div class="p-5 bg-[#E7F5FF] border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] space-y-3">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <div>
-                        <h2 class="text-sm font-black font-heading text-black uppercase">🖥️ Cetak Dokumen CBT Online ({{ $cbtSchedules->count() }} Jadwal)</h2>
-                        <p class="text-xs font-medium text-slate-700">Pintasan cetak Daftar Nilai, Analisis Butir Soal, dan Berita Acara CBT periode aktif.</p>
+        @if(($activeMode ?? 'tertulis') === 'cbt')
+            {{-- Panel Operasional Nilai, Koreksi, Analisis & Rekap CBT --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <a href="{{ route('cbt.manage.nilai.index') }}" class="p-4 bg-[#FFD43B] hover:bg-yellow-400 border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] transition-all block">
+                    <div class="text-xs font-black uppercase text-black">📊 Nilai, Koreksi &amp; Katrol</div>
+                    <div class="text-[11px] font-semibold text-slate-900 mt-1">Koreksi esai/isian, hitung ulang, katrol nilai, dan cetak daftar nilai CBT.</div>
+                </a>
+                <a href="{{ route('cbt.manage.analisis.index') }}" class="p-4 bg-[#F3D9FA] hover:bg-purple-200 border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] transition-all block">
+                    <div class="text-xs font-black uppercase text-purple-950">🔬 Analisis Butir Soal</div>
+                    <div class="text-[11px] font-semibold text-purple-950 mt-1">Daya beda, tingkat kesukaran, dan opsi pengecoh soal CBT.</div>
+                </a>
+                <a href="{{ route('cbt.manage.monitoring.index') }}" class="p-4 bg-[#D3F9D8] hover:bg-emerald-200 border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] transition-all block">
+                    <div class="text-xs font-black uppercase text-emerald-950">📡 Monitoring CBT</div>
+                    <div class="text-[11px] font-semibold text-emerald-950 mt-1">Pantau progres peserta online dan reset sesi login siswa.</div>
+                </a>
+                <a href="{{ route('cbt.manage.rekap.index') }}" class="p-4 bg-[#E7F5FF] hover:bg-blue-100 border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] transition-all block">
+                    <div class="text-xs font-black uppercase text-blue-950">📁 Rekap Nilai &amp; Excel CBT</div>
+                    <div class="text-[11px] font-semibold text-blue-950 mt-1">Arsip rekap nilai akhir, leger, dan ekspor Excel CBT.</div>
+                </a>
+            </div>
+
+            @if(($cbtSchedules ?? collect())->isNotEmpty())
+                <div class="p-5 bg-[#E7F5FF] border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-black font-heading text-black uppercase">🖥️ Cetak Dokumen CBT Online ({{ $cbtSchedules->count() }} Jadwal)</h2>
+                            <p class="text-xs font-medium text-slate-700">Pintasan cetak Daftar Nilai, Analisis Butir Soal, dan Berita Acara CBT periode aktif.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        @foreach($cbtSchedules as $cbtSch)
+                            <div class="p-3 bg-white border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] space-y-2">
+                                <div class="text-xs font-black text-slate-900">{{ $cbtSch->questionBank?->subject?->name ?? 'Mapel' }} ({{ $cbtSch->ujianJenis?->kode_jenis ?? '-' }})</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <a href="{{ route('cbt.manage.cetak.nilai', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-[#FFD43B] border border-black rounded text-[10px] font-black">Nilai</a>
+                                    <a href="{{ route('cbt.manage.cetak.analisis', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-purple-200 border border-black rounded text-[10px] font-black">Analisis</a>
+                                    <a href="{{ route('cbt.manage.cetak.berita-acara', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-[#20C997] border border-black rounded text-[10px] font-black">Berita Acara</a>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    @foreach($cbtSchedules as $cbtSch)
-                        <div class="p-3 bg-white border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000] space-y-2">
-                            <div class="text-xs font-black text-slate-900">{{ $cbtSch->questionBank?->subject?->name ?? 'Mapel' }} ({{ $cbtSch->ujianJenis?->kode_jenis ?? '-' }})</div>
-                            <div class="flex flex-wrap gap-1.5">
-                                <a href="{{ route('cbt.manage.cetak.nilai', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-[#FFD43B] border border-black rounded text-[10px] font-black">Nilai</a>
-                                <a href="{{ route('cbt.manage.cetak.analisis', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-purple-200 border border-black rounded text-[10px] font-black">Analisis</a>
-                                <a href="{{ route('cbt.manage.cetak.berita-acara', $cbtSch) }}" target="_blank" class="px-2 py-1 bg-[#20C997] border border-black rounded text-[10px] font-black">Berita Acara</a>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
+            @endif
         @endif
+
         <!-- Grid Berkas Administrasi Ruang -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            @if(($activeMode ?? 'tertulis') === 'tertulis')
             
             <!-- Dokumen 1: Daftar Hadir Peserta Ujian -->
             <div class="bg-white border-4 border-black rounded-xl p-5 shadow-[4px_4px_0px_0px_#000] flex flex-col justify-between hover:translate-y-[-2px] transition-transform">
@@ -299,6 +335,7 @@
             </div>
 
             <!-- Dokumen 6: Jadwal Tugas Mengawas Guru -->
+            @endif
             <div class="bg-white border-4 border-black rounded-xl p-5 shadow-[4px_4px_0px_0px_#000] flex flex-col justify-between hover:translate-y-[-2px] transition-transform">
                 <div>
                     <div class="flex items-center justify-between pb-3 border-b-2 border-black mb-3">

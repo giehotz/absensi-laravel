@@ -163,11 +163,15 @@
 
             <div>
                 <label class="block text-slate-700 font-bold mb-1">Metode Pelaksanaan (Override Opsional)</label>
-                <select name="metode_ujian" class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
+                <select id="add_metode_ujian" name="metode_ujian" onchange="syncJadwalModalModeFields('add')" class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
                     <option value="">Otomatis sesuai aturan tingkat</option>
-                    <option value="tertulis">📝 Ujian Tertulis</option>
-                    <option value="cbt">💻 Ujian CBT</option>
+                    <option value="tertulis" @selected(($activeMode ?? 'tertulis') === 'tertulis')>📝 Ujian Tertulis</option>
+                    <option value="cbt" @selected(($activeMode ?? 'tertulis') === 'cbt')>💻 Ujian CBT</option>
                 </select>
+                <div id="add_cbt_fields_panel" class="mt-2 p-2.5 bg-[#E7F5FF] border-2 border-black rounded-lg text-[11px] font-semibold text-slate-800 {{ ($activeMode ?? 'tertulis') === 'cbt' ? '' : 'hidden' }}">
+                    <div class="font-black text-blue-950">💻 Mode Ujian CBT Aktif</div>
+                    <p class="mt-0.5">Jadwal CBT otomatis dibuat untuk menautkan Bank Soal CBT, durasi, token, serta acak soal di tab Ujian CBT.</p>
+                </div>
             </div>
 
             <div>
@@ -298,11 +302,15 @@
 
             <div>
                 <label class="block text-slate-700 font-bold mb-1">Metode Pelaksanaan</label>
-                <select id="edit_metode_ujian" name="metode_ujian" class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
+                <select id="edit_metode_ujian" name="metode_ujian" onchange="syncJadwalModalModeFields('edit')" class="w-full px-2.5 py-2 border-2 border-black rounded-lg bg-slate-50 text-xs font-bold">
                     <option value="">Otomatis sesuai aturan tingkat</option>
                     <option value="tertulis">📝 Ujian Tertulis</option>
                     <option value="cbt">💻 Ujian CBT</option>
                 </select>
+                <div id="edit_cbt_fields_panel" class="mt-2 p-2.5 bg-[#E7F5FF] border-2 border-black rounded-lg text-[11px] font-semibold text-slate-800 hidden">
+                    <div class="font-black text-blue-950">💻 Mode Ujian CBT Aktif</div>
+                    <p class="mt-0.5">Bank Soal CBT, token ujian, dan acak soal dapat diatur melalui tombol Edit CBT pada daftar jadwal CBT.</p>
+                </div>
             </div>
 
             <div>

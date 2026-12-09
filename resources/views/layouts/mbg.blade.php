@@ -264,6 +264,7 @@
         }
     </script>
     @include('partials._sidebar-scroll-persistence', ['portalKey' => 'mbg'])
+    @include('partials._responsive-table-script')
     @stack('scripts')
 </body>
 </html>

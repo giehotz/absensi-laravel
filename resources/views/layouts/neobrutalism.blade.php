@@ -151,6 +151,7 @@
         </div>
     </footer>
     @endunless
+    @include('partials._responsive-table-script')
     @stack('scripts')
 </body>
 </html>

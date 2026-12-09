@@ -349,6 +349,7 @@
         @endif
     </script>
     @include('partials._neo-dialogs')
+    @include('partials._responsive-table-script')
     @stack('scripts')
 </body>
 </html>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Ujian;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ujian\Concerns\ResolvesUjianMode;
 use App\Models\AttendanceSetting;
 use App\Models\Cbt\CbtSchedule;
 use App\Models\Teacher;
@@ -21,6 +22,8 @@ use Illuminate\View\View;
 
 class AdministrasiUjianController extends Controller
 {
+    use ResolvesUjianMode;
+
     /**
      * Hub Navigasi Cetak Berkas Administrasi Ruang Ujian.
      */
@@ -29,17 +32,20 @@ class AdministrasiUjianController extends Controller
         $periodes = UjianPeriode::orderByDesc('id')->get();
         $selectedPeriodeId = $request->query('periode_id', $periodes->firstWhere('is_active', true)?->id ?? $periodes->first()?->id);
         $activePeriode = $periodes->firstWhere('id', $selectedPeriodeId);
+        $activeMode = $this->resolveOperationalMode($request);
 
         $jadwals = collect();
         $ruangs = collect();
         $gurus = collect();
 
         if ($activePeriode) {
-            $jadwals = UjianJadwal::with(['subject', 'schoolClass'])
+            $allJadwals = UjianJadwal::with(['subject', 'schoolClass'])
                 ->where('ujian_periode_id', $activePeriode->id)
                 ->orderBy('tanggal_ujian')
                 ->orderBy('jam_mulai')
                 ->get();
+
+            $jadwals = $allJadwals->where('metode_ujian', 'tertulis')->values();
 
             $ruangs = UjianRuang::orderBy('nama_ruang')->get();
 
@@ -57,7 +63,21 @@ class AdministrasiUjianController extends Controller
                 ->get()
             : collect();
 
-        return view('ujian.administrasi.index', compact('periodes', 'activePeriode', 'jadwals', 'ruangs', 'gurus', 'ttdSetting', 'cbtSchedules'));
+        $tertulisCount = $jadwals->count();
+        $cbtCount = $cbtSchedules->count();
+
+        return view('ujian.administrasi.index', compact(
+            'periodes',
+            'activePeriode',
+            'jadwals',
+            'ruangs',
+            'gurus',
+            'ttdSetting',
+            'cbtSchedules',
+            'activeMode',
+            'tertulisCount',
+            'cbtCount'
+        ));
     }
 
     /**
