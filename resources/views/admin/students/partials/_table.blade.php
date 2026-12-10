@@ -76,8 +76,8 @@
             </form>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+        <div class="hidden md:block overflow-x-auto">
+            <table class="no-responsive-table w-full text-left text-sm">
                 <thead class="bg-[#FFF9DB] border-b-2 border-black text-xs font-black uppercase tracking-wider">
                     <tr>
                         <th class="p-3.5 border-r border-black">No</th>
@@ -101,10 +101,10 @@
                     @forelse($students as $index => $student)
                     <tr class="student-row hover:bg-slate-50 font-medium" 
                         data-search="{{ strtolower(($student->nis ?? '') . ' ' . ($student->nisn ?? '') . ' ' . ($student->user->name ?? '') . ' ' . ($student->user->email ?? '') . ' ' . ($student->schoolClass->name ?? '') . ' ' . ($student->qr_code_identifier ?? '')) }}">
-                        <td class="p-3.5 font-bold text-center border-r border-black">
+                        <td class="p-3.5 font-bold text-center border-r border-black tabular-nums">
                             {{ $students->firstItem() + $index }}
                         </td>
-                        <td class="p-3.5 border-r border-black font-mono text-xs">
+                        <td class="p-3.5 border-r border-black font-mono text-xs tabular-nums">
                             <span class="font-bold text-black">{{ $student->nis }}</span>
                             @if($student->nisn)
                                 <span class="text-slate-400 block text-[10px]">NISN: {{ $student->nisn }}</span>
@@ -355,6 +355,236 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <!-- Mobile Compact Card-Stack (< md) -->
+        <div class="md:hidden p-3 space-y-3" id="studentsMobileList">
+            @forelse($students as $index => $student)
+                @php
+                    $studentName = $student->user->name ?? '-';
+                    $studentEmail = $student->user->email ?? '-';
+                    $studentClass = $student->schoolClass->name ?? '-';
+                    $studentSearch = strtolower(($student->nis ?? '') . ' ' . ($student->nisn ?? '') . ' ' . $studentName . ' ' . $studentEmail . ' ' . $studentClass . ' ' . ($student->qr_code_identifier ?? ''));
+                    $qrPayload = [
+                        'id' => $student->id,
+                        'name' => $student->user->name ?? '',
+                        'nis' => $student->nis,
+                        'nisn' => $student->nisn ?? '-',
+                        'class_name' => $studentClass,
+                        'birth_date' => $student->birth_date ? $student->birth_date->format('d/m/Y') : '-',
+                        'gender' => $student->gender == 'L' ? 'LAKI-LAKI' : 'PEREMPUAN',
+                        'qr' => $student->qr_code_identifier,
+                        'qr_image' => $student->qr_data_uri,
+                        'photo_url' => $student->photo ? $student->photo_url : null,
+                    ];
+                    $resetPassDefault = !empty($student->nisn) ? $student->nisn : (!empty($student->nis) ? $student->nis : 'password');
+                    $resetPassLabel = !empty($student->nisn) ? 'NISN' : (!empty($student->nis) ? 'NIS' : 'Default');
+                @endphp
+
+                <x-ui.mobile-card class="student-row" data-search="{{ $studentSearch }}">
+                    <x-slot:header>
+                        <div class="flex items-start justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div class="w-10 h-10 rounded-lg border-2 border-black bg-slate-100 inline-flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden shadow-[1.5px_1.5px_0px_#000]">
+                                    @if($student->photo)
+                                        <img src="{{ $student->photo_url }}" alt="{{ $studentName }}" class="w-full h-full object-cover">
+                                    @else
+                                        <span class="text-slate-700 font-mono leading-none">{{ strtoupper(substr($studentName, 0, 2)) }}</span>
+                                    @endif
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-extrabold text-sm text-slate-900 leading-tight truncate">
+                                        {{ $studentName }}
+                                    </div>
+                                    <div class="text-xs text-slate-600 truncate mt-0.5 font-mono">
+                                        {{ $studentEmail }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span class="px-2 py-0.5 rounded border border-black bg-[#E7F5FF] text-blue-950 font-extrabold text-[11px] leading-tight">
+                                    {{ $studentClass }}
+                                </span>
+                                <span class="px-1.5 py-0.5 rounded border border-black font-extrabold text-[11px] leading-tight {{ $student->gender == 'L' ? 'bg-[#D0EBFF] text-blue-950' : 'bg-[#FCC2D7] text-rose-950' }}">
+                                    {{ $student->gender }}
+                                </span>
+                            </div>
+                        </div>
+                    </x-slot:header>
+
+                    <x-slot:meta>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">NIS / NISN</div>
+                            <div class="font-mono text-xs font-bold text-slate-900 tabular-nums mt-0.5 truncate">{{ $student->nis }}</div>
+                            @if($student->nisn)
+                                <div class="text-[11px] text-slate-600 font-mono tabular-nums truncate">NISN: {{ $student->nisn }}</div>
+                            @endif
+                        </div>
+
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">QR PRESENSI</div>
+                            <div class="flex items-center gap-2 mt-0.5 min-w-0">
+                                <button type="button"
+                                        onclick="previewQr({{ json_encode($qrPayload) }})"
+                                        class="p-0.5 bg-white border border-black rounded shrink-0 cursor-pointer hover:bg-[#FFF9DB]"
+                                        title="Klik untuk melihat pratinjau kartu & QR"
+                                        aria-label="Pratinjau QR {{ $studentName }}">
+                                    <img src="{{ $student->qr_data_uri }}" alt="QR {{ $student->nis }}" class="w-7 h-7 object-contain block">
+                                </button>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 leading-tight">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 inline-block shrink-0"></span>
+                                        <span>Siap Scan</span>
+                                    </div>
+                                    <div class="font-mono text-[11px] font-bold text-slate-800 truncate">{{ $student->qr_code_identifier }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </x-slot:meta>
+
+                    @if($currentTab === 'manual')
+                        <div class="bg-amber-50/70 border border-slate-200 rounded-lg p-2.5 text-xs space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-600 truncate">Input: <strong class="text-slate-900">{{ $student->createdBy?->name ?? 'Admin / Sistem' }}</strong></span>
+                                @if($student->last_synced_at)
+                                    <span class="px-1.5 py-0.5 rounded border border-black bg-[#D3F9D8] text-emerald-900 font-bold text-[10px] shrink-0">Cocok API</span>
+                                @else
+                                    <span class="px-1.5 py-0.5 rounded border border-black bg-[#FFF3BF] text-amber-900 font-bold text-[10px] shrink-0">Data Lokal</span>
+                                @endif
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                @if($student->audit_status === 'verified')
+                                    <span class="px-1.5 py-0.5 rounded border border-black bg-[#D0EBFF] text-blue-900 font-bold text-[10px]">Terverifikasi</span>
+                                @elseif($student->audit_status === 'flagged')
+                                    <span class="px-1.5 py-0.5 rounded border border-black bg-[#FFC9C9] text-rose-900 font-bold text-[10px]">Flagged</span>
+                                @else
+                                    <span class="px-1.5 py-0.5 rounded border border-black bg-slate-100 text-slate-800 font-bold text-[10px]">Menunggu Audit</span>
+                                @endif
+                                <button type="button"
+                                        onclick="openAuditModal({{ json_encode([
+                                            'id' => $student->id,
+                                            'name' => $student->user?->name ?? 'Siswa',
+                                            'nis' => $student->nis,
+                                            'audit_status' => $student->audit_status ?? 'pending',
+                                            'audit_note' => $student->audit_note ?? '',
+                                            'audited_by' => $student->auditedBy?->name ?? null,
+                                            'audited_at' => $student->audited_at?->format('d/m/Y H:i') ?? null,
+                                        ]) }})"
+                                        class="px-2 py-1 rounded border border-black bg-[#FFD43B] hover:bg-yellow-400 text-black font-bold text-[11px] cursor-pointer">
+                                    Verifikasi Audit
+                                </button>
+                            </div>
+                        </div>
+                    @elseif($currentTab === 'inactive')
+                        <div class="bg-rose-50/70 border border-rose-200 rounded-lg p-2.5 text-xs flex items-center justify-between gap-2">
+                            <span class="font-bold text-rose-900">Akun Nonaktif</span>
+                            <span class="font-mono text-[11px] text-slate-600 tabular-nums">{{ $student->deleted_at?->format('d/m/Y H:i') ?? '-' }}</span>
+                        </div>
+                    @endif
+
+                    <x-slot:actions>
+                        @if($currentTab === 'inactive')
+                            <div class="grid grid-cols-2 gap-2">
+                                <form action="{{ route('admin.students.restore', $student->id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit"
+                                            onclick="return confirm('Aktifkan kembali siswa ' + {{ json_encode($student->user->name ?? 'Siswa') }} + '? Siswa akan kembali aktif di rombel dan presensi.')"
+                                            class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                            title="Aktifkan Kembali">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                        </svg>
+                                        <span>Aktifkan</span>
+                                    </button>
+                                </form>
+
+                                <form action="{{ route('admin.students.force-delete', $student->id) }}" method="POST">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            onclick="return confirm('PERINGATAN: Apakah Anda yakin ingin menghapus PERMANEN siswa ' + {{ json_encode($student->user->name ?? 'Siswa') }} + '? Data dan foto akan dihapus selamanya dari sistem!')"
+                                            class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                            title="Hapus Permanen">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                        </svg>
+                                        <span>Hapus</span>
+                                    </button>
+                                </form>
+                            </div>
+                        @else
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <!-- 1. Kartu & QR -->
+                                <button type="button"
+                                        onclick="previewQr({{ json_encode($qrPayload) }})"
+                                        class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                        title="Kartu & QR" aria-label="Lihat Kartu & QR">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                                    </svg>
+                                    <span>Kartu</span>
+                                </button>
+
+                                <!-- 2. Reset Password -->
+                                <form action="{{ route('admin.students.reset-password', $student) }}" method="POST">
+                                    @csrf
+                                    <button type="button"
+                                            onclick="confirmResetPassword(this, {{ json_encode($student->user->name ?? 'Siswa') }}, {{ json_encode($resetPassDefault) }}, {{ json_encode($resetPassLabel) }})"
+                                            class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                            title="Reset Password ({{ $resetPassLabel }})" aria-label="Reset Password">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                                        </svg>
+                                        <span>Reset</span>
+                                    </button>
+                                </form>
+
+                                <!-- 3. Edit Siswa -->
+                                <a href="{{ route('admin.students.edit', $student) }}"
+                                   class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                   title="Edit Siswa" aria-label="Edit Siswa">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                    <span>Edit</span>
+                                </a>
+
+                                <!-- 4. Hapus Siswa -->
+                                <form action="{{ route('admin.students.destroy', $student) }}" method="POST">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="button"
+                                            onclick="confirmDeleteStudent(this, {{ json_encode($student->user->name ?? 'Siswa') }})"
+                                            class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                            title="Hapus Siswa" aria-label="Hapus Siswa">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                        </svg>
+                                        <span>Hapus</span>
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
+                    </x-slot:actions>
+                </x-ui.mobile-card>
+            @empty
+                <div class="p-6 text-center text-slate-500 font-semibold bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl">
+                    @if(!empty($search))
+                        <div class="flex flex-col items-center justify-center gap-2">
+                            <span class="text-2xl">🔍</span>
+                            <span class="font-bold text-black text-sm">Tidak ditemukan data siswa untuk "{{ $search }}"</span>
+                            <span class="text-xs text-slate-500">Coba gunakan kata kunci lain (Nama Siswa, NIS, NISN, atau QR Identifier).</span>
+                            <a href="{{ route('admin.students.index', array_filter(['academic_year' => $selectedAcademicYear != ($activeYearName ?? '') ? $selectedAcademicYear : null, 'class_id' => $selectedClassId, 'per_page' => $perPage != '25' ? $perPage : null])) }}"
+                               class="neo-btn bg-[#FFD43B] hover:bg-[#fcc419] text-black text-xs font-bold px-3.5 py-2 mt-1 shadow-[2px_2px_0px_#000] cursor-pointer inline-flex items-center gap-1.5">
+                                <span>✕</span> Reset Pencarian
+                            </a>
+                        </div>
+                    @else
+                        Belum ada data siswa ditemukan.
+                    @endif
+                </div>
+            @endforelse
         </div>
 
         <!-- Table Footer / Pagination Info & Links -->

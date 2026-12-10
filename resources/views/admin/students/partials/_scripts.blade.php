@@ -140,6 +140,7 @@
         if (!searchInput) return;
 
         let clientSearchNoMatchRow = null;
+        let clientSearchNoMatchMobile = null;
 
         searchInput.addEventListener('input', function() {
             const query = this.value.trim().toLowerCase();
@@ -178,6 +179,29 @@
                     clientSearchNoMatchRow.style.display = '';
                 } else if (clientSearchNoMatchRow) {
                     clientSearchNoMatchRow.style.display = 'none';
+                }
+            }
+
+            const mobileList = document.getElementById('studentsMobileList');
+            if (mobileList) {
+                if (visibleCount === 0 && query !== '') {
+                    if (!clientSearchNoMatchMobile) {
+                        clientSearchNoMatchMobile = document.createElement('div');
+                        clientSearchNoMatchMobile.id = 'clientSearchNoMatchMobile';
+                        clientSearchNoMatchMobile.className = 'p-5 text-center bg-amber-50/70 border-2 border-black rounded-xl';
+                        clientSearchNoMatchMobile.innerHTML = `
+                            <p class="text-xs font-bold text-slate-800">
+                                Tidak ada siswa yang cocok di tampilan halaman ini.
+                            </p>
+                            <p class="text-[11px] text-slate-500 mt-1">
+                                Tekan <kbd class="px-1.5 py-0.5 bg-white border border-black rounded text-[10px] font-bold shadow-[1px_1px_0px_#000]">Enter</kbd> atau klik tombol <b>Cari</b> untuk mencari di seluruh data siswa.
+                            </p>
+                        `;
+                        mobileList.appendChild(clientSearchNoMatchMobile);
+                    }
+                    clientSearchNoMatchMobile.style.display = '';
+                } else if (clientSearchNoMatchMobile) {
+                    clientSearchNoMatchMobile.style.display = 'none';
                 }
             }
         });

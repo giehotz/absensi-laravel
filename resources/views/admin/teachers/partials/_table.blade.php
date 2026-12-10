@@ -1,110 +1,8 @@
 @push('styles')
 <style>
-    .teachers-table-wrapper {
-        container: teachers-table / inline-size;
-    }
-
     @media (pointer: coarse) {
         .teachers-page :where(button, select, input:not([type="checkbox"], [type="radio"])) {
             min-block-size: 2.75rem;
-        }
-    }
-
-    @container teachers-table (width < 56rem) {
-        .teachers-table-wrapper .teachers-table {
-            min-inline-size: 0;
-            inline-size: 100%;
-        }
-
-        .teachers-table thead {
-            display: none;
-        }
-
-        .teachers-table tbody {
-            display: flex;
-            flex-direction: column;
-            gap: 0.875rem;
-            padding: 0.875rem;
-            background-color: #FFFDF5;
-        }
-
-        .teachers-table tbody tr {
-            display: block;
-            inline-size: 100%;
-        }
-
-        .teachers-table tbody tr:not(.teacher-row) > td {
-            display: block;
-            inline-size: 100%;
-        }
-
-        .teachers-table tbody tr.teacher-row {
-            overflow: hidden;
-            border: 2px solid #000;
-            border-radius: 0.75rem;
-            background-color: #fff;
-            box-shadow: 3px 3px 0 0 #000;
-        }
-
-        .teachers-table tbody tr.teacher-row + tr.teacher-row {
-            border-top: 2px solid #000;
-        }
-
-        .teachers-table tbody tr.teacher-row > td {
-            display: block;
-            inline-size: 100%;
-            padding: 0.875rem 1rem;
-            text-align: start;
-            border-top: 2px solid rgb(0 0 0 / 0.1);
-        }
-
-        .teachers-table tbody tr.teacher-row > td.teacher-row-number {
-            display: none;
-        }
-
-        .teachers-table tbody tr.teacher-row > td.teacher-card-head {
-            border-top: 0;
-            background-color: #FFF9DB;
-        }
-
-        .teachers-table tbody tr.teacher-row > td[data-label]::before {
-            content: attr(data-label);
-            display: block;
-            margin-block-end: 0.4rem;
-            font-size: 0.625rem;
-            font-weight: 800;
-            letter-spacing: 0.06em;
-            line-height: 1.2;
-            text-transform: uppercase;
-            color: #64748b;
-        }
-
-        .teachers-table tbody tr.teacher-row > td.teacher-card-actions > div {
-            display: flex;
-            inline-size: 100%;
-            flex-direction: column;
-            align-items: stretch;
-            gap: 0.5rem;
-        }
-
-        .teachers-table tbody tr.teacher-row > td.teacher-card-actions > div > div {
-            display: grid;
-            inline-size: 100%;
-            grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-            gap: 0.5rem;
-        }
-
-        .teachers-table tbody tr.teacher-row > td.teacher-card-actions > div > div > form {
-            display: block;
-            inline-size: 100%;
-        }
-
-        .teachers-table tbody tr.teacher-row > td.teacher-card-actions > div > div > form > button,
-        .teachers-table tbody tr.teacher-row > td.teacher-card-actions > div > div > button {
-            inline-size: 100%;
-            min-block-size: 2.75rem;
-            justify-content: center;
-            font-size: 0.75rem;
         }
     }
 </style>
@@ -227,8 +125,8 @@
     </div>
 
     <!-- Data Table -->
-    <div class="teachers-table-wrapper overflow-x-auto" tabindex="0" role="region" aria-label="{{ $isKepalaTab ? 'Daftar Kepala Madrasah' : ($isTuTab ? 'Daftar tenaga kependidikan dan tata usaha' : 'Daftar guru dan tenaga pendidik') }}">
-        <table class="teachers-table w-full min-w-[960px] text-left text-sm">
+    <div class="hidden md:block teachers-table-wrapper overflow-x-auto" tabindex="0" role="region" aria-label="{{ $isKepalaTab ? 'Daftar Kepala Madrasah' : ($isTuTab ? 'Daftar tenaga kependidikan dan tata usaha' : 'Daftar guru dan tenaga pendidik') }}">
+        <table class="no-responsive-table teachers-table w-full min-w-[960px] text-left text-sm">
             <caption class="sr-only">{{ $isKepalaTab ? 'Daftar Kepala Madrasah' : ($isTuTab ? 'Daftar tenaga kependidikan dan tata usaha' : 'Daftar guru dan tenaga pendidik') }}</caption>
             <thead class="border-b-2 border-black bg-[#FFF9DB] text-xs font-black uppercase tracking-wider text-black">
                 <tr>
@@ -352,7 +250,7 @@
                         </td>
 
                         <!-- TTL & Pendidikan -->
-                        <td class="px-4 py-4 align-top" data-label="TTL &amp; Pendidikan">
+                        <td class="px-4 py-4 align-top">
                             <div class="space-y-1.5">
                                 <div class="text-xs">
                                     <div class="font-bold text-black">{{ $teacher->birth_place ?: '—' }}</div>
@@ -369,7 +267,7 @@
                         </td>
 
                         <!-- Peran & Penugasan -->
-                        <td class="px-4 py-4 align-top" data-label="{{ $isKepalaTab ? 'Peran Lembaga' : ($isTuTab ? 'Peran & Wewenang' : 'Peran & Penugasan') }}">
+                        <td class="px-4 py-4 align-top">
                             <div class="space-y-2 text-xs">
                                 @if($isKepalaTab)
                                     <span class="inline-flex items-center gap-1 rounded border-2 border-black bg-[#D3F9D8] px-2.5 py-0.5 text-[11px] font-black text-black shadow-[1px_1px_0px_0px_#000]">
@@ -467,7 +365,7 @@
                         </td>
 
                         <!-- Aksi -->
-                        <td class="teacher-card-actions py-4 pl-4 pr-5 text-right align-top" data-label="Aksi">
+                        <td class="teacher-card-actions py-4 pl-4 pr-5 text-right align-top">
                             @if($isKepalaViewer)
                                 <span class="inline-flex items-center rounded border border-black/30 bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-600">
                                     Hanya Lihat
@@ -609,6 +507,297 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+
+    <!-- Mobile Compact Card-Stack (< md) -->
+    <div class="md:hidden p-3 space-y-3 bg-[#FFFDF5]" id="teachersMobileList">
+        @forelse($teachers as $index => $teacher)
+            @php
+                $teacherName = $teacher->user->name ?? '-';
+                $initials = collect(explode(' ', trim($teacherName)))
+                    ->filter()
+                    ->take(2)
+                    ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+                    ->implode('');
+                $avatarTone = match ($teacher->gender) {
+                    'L' => 'bg-[#A5D8FF] text-black',
+                    'P' => 'bg-[#FCC2D7] text-black',
+                    default => 'bg-slate-100 text-slate-800',
+                };
+                $hasStoredPhoto = ! empty($teacher->photo) && \Illuminate\Support\Facades\Storage::disk('public')->exists($teacher->photo);
+            @endphp
+
+            <x-ui.mobile-card class="teacher-row">
+                <x-slot:header>
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div class="w-10 h-10 rounded-lg border-2 border-black inline-flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden shadow-[1.5px_1.5px_0px_#000] {{ $avatarTone }}">
+                                @if($hasStoredPhoto)
+                                    <img src="{{ asset('storage/' . $teacher->photo) }}"
+                                         alt="{{ $teacherName }}"
+                                         loading="lazy"
+                                         class="w-full h-full object-cover">
+                                @else
+                                    <span class="leading-none">{{ $initials ?: '?' }}</span>
+                                @endif
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="font-extrabold text-sm text-slate-900 leading-tight truncate">
+                                    {{ $teacherName }}
+                                </div>
+                                @if($teacher->user?->email)
+                                    <div class="text-xs text-slate-600 truncate mt-0.5 font-mono">
+                                        {{ $teacher->user->email }}
+                                    </div>
+                                @else
+                                    <div class="text-[11px] font-semibold text-amber-800 mt-0.5">
+                                        Email belum diisi
+                                    </div>
+                                @endif
+                                @if($teacher->phone)
+                                    <div class="text-[11px] text-slate-600 font-mono tabular-nums mt-0.5 truncate">
+                                        {{ $teacher->phone }}
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1 shrink-0">
+                            @if($teacher->user?->email)
+                                <span class="px-1.5 py-0.5 rounded border border-black bg-[#D3F9D8] text-emerald-950 font-extrabold text-[10px] leading-tight">
+                                    Aktif
+                                </span>
+                            @endif
+                            @if($teacher->gender === 'L' || $teacher->gender === 'P')
+                                <span class="px-1.5 py-0.5 rounded border border-black font-extrabold text-[11px] leading-tight {{ $teacher->gender === 'L' ? 'bg-[#D0EBFF] text-blue-950' : 'bg-[#FCC2D7] text-rose-950' }}">
+                                    {{ $teacher->gender }}
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                </x-slot:header>
+
+                <x-slot:meta>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">NUPTK / NIP</div>
+                        <div class="font-mono text-xs font-bold text-slate-900 tabular-nums mt-0.5 truncate">
+                            {{ $teacher->nuptk ?: '—' }}
+                        </div>
+                        <div class="text-[11px] text-slate-600 font-mono tabular-nums truncate">
+                            NIP: {{ $teacher->nip ?: '—' }}
+                        </div>
+                    </div>
+
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">TTL &amp; Pendidikan</div>
+                        <div class="text-xs font-bold text-slate-900 truncate mt-0.5">
+                            {{ $teacher->birth_place ?: '—' }}
+                        </div>
+                        <div class="text-[11px] text-slate-600 font-mono tabular-nums truncate">
+                            {{ $teacher->birth_date ? $teacher->birth_date->format('d-m-Y') : '—' }}@if($teacher->last_education) · {{ $teacher->last_education }}@endif
+                        </div>
+                    </div>
+                </x-slot:meta>
+
+                <div class="bg-white border border-slate-200 rounded-lg p-2.5 text-xs space-y-1.5">
+                    @if($isKepalaTab)
+                        <div class="font-bold text-slate-900">🏛️ Kepala Madrasah / Sekolah</div>
+                        <div class="text-[11px] text-slate-600">Hak akses Monitoring.</div>
+                    @elseif(! $isTuTab)
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">Wali:</span>
+                            @if($teacher->homeroomClasses->isNotEmpty())
+                                @foreach($teacher->homeroomClasses as $cls)
+                                    <span class="inline-flex items-center rounded border border-black bg-[#D3F9D8] px-1.5 py-0.5 text-[11px] font-extrabold text-black">
+                                        {{ $cls->name }}
+                                    </span>
+                                @endforeach
+                            @else
+                                <span class="text-[11px] text-slate-500 italic">Bukan wali kelas</span>
+                            @endif
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">KBM:</span>
+                            @if($teacher->assignments->isNotEmpty())
+                                @php
+                                    $assignedSubNames = $teacher->assignments->pluck('subject.name')->unique()->filter();
+                                    $assignedClassCount = $teacher->assignments->pluck('school_class_id')->unique()->count();
+                                @endphp
+                                @foreach($assignedSubNames as $sName)
+                                    <span class="inline-flex items-center rounded border border-black bg-[#E5DBFF] px-1.5 py-0.5 text-[11px] font-bold text-black">
+                                        {{ $sName }}
+                                    </span>
+                                @endforeach
+                                <span class="inline-flex items-center rounded border border-black bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-black tabular-nums">
+                                    {{ $assignedClassCount }} Rombel
+                                </span>
+                            @else
+                                <span class="inline-flex items-center rounded border border-black bg-[#FFF9DB] px-1.5 py-0.5 text-[11px] font-bold text-black">
+                                    Semua Mapel
+                                </span>
+                            @endif
+                        </div>
+                    @else
+                        <div>
+                            <span class="inline-flex items-center rounded border border-black bg-[#E7F5FF] px-2 py-0.5 text-[11px] font-black text-black">
+                                Tata Usaha (TU)
+                            </span>
+                        </div>
+                    @endif
+
+                    @if(! $isKepalaTab && (($teacher->is_savings_officer && ! $isKepalaViewer) || $teacher->is_petugas_mbg))
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            @if($teacher->is_savings_officer && ! $isKepalaViewer)
+                                @if($teacher->savings_scope === 'all')
+                                    <span class="inline-flex items-center rounded border border-black bg-[#20C997] px-2 py-0.5 text-[10px] font-black text-black">
+                                        Tabungan: Semua Kelas
+                                    </span>
+                                @else
+                                    @php
+                                        $managedCount = $teacher->managedSavingsClasses->count();
+                                        $managedNames = $teacher->managedSavingsClasses->pluck('name')->implode(', ');
+                                    @endphp
+                                    <span class="inline-flex items-center rounded border border-black bg-[#FFD43B] px-2 py-0.5 text-[10px] font-black text-black">
+                                        Tabungan: {{ $managedCount > 0 ? ($managedCount <= 2 ? $managedNames : $managedCount . ' Kelas') : 'Belum Ada Kelas' }}
+                                    </span>
+                                @endif
+                            @endif
+
+                            @if($teacher->is_petugas_mbg)
+                                <span class="inline-flex items-center rounded border border-black bg-[#FFC078] px-2 py-0.5 text-[10px] font-black text-black">
+                                    Petugas MBG
+                                </span>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+
+                <x-slot:actions>
+                    @if($isKepalaViewer)
+                        <div class="text-center">
+                            <span class="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-[11px] font-bold uppercase text-slate-700">
+                                Hanya Lihat
+                            </span>
+                        </div>
+                    @else
+                        <div class="grid {{ $isKepalaTab ? 'grid-cols-3' : ($isTuTab ? 'grid-cols-4' : 'grid-cols-3') }} gap-1.5">
+                            @if(! $isKepalaTab && ! $isTuTab)
+                                <button type="button"
+                                        onclick="openAssignmentModal({{ $teacher->id }}, '{{ addslashes($teacher->user->name ?? 'Guru') }}', {{ $teacher->homeroomClasses->isNotEmpty() ? 'true' : 'false' }}, {{ json_encode($teacher->homeroomClasses->pluck('id')->all()) }}, {{ json_encode($teacher->homeroomClasses->pluck('name')->all()) }})"
+                                        class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                        title="Atur Mata Pelajaran dan Rombel yang Diajar">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                                    </svg>
+                                    <span>Mengajar</span>
+                                </button>
+                            @endif
+
+                            @if(! $isKepalaTab)
+                                <button type="button"
+                                        onclick="openSavingsModal({{ json_encode([
+                                            'id' => $teacher->id,
+                                            'name' => $teacher->user->name ?? 'Guru',
+                                            'is_savings_officer' => (bool) $teacher->is_savings_officer,
+                                            'savings_scope' => $teacher->savings_scope ?? 'all',
+                                            'managed_class_ids' => $teacher->managedSavingsClasses->pluck('id')->all(),
+                                            'action_url' => route('admin.teachers.savings-assignment', $teacher),
+                                        ]) }})"
+                                        class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg border font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer {{ $teacher->is_savings_officer ? 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100' : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100' }}"
+                                        title="{{ $teacher->is_savings_officer ? 'Atur Wewenang Rombel Pengelola Tabungan' : 'Tunjuk Sebagai Pengelola Tabungan Siswa' }}">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                    </svg>
+                                    <span>Tabungan</span>
+                                </button>
+                            @endif
+
+                            <form action="{{ route('admin.teachers.impersonate', $teacher) }}"
+                                  method="POST"
+                                  data-teacher-name="{{ $teacherName }}"
+                                  onsubmit="return confirmTeacherImpersonation(this)">
+                                @csrf
+                                <button type="submit"
+                                        class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                        title="Masuk sebagai akun ini (Impersonasi)">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                    </svg>
+                                    <span>Masuk</span>
+                                </button>
+                            </form>
+
+                            <a href="{{ route('admin.teachers.edit', $teacher) }}"
+                               class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                               title="Edit Data">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                </svg>
+                                <span>Edit</span>
+                            </a>
+
+                            <form action="{{ route('admin.teachers.destroy', $teacher) }}"
+                                  method="POST"
+                                  onsubmit="syncTeacherReturnQueryInputs(); return confirm('Apakah Anda yakin ingin menghapus data ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="return_query" class="teacher-return-query" value="">
+                                <button type="submit"
+                                        class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                        title="Hapus Data">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+                </x-slot:actions>
+            </x-ui.mobile-card>
+        @empty
+            <div class="p-6 text-center bg-white border-2 border-dashed border-slate-300 rounded-xl">
+                @if(!empty($search))
+                    <h3 class="text-sm font-black text-black">
+                        {{ $isKepalaTab ? 'Data Kepala Madrasah tidak ditemukan' : ($isTuTab ? 'Data Tata Usaha (TU) tidak ditemukan' : 'Data guru tidak ditemukan') }}
+                    </h3>
+                    <p class="mt-1 text-xs font-medium text-slate-600">
+                        Tidak ada {{ $isKepalaTab ? 'Kepala Madrasah' : ($isTuTab ? 'staf TU' : 'guru') }} yang cocok dengan kata kunci "{{ $search }}".
+                    </p>
+                    <a href="{{ route('admin.teachers.index', $resetTabParams) }}"
+                       onclick="clearTeacherIndexState(false, '{{ $currentTab }}')"
+                       class="mt-3 inline-flex items-center gap-1.5 rounded-lg border-2 border-black bg-[#FFD43B] px-4 py-2 text-xs font-extrabold uppercase text-black shadow-[3px_3px_0px_0px_#000]">
+                        {{ $isKepalaTab ? 'Tampilkan Semua Kepala' : ($isTuTab ? 'Tampilkan Semua TU' : 'Tampilkan Semua Guru') }}
+                    </a>
+                @else
+                    <h3 class="text-sm font-black text-black">
+                        {{ $isKepalaTab ? 'Belum ada data Kepala Madrasah' : ($isTuTab ? 'Belum ada data Tata Usaha (TU)' : 'Belum ada data guru') }}
+                    </h3>
+                    <p class="mt-1 text-xs font-medium text-slate-600">
+                        @if($isKepalaViewer)
+                            Data {{ $isKepalaTab ? 'Kepala Madrasah' : ($isTuTab ? 'staf TU' : 'guru') }} belum tersedia.
+                        @else
+                            Mulai dengan menambahkan {{ $isKepalaTab ? 'Kepala Madrasah' : ($isTuTab ? 'staf TU' : 'guru') }} secara manual atau mengimpor dari file Excel.
+                        @endif
+                    </p>
+                    @if(! $isKepalaViewer)
+                        <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                            <button type="button"
+                                    onclick="openModal('importTeacherModal')"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-black bg-[#FFD43B] px-3.5 py-2 text-xs font-extrabold uppercase text-black shadow-[3px_3px_0px_0px_#000]">
+                                Import Excel
+                            </button>
+                            <button type="button"
+                                    onclick="openModal('createTeacherModal')"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-black bg-[#20C997] px-3.5 py-2 text-xs font-extrabold uppercase text-black shadow-[3px_3px_0px_0px_#000]">
+                                + Tambah {{ $isKepalaTab ? 'Kepala' : ($isTuTab ? 'TU' : 'Guru') }}
+                            </button>
+                        </div>
+                    @endif
+                @endif
+            </div>
+        @endforelse
     </div>
 
     @if($teachers->hasPages())
