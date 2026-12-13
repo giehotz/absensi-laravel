@@ -266,7 +266,9 @@
                     </svg>
                 </button>
                 <div class="flex items-center gap-3">
-                    <span class="hidden sm:inline-block text-xl">🎓</span>
+                    <div class="hidden sm:flex w-9 h-9 rounded-lg border-2 border-black bg-[#FFD43B] text-black items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                        @include('partials._sidebar-icon', ['name' => 'academic-cap', 'sidebarIconClass' => 'w-5 h-5'])
+                    </div>
                     <div>
                         <h2 class="font-heading font-black text-sm sm:text-base text-slate-900 tracking-tight leading-tight">
                             @yield('heading', 'Portal Manajemen Ujian')

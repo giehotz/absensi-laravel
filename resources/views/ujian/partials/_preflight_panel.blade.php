@@ -4,7 +4,15 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-black pb-3">
             <div>
                 <h2 id="preflight-heading" class="font-heading font-black text-sm sm:text-base text-black flex items-center gap-2">
-                    <span>{{ $preflight['is_ready'] ? '✅' : '🩺' }}</span>
+                    @if($preflight['is_ready'])
+                        <span class="inline-flex w-7 h-7 rounded-md border-2 border-black bg-[#D3F9D8] text-emerald-900 items-center justify-center shrink-0 shadow-[1.5px_1.5px_0px_0px_#000]">
+                            @include('partials._sidebar-icon', ['name' => 'check', 'sidebarIconClass' => 'w-4 h-4'])
+                        </span>
+                    @else
+                        <span class="inline-flex w-7 h-7 rounded-md border-2 border-black bg-[#FFF3BF] text-amber-950 items-center justify-center shrink-0 shadow-[1.5px_1.5px_0px_0px_#000]">
+                            @include('partials._sidebar-icon', ['name' => 'clipboard-check', 'sidebarIconClass' => 'w-4 h-4'])
+                        </span>
+                    @endif
                     <span>Checklist Kesiapan Ujian &amp; CBT ({{ $preflight['periode']->nama_periode ?? 'Periode Aktif' }})</span>
                 </h2>
                 <p class="text-[11px] font-semibold text-slate-600 mt-0.5">
@@ -21,7 +29,11 @@
                 <div class="p-3 rounded-lg border-2 border-black flex items-center justify-between gap-3 {{ $chk['ok'] ? 'bg-emerald-50/70' : 'bg-amber-50' }}">
                     <div class="min-w-0">
                         <div class="text-xs font-black text-black flex items-center gap-1.5">
-                            <span>{{ $chk['ok'] ? '✔' : '⚠' }}</span>
+                            @if($chk['ok'])
+                                @include('partials._sidebar-icon', ['name' => 'check', 'sidebarIconClass' => 'w-4 h-4 text-emerald-700 shrink-0'])
+                            @else
+                                @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-4 h-4 text-amber-700 shrink-0'])
+                            @endif
                             <span class="truncate">{{ $chk['label'] }}</span>
                         </div>
                         <p class="text-[11px] font-semibold mt-0.5 {{ $chk['ok'] ? 'text-emerald-900' : 'text-amber-950' }}">

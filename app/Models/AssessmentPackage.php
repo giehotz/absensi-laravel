@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Ujian\UjianJenis;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -113,6 +114,41 @@ class AssessmentPackage extends Model
     public function isSas(): bool
     {
         return $this->type === 'sas';
+    }
+
+    /**
+     * Petakan jenis ujian CBT (SAS, STS, SLM, dll.) ke tipe paket penilaian (sas, sts, materi).
+     */
+    public static function resolveTypeFromUjianJenis(?UjianJenis $jenis): string
+    {
+        $haystack = strtoupper(trim(($jenis?->kode_jenis ?? '').' '.($jenis?->nama_jenis ?? '').' '.($jenis?->kategori_kurikulum ?? '')));
+
+        if (str_contains($haystack, 'STS') || str_contains($haystack, 'PTS') || str_contains($haystack, 'TENGAH SEMESTER')) {
+            return 'sts';
+        }
+
+        if (
+            str_contains($haystack, 'SAS')
+            || str_contains($haystack, 'PAS')
+            || str_contains($haystack, 'SAT')
+            || str_contains($haystack, 'SAJ')
+            || str_contains($haystack, 'AKHIR SEMESTER')
+            || str_contains($haystack, 'AKHIR TAHUN')
+            || str_contains($haystack, 'AKHIR JENJANG')
+        ) {
+            return 'sas';
+        }
+
+        return 'materi';
+    }
+
+    public static function typeLabelFor(string $type): string
+    {
+        return match ($type) {
+            'sts' => 'Asesmen STS',
+            'sas' => 'Asesmen SAS',
+            default => 'Lingkup Materi',
+        };
     }
 
     public function scopeMateri($query)

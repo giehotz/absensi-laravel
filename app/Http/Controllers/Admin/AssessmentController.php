@@ -152,15 +152,22 @@ class AssessmentController extends Controller
         $studentStats = [];
         foreach ($students as $student) {
             $scores = [];
+            $rawScores = [];
             foreach ($activeAssessments as $asm) {
-                $s = $asm->scores->firstWhere('student_id', $student->id)?->score;
-                if ($s !== null) {
-                    $scores[] = (float) $s;
+                $record = $asm->scores->firstWhere('student_id', $student->id);
+                if ($record?->score !== null) {
+                    $scores[] = (float) $record->score;
+                }
+                $raw = $record?->nilai_asli ?? $record?->score;
+                if ($raw !== null) {
+                    $rawScores[] = (float) $raw;
                 }
             }
 
             $avg = count($scores) > 0 ? round(array_sum($scores) / count($scores), 1) : null;
+            $rawAvg = count($rawScores) > 0 ? round(array_sum($rawScores) / count($rawScores), 1) : null;
             $studentStats[$student->id] = [
+                'raw_average' => $rawAvg,
                 'average' => $avg,
                 'status' => $avg !== null ? ($avg >= $package->kktp_default ? 'Tuntas' : 'Remedial') : '-',
             ];

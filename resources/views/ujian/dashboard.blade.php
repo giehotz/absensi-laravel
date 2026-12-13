@@ -28,7 +28,7 @@
 
         {{-- Switch Periode Form --}}
         <form method="GET" action="{{ route('ujian.dashboard') }}" class="flex items-center gap-2 shrink-0">
-            <select name="periode_id" onchange="this.form.submit()" class="px-3 py-2 text-xs font-bold border-2 border-black rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD43B] shadow-[2px_2px_0px_0px_#000]">
+            <select name="periode_id" onchange="this.form.submit()" class="px-3 py-2 text-xs font-bold border-2 border-black rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD43B] shadow-[2px_2px_0px_0px_#000] cursor-pointer">
                 @forelse($periodes as $p)
                     <option value="{{ $p->id }}" {{ $p->id == $activePeriode?->id ? 'selected' : '' }}>
                         {{ $p->nama_periode }} {{ $p->is_active ? '★ (Aktif)' : '' }}
@@ -43,7 +43,9 @@
     @if(!$activePeriode)
         <div class="p-5 bg-amber-100 border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="flex items-center gap-3">
-                <span class="text-3xl">⚠️</span>
+                <div class="w-11 h-11 rounded-lg border-2 border-black bg-[#FFD43B] text-black flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-6 h-6'])
+                </div>
                 <div>
                     <h3 class="text-sm font-black uppercase text-black">Belum Ada Periode Ujian Aktif</h3>
                     <p class="text-xs font-semibold text-slate-700 mt-0.5">
@@ -59,21 +61,25 @@
 
     {{-- Alert Messages --}}
     @if(session('success'))
-        <div class="p-4 bg-[#D3F9D8] border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-emerald-950 font-bold text-xs flex items-center justify-between">
+        <div class="p-4 bg-[#D3F9D8] border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-emerald-950 font-bold text-xs flex items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <span class="text-base">✅</span>
+                @include('partials._sidebar-icon', ['name' => 'check', 'sidebarIconClass' => 'w-5 h-5 text-emerald-800 shrink-0'])
                 <span>{{ session('success') }}</span>
             </div>
-            <button type="button" onclick="this.parentElement.remove()" class="text-xs font-black">✕</button>
+            <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup notifikasi" class="p-1 rounded hover:bg-emerald-200/70 text-emerald-950 cursor-pointer transition-colors">
+                @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-4 h-4'])
+            </button>
         </div>
     @endif
     @if(session('error'))
-        <div class="p-4 bg-[#FFE3E3] border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-rose-950 font-bold text-xs flex items-center justify-between">
+        <div class="p-4 bg-[#FFE3E3] border-3 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-rose-950 font-bold text-xs flex items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <span class="text-base">⚠️</span>
+                @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-5 h-5 text-rose-800 shrink-0'])
                 <span>{{ session('error') }}</span>
             </div>
-            <button type="button" onclick="this.parentElement.remove()" class="text-xs font-black">✕</button>
+            <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup notifikasi" class="p-1 rounded hover:bg-rose-200/70 text-rose-950 cursor-pointer transition-colors">
+                @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-4 h-4'])
+            </button>
         </div>
     @endif
 
@@ -84,10 +90,12 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Peserta Ujian -->
         <a href="{{ route('ujian.kartu.index', ['periode_id' => $activePeriode?->id]) }}" 
-           class="p-4 bg-[#E7F5FF] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all group block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-[#E7F5FF] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer group block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-700 font-heading uppercase">Peserta Terdaftar</span>
-                <span class="text-xl">🎓</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-white text-blue-700 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'academic-cap', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-black font-heading text-black mt-2">
                 {{ number_format($totalPeserta) }} <span class="text-xs font-bold text-slate-600">Siswa</span>
@@ -100,10 +108,12 @@
 
         <!-- Jadwal Ujian -->
         <a href="{{ route('ujian.jadwal.index', ['periode_id' => $activePeriode?->id]) }}" 
-           class="p-4 bg-[#FFF3BF] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all group block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-[#FFF3BF] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer group block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-700 font-heading uppercase">Slot Jadwal Mapel</span>
-                <span class="text-xl">📅</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-white text-amber-800 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'calendar', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-black font-heading text-black mt-2">
                 {{ number_format($totalJadwal) }} <span class="text-xs font-bold text-slate-600">Jadwal</span>
@@ -116,10 +126,12 @@
 
         <!-- Ruang Ujian -->
         <a href="{{ route('ujian.ruang.index') }}" 
-           class="p-4 bg-[#D3F9D8] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all group block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-[#D3F9D8] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer group block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-700 font-heading uppercase">Ruang Fisik</span>
-                <span class="text-xl">🏫</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-white text-emerald-800 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'building', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-black font-heading text-black mt-2">
                 {{ number_format($totalRuang) }} <span class="text-xs font-bold text-slate-600">Ruangan</span>
@@ -132,10 +144,12 @@
 
         <!-- Pengawas Terplot -->
         <a href="{{ route('ujian.pengawas.index', ['periode_id' => $activePeriode?->id]) }}" 
-           class="p-4 bg-[#F3D9FA] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all group block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-[#F3D9FA] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer group block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-700 font-heading uppercase">Pengawas Terplot</span>
-                <span class="text-xl">👨‍🏫</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-white text-purple-800 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'shield', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-black font-heading text-black mt-2">
                 {{ number_format($totalPengawasTerplot) }} <span class="text-xs font-bold text-slate-600">Ruang/Sesi</span>
@@ -150,30 +164,36 @@
     {{-- Ringkasan CBT Online Terpadu --}}
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <a href="{{ route('cbt.manage.bank-soal.index') }}"
-           class="p-4 bg-white border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-white border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black uppercase text-slate-700 font-heading">Bank Soal CBT</span>
-                <span class="text-lg">📚</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-[#E7F5FF] text-blue-800 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'book', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-black font-heading text-black mt-1.5">{{ number_format($totalBankSoal) }} <span class="text-xs font-bold text-emerald-700">({{ $readyBankSoal }} siap)</span></div>
             <div class="text-[11px] font-bold text-blue-800 mt-1.5">Kelola Bank Soal &rarr;</div>
         </a>
 
         <a href="{{ route('cbt.manage.monitoring.index') }}"
-           class="p-4 bg-white border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-white border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black uppercase text-slate-700 font-heading">Ujian CBT Aktif</span>
-                <span class="text-lg">📡</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-[#EEF2FF] text-indigo-800 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'signal', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-black font-heading text-black mt-1.5">{{ number_format($activeCbtSchedules) }} <span class="text-xs font-bold text-indigo-700">({{ $inProgressCbt }} siswa live)</span></div>
             <div class="text-[11px] font-bold text-indigo-800 mt-1.5">Pantau Live Monitoring &rarr;</div>
         </a>
 
         <a href="{{ route('cbt.manage.token.index') }}"
-           class="p-4 bg-[#FFF9DB] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all block">
-            <div class="flex items-center justify-between">
+           class="p-4 bg-[#FFF9DB] border-3 border-black rounded-xl shadow-[4px_4px_0px_0px_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#000] transition-all duration-200 cursor-pointer block">
+            <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black uppercase text-slate-700 font-heading">Token CBT Aktif</span>
-                <span class="text-lg">🔑</span>
+                <span class="w-9 h-9 rounded-lg border-2 border-black bg-white text-amber-900 flex items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'key', 'sidebarIconClass' => 'w-5 h-5'])
+                </span>
             </div>
             <div class="text-2xl font-mono font-black tracking-widest text-black mt-1.5">{{ $activeToken->token }}</div>
             <div class="text-[11px] font-bold text-amber-900 mt-1.5">Kelola / Refresh Token &rarr;</div>
@@ -184,8 +204,10 @@
     <div class="p-5 bg-white border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_#000]">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b-2 border-black">
             <div>
-                <h2 class="text-base font-black font-heading text-black flex items-center gap-2">
-                    <span>👥</span>
+                <h2 class="text-base font-black font-heading text-black flex items-center gap-2.5">
+                    <span class="inline-flex w-8 h-8 rounded-lg border-2 border-black bg-[#E7F5FF] text-slate-900 items-center justify-center shrink-0 shadow-[2px_2px_0px_0px_#000]">
+                        @include('partials._sidebar-icon', ['name' => 'users', 'sidebarIconClass' => 'w-4 h-4'])
+                    </span>
                     <span>Struktur Panitia Ujian (Hak Akses Guru)</span>
                 </h2>
                 <p class="text-xs text-slate-600 font-medium">
@@ -195,15 +217,15 @@
             @if(auth()->user()->role === 'admin')
                 @if($activePeriode)
                     <button type="button" onclick="document.getElementById('modalTambahPanitia').classList.remove('hidden')" 
-                            class="px-3.5 py-2 bg-[#FFD43B] hover:bg-yellow-400 text-black border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer shrink-0">
-                        <span>+</span>
+                            class="px-3.5 py-2 bg-[#FFD43B] hover:bg-yellow-400 text-black border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors">
+                        @include('partials._sidebar-icon', ['name' => 'plus', 'sidebarIconClass' => 'w-4 h-4 shrink-0'])
                         <span>Tunjuk Guru Jadi Panitia</span>
                     </button>
                 @else
                     <a href="{{ route('ujian.jenis.index') }}" 
                        title="Buat atau pilih periode ujian terlebih dahulu untuk menunjuk panitia"
-                       class="px-3.5 py-2 bg-amber-200 hover:bg-amber-300 text-amber-950 border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer shrink-0">
-                        <span>⚠️</span>
+                       class="px-3.5 py-2 bg-amber-200 hover:bg-amber-300 text-amber-950 border-2 border-black rounded-lg text-xs font-black shadow-[2px_2px_0px_0px_#000] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors">
+                        @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-4 h-4 shrink-0'])
                         <span>Pilih/Buat Periode Ujian Dahulu</span>
                     </a>
                 @endif
@@ -289,10 +311,12 @@
     <div class="bg-white border-4 border-black rounded-xl max-w-md w-full p-5 shadow-[6px_6px_0px_0px_#000] relative animate-in fade-in zoom-in-95 duration-150">
         <div class="flex items-center justify-between pb-3 border-b-2 border-black mb-4">
             <h3 class="text-sm font-black font-heading text-black flex items-center gap-2">
-                <span>➕</span>
+                @include('partials._sidebar-icon', ['name' => 'user-plus', 'sidebarIconClass' => 'w-5 h-5 text-slate-900 shrink-0'])
                 <span>Penetapan Panitia Ujian</span>
             </h3>
-            <button type="button" onclick="document.getElementById('modalTambahPanitia').classList.add('hidden')" class="text-sm font-black text-slate-500 hover:text-black">✕</button>
+            <button type="button" onclick="document.getElementById('modalTambahPanitia').classList.add('hidden')" aria-label="Tutup modal" class="p-1 rounded hover:bg-slate-100 text-slate-600 hover:text-black cursor-pointer transition-colors">
+                @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-5 h-5'])
+            </button>
         </div>
 
         <form action="{{ route('ujian.panitia.store') }}" method="POST" class="space-y-3.5 text-xs font-semibold">
@@ -332,10 +356,10 @@
             </div>
 
             <div class="pt-3 flex items-center justify-end gap-2 border-t border-black">
-                <button type="button" onclick="document.getElementById('modalTambahPanitia').classList.add('hidden')" class="px-3 py-2 border-2 border-black rounded-lg text-black bg-slate-100 hover:bg-slate-200 font-bold text-xs">
+                <button type="button" onclick="document.getElementById('modalTambahPanitia').classList.add('hidden')" class="px-3 py-2 border-2 border-black rounded-lg text-black bg-slate-100 hover:bg-slate-200 font-bold text-xs cursor-pointer transition-colors">
                     Batal
                 </button>
-                <button type="submit" class="px-4 py-2 border-2 border-black rounded-lg text-black bg-[#FFD43B] hover:bg-yellow-400 font-black text-xs shadow-[2px_2px_0px_0px_#000]">
+                <button type="submit" class="px-4 py-2 border-2 border-black rounded-lg text-black bg-[#FFD43B] hover:bg-yellow-400 font-black text-xs shadow-[2px_2px_0px_0px_#000] cursor-pointer transition-colors">
                     Simpan Penetapan
                 </button>
             </div>

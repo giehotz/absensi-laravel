@@ -212,7 +212,8 @@
                     <th rowspan="2" style="width: 65px;">NIS</th>
                     <th rowspan="2">Nama Siswa</th>
                     <th colspan="{{ $activeAssessments->count() }}">{{ $package->isSts() ? 'Asesmen Tengah Semester (STS)' : ($package->isSas() ? 'Asesmen Akhir Semester (SAS)' : 'Lembar Sumatif (SUM)') }}</th>
-                    <th rowspan="2" style="width: 48px;">Rata-Rata</th>
+                    <th rowspan="2" style="width: 48px;">Rata Asli</th>
+                    <th rowspan="2" style="width: 48px;">Rata Akhir</th>
                     <th rowspan="2" style="width: 55px;">Status</th>
                 </tr>
                 <tr>
@@ -224,7 +225,7 @@
             <tbody>
                 @forelse($students as $idx => $student)
                     @php
-                        $stat = $studentStats[$student->id] ?? ['average' => null, 'status' => '-'];
+                        $stat = $studentStats[$student->id] ?? ['raw_average' => null, 'average' => null, 'status' => '-'];
                     @endphp
                     <tr>
                         <td class="text-center">{{ $idx + 1 }}</td>
@@ -232,12 +233,23 @@
                         <td>{{ $student->user?->name ?? '-' }}</td>
                         @foreach($activeAssessments as $asm)
                             @php
-                                $score = $asm->scores->firstWhere('student_id', $student->id)?->score;
+                                $scoreObj = $asm->scores->firstWhere('student_id', $student->id);
+                                $score = $scoreObj?->score;
                             @endphp
                             <td class="text-center">
-                                {{ $score !== null ? (float)$score : '-' }}
+                                @if($score !== null)
+                                    {{ (float) $score }}
+                                    @if($scoreObj?->is_katrol && $scoreObj?->nilai_asli !== null)
+                                        <br><span style="font-size: 7pt; color: #475569;">(asli: {{ (float) $scoreObj->nilai_asli }})</span>
+                                    @endif
+                                @else
+                                    -
+                                @endif
                             </td>
                         @endforeach
+                        <td class="text-center">
+                            {{ $stat['raw_average'] !== null ? $stat['raw_average'] : '-' }}
+                        </td>
                         <td class="text-center font-bold">
                             {{ $stat['average'] !== null ? $stat['average'] : '-' }}
                         </td>
@@ -247,7 +259,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $activeAssessments->count() + 5 }}" class="text-center">Belum ada siswa terdaftar pada kelas ini.</td>
+                        <td colspan="{{ $activeAssessments->count() + 6 }}" class="text-center">Belum ada siswa terdaftar pada kelas ini.</td>
                     </tr>
                 @endforelse
             </tbody>

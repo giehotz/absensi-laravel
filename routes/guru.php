@@ -94,6 +94,7 @@ Route::prefix('penilaian')->name('penilaian.')->group(function () {
     Route::get('/', [AssessmentController::class, 'index'])->name('index');
     Route::get('/create', [AssessmentController::class, 'create'])->name('create');
     Route::post('/', [AssessmentController::class, 'store'])->name('store');
+    Route::post('/sync-cbt', [AssessmentController::class, 'syncCbt'])->name('sync-cbt');
     Route::get('/{package}', [AssessmentController::class, 'show'])->name('show');
     Route::post('/{package}/add-assessment', [AssessmentController::class, 'addAssessment'])->name('add-assessment');
     Route::delete('/{package}', [AssessmentController::class, 'destroy'])->name('destroy');
@@ -103,6 +104,9 @@ Route::prefix('penilaian')->name('penilaian.')->group(function () {
     Route::post('/{package}/publish', [AssessmentController::class, 'publishImport'])->name('publish');
     Route::post('/{package}/import-cbt', [AssessmentController::class, 'importCbt'])->name('import-cbt');
     Route::put('/{package}/quick-update', [AssessmentController::class, 'quickUpdateScore'])->name('quick-update');
+    Route::post('/{package}/katrol/preview', [AssessmentController::class, 'previewKatrol'])->name('katrol.preview');
+    Route::post('/{package}/katrol', [AssessmentController::class, 'applyKatrol'])->name('katrol.apply');
+    Route::post('/{package}/katrol/reset', [AssessmentController::class, 'resetKatrol'])->name('katrol.reset');
     Route::patch('/{package}/lock', [AssessmentController::class, 'lock'])->name('lock');
     Route::get('/{package}/export', [AssessmentController::class, 'exportExcel'])->name('export');
     Route::get('/{package}/cetak', [AssessmentController::class, 'printPdf'])->name('print');

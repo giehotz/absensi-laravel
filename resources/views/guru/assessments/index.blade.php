@@ -30,9 +30,25 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <!-- Tombol Sinkron Nilai CBT Otomatis -->
+            <button type="button"
+                    onclick="openSyncCbtModal()"
+                    class="neo-btn min-h-[42px] px-4 py-2 text-xs font-black inline-flex items-center gap-2 cursor-pointer shadow-[3px_3px_0px_0px_#000] border-2 border-black rounded-lg {{ $cbtSyncSources->isNotEmpty() ? 'bg-[#2563EB] hover:bg-blue-700 text-white' : 'bg-white hover:bg-slate-100 text-slate-800' }}"
+                    title="Tarik nilai ujian CBT dan otomatis arahkan ke tab SAS / STS / Lingkup Materi">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>Sinkron Nilai CBT</span>
+                @if($cbtSyncSources->isNotEmpty())
+                    <span class="px-1.5 py-0.5 rounded bg-white text-blue-950 border border-black text-[10px] font-black tabular-nums">
+                        {{ $cbtSyncSources->count() }}
+                    </span>
+                @endif
+            </button>
+
             <!-- CTA Buat Paket Baru Sesuai Tab Aktif -->
             <a href="{{ route('guru.penilaian.create', ['type' => $activeType]) }}" 
-               class="neo-btn bg-[#FFD43B] hover:bg-[#fcc419] text-black px-4 py-2.5 text-xs font-black flex items-center gap-2 cursor-pointer shadow-[3px_3px_0px_0px_#000] border-2 border-black rounded-lg">
+               class="neo-btn min-h-[42px] bg-[#FFD43B] hover:bg-[#fcc419] text-black px-4 py-2 text-xs font-black flex items-center gap-2 cursor-pointer shadow-[3px_3px_0px_0px_#000] border-2 border-black rounded-lg">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
                 </svg>
@@ -201,6 +217,110 @@
     @endif
 </div>
 
+<!-- Modal Sinkron Nilai CBT Otomatis -->
+<div id="syncCbtModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border-2 border-black rounded-xl max-w-lg w-full shadow-[6px_6px_0px_0px_#000] overflow-hidden">
+        <div class="bg-[#2563EB] border-b-2 border-black p-4 flex items-center justify-between text-white">
+            <div>
+                <h3 class="font-heading font-black text-base">Sinkron Nilai CBT ke Penilaian</h3>
+                <p class="text-[11px] font-medium text-blue-100">Jenis asesmen (SAS / STS / Materi) dikenali otomatis dari jadwal CBT.</p>
+            </div>
+            <button type="button" onclick="closeSyncCbtModal()" class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-white hover:bg-black/15 rounded-lg font-black text-xl leading-none cursor-pointer" aria-label="Tutup">&times;</button>
+        </div>
+
+        @if($cbtSyncSources->isEmpty())
+            <div class="p-6 text-center space-y-3">
+                <div class="w-12 h-12 mx-auto rounded-xl border-2 border-black bg-slate-100 flex items-center justify-center text-slate-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <p class="text-sm font-black text-slate-900">Belum Ada Nilai CBT Siap Sinkron</p>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Pastikan sudah ada peserta yang menyelesaikan ujian CBT untuk mata pelajaran &amp; rombel yang Anda ampu.
+                </p>
+                <div class="pt-2">
+                    <button type="button" onclick="closeSyncCbtModal()" class="min-h-[42px] px-5 py-2 rounded-lg border-2 border-black bg-slate-900 text-white text-xs font-black cursor-pointer">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        @else
+            <form action="{{ route('guru.penilaian.sync-cbt') }}" method="POST" class="p-5 space-y-4">
+                @csrf
+
+                <div>
+                    <label for="syncCbtSourceSelect" class="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">
+                        Pilih Ujian CBT Sumber
+                    </label>
+                    <select id="syncCbtSourceSelect" name="source_key" onchange="updateSyncCbtPreview()" required
+                            class="w-full min-h-[42px] text-xs font-bold border-2 border-black p-2.5 rounded-lg bg-white cursor-pointer">
+                        @foreach($cbtSyncSources as $src)
+                            <option value="{{ $src['source_key'] }}">
+                                [{{ $src['ujian_jenis_kode'] }}] {{ $src['subject_name'] }} · {{ $src['exam_date'] }} ({{ $src['total_scores'] }} nilai)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Auto-Detected Target Info -->
+                <div class="p-3.5 bg-[#FFF9DB] border-2 border-black rounded-lg space-y-2 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-black uppercase text-slate-700">Tujuan Otomatis</span>
+                        <span id="syncCbtTargetBadge" class="px-2.5 py-0.5 rounded border border-black bg-[#FFD43B] text-black text-[11px] font-black uppercase">
+                            Asesmen SAS
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-black/15">
+                        <div>
+                            <span class="text-slate-600 block">Mata Pelajaran</span>
+                            <strong id="syncCbtSubjectText" class="text-slate-900">-</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-600 block">Sumber &amp; Total Nilai</span>
+                            <strong id="syncCbtOriginText" class="text-slate-900">-</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="syncCbtClassSelect" class="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">
+                        Target Kelas / Rombel
+                    </label>
+                    <select id="syncCbtClassSelect" name="school_class_id"
+                            class="w-full min-h-[42px] text-xs font-bold border-2 border-black p-2.5 rounded-lg bg-white cursor-pointer">
+                        <option value="">Semua Kelas Terkait</option>
+                    </select>
+                    <p class="text-[11px] text-slate-600 mt-1">
+                        Jika paket untuk kelas &amp; kategori tujuan belum ada, sistem akan membuatnya otomatis. Paket yang sudah dikunci tidak akan tertimpa.
+                    </p>
+                </div>
+
+                <div id="syncCbtSheetWrapper" class="hidden">
+                    <label for="syncCbtSheetSelect" class="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">
+                        Target Kolom Sumatif (Lingkup Materi)
+                    </label>
+                    <select id="syncCbtSheetSelect" name="sheet_number"
+                            class="w-full min-h-[42px] text-xs font-bold border-2 border-black p-2.5 rounded-lg bg-white cursor-pointer">
+                        @for($i = 1; $i <= 15; $i++)
+                            <option value="{{ $i }}">SUM {{ $i }}</option>
+                        @endfor
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="closeSyncCbtModal()" class="min-h-[42px] px-4 py-2 text-xs font-bold text-slate-700 hover:text-black border border-slate-300 rounded-lg cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="neo-btn min-h-[42px] bg-[#20C997] hover:bg-[#1bb386] text-black px-5 py-2 text-xs font-black rounded-lg border-2 border-black shadow-[2px_2px_0px_0px_#000] cursor-pointer">
+                        Sinkronkan Sekarang
+                    </button>
+                </div>
+            </form>
+        @endif
+    </div>
+</div>
+
 <!-- Modal Dialog Info Paket Terkunci (Neo-brutalism) -->
 <div id="lockedModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white border-3 border-black rounded-xl max-w-md w-full p-6 shadow-[6px_6px_0px_0px_#000] space-y-4 animate-in fade-in zoom-in duration-150">
@@ -240,6 +360,56 @@
 </div>
 
 <script>
+    const CBT_SYNC_SOURCES = @json($cbtSyncSources->keyBy('source_key'));
+
+    function openSyncCbtModal() {
+        updateSyncCbtPreview();
+        document.getElementById('syncCbtModal')?.classList.remove('hidden');
+    }
+
+    function closeSyncCbtModal() {
+        document.getElementById('syncCbtModal')?.classList.add('hidden');
+    }
+
+    function updateSyncCbtPreview() {
+        const select = document.getElementById('syncCbtSourceSelect');
+        if (!select) return;
+        const src = CBT_SYNC_SOURCES[select.value];
+        if (!src) return;
+
+        const badge = document.getElementById('syncCbtTargetBadge');
+        if (badge) {
+            badge.textContent = src.detected_type_label;
+            const toneMap = {
+                sas: 'bg-[#FFE3E3] text-rose-950',
+                sts: 'bg-[#FFF3BF] text-amber-950',
+                materi: 'bg-[#D3F9D8] text-emerald-950',
+            };
+            badge.className = `px-2.5 py-0.5 rounded border border-black text-[11px] font-black uppercase ${toneMap[src.detected_type] || 'bg-[#FFD43B] text-black'}`;
+        }
+
+        const subjectEl = document.getElementById('syncCbtSubjectText');
+        if (subjectEl) subjectEl.textContent = src.subject_name;
+
+        const originEl = document.getElementById('syncCbtOriginText');
+        if (originEl) originEl.textContent = `${src.source_origin} (${src.total_scores} siswa)`;
+
+        const classSelect = document.getElementById('syncCbtClassSelect');
+        if (classSelect) {
+            const totalClasses = Array.isArray(src.classes) ? src.classes.length : 0;
+            const options = [`<option value="">Semua Kelas Terkait (${totalClasses} Rombel)</option>`];
+            (src.classes || []).forEach((cls) => {
+                options.push(`<option value="${cls.id}">${cls.name} (${cls.score_count} siswa)</option>`);
+            });
+            classSelect.innerHTML = options.join('');
+        }
+
+        const sheetWrap = document.getElementById('syncCbtSheetWrapper');
+        if (sheetWrap) {
+            sheetWrap.classList.toggle('hidden', src.detected_type !== 'materi');
+        }
+    }
+
     function showLockedModal(title) {
         document.getElementById('lockedModalPackageTitle').textContent = title;
         document.getElementById('lockedModal').classList.remove('hidden');
@@ -248,6 +418,12 @@
     function closeLockedModal() {
         document.getElementById('lockedModal').classList.add('hidden');
     }
+
+    document.getElementById('syncCbtModal')?.addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeSyncCbtModal();
+        }
+    });
 
     document.getElementById('lockedModal')?.addEventListener('click', function(e) {
         if (e.target === this) {

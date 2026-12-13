@@ -7,6 +7,7 @@ use App\Models\AssessmentPackage;
 use App\Models\AssessmentScore;
 use App\Models\AssessmentUploadBatch;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -15,6 +16,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -108,7 +110,8 @@ class AssessmentExcelService
             // Baris 7 dst: Data Siswa
             $rowIndex = 7;
             foreach ($students as $idx => $student) {
-                $existingScore = $existingAssessment?->scores->firstWhere('student_id', $student->id)?->score;
+                $existingScoreObj = $existingAssessment?->scores->firstWhere('student_id', $student->id);
+                $existingScore = $existingScoreObj?->nilai_asli ?? $existingScoreObj?->score;
 
                 $sheet->setCellValue("A{$rowIndex}", $idx + 1);
                 $sheet->setCellValueExplicit("B{$rowIndex}", (string) $student->id, DataType::TYPE_STRING);
@@ -416,14 +419,20 @@ class AssessmentExcelService
                     }
 
                     if ($row['row_status'] === 'valid' && ! empty($row['student_id']) && $row['score'] !== null) {
+                        $importedScore = round((float) $row['score'], 2);
+                        $status = AssessmentScore::resolveStatus($importedScore, (float) $assessment->kktp);
+
                         AssessmentScore::updateOrCreate(
                             [
                                 'assessment_id' => $assessment->id,
                                 'student_id' => (int) $row['student_id'],
                             ],
                             [
-                                'score' => (float) $row['score'],
-                                'status' => $row['completion_status'] ?? 'belum_dinilai',
+                                'score' => $importedScore,
+                                'nilai_asli' => $importedScore,
+                                'is_katrol' => false,
+                                'katrol_meta' => null,
+                                'status' => $status,
                             ]
                         );
                         $successRows++;
@@ -445,7 +454,7 @@ class AssessmentExcelService
     }
 
     /**
-     * Ekspor rekapitulasi nilai sumatif seluruh siswa ke file Excel (hanya sumatif yang aktif).
+     * Ekspor rekapitulasi nilai sumatif seluruh siswa ke file Excel 2 sheet (Nilai Asli & Nilai Katrol).
      */
     public function exportRecapExcel(AssessmentPackage $package): StreamedResponse
     {
@@ -458,81 +467,21 @@ class AssessmentExcelService
         ]);
 
         $activeAssessments = $package->getActiveAssessments();
-
-        $spreadsheet = new Spreadsheet;
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheetTitle = match ($package->type) {
-            'sts' => 'Rekap STS',
-            'sas' => 'Rekap SAS',
-            default => 'Rekap Sumatif',
-        };
-        $sheet->setTitle($sheetTitle);
-
-        // Judul Laporan
-        $mainReportTitle = match ($package->type) {
-            'sts' => 'REKAPITULASI ASESMEN SUMATIF TENGAH SEMESTER (STS)',
-            'sas' => 'REKAPITULASI ASESMEN SUMATIF AKHIR SEMESTER (SAS)',
-            default => 'REKAPITULASI PENILAIAN SUMATIF SISWA',
-        };
-        $sheet->setCellValue('A1', $mainReportTitle);
-        $sheet->setCellValue('A2', 'Mata Pelajaran: '.$package->subject->name.' | Kelas: '.$package->schoolClass->name);
-        $sheet->setCellValue('A3', 'Tahun Ajaran: '.$package->academicYear->name.' ('.ucfirst($package->academicYear->semester).') | Guru: '.($package->teacher->user?->name ?? '-'));
-        $sheet->getStyle('A1:A3')->getFont()->setBold(true);
-
-        // Header Kolom Dinamis Sesuai Sumatif Aktif
-        $headers = ['No', 'NIS', 'Nama Siswa'];
-        foreach ($activeAssessments as $asm) {
-            $headers[] = $asm->sheet_name ?: "SUM {$asm->sheet_number}";
-        }
-        $headers[] = 'Rata-Rata';
-        $headers[] = 'Status Akhir';
-
-        $sheet->fromArray($headers, null, 'A5');
-        $lastColLetter = Coordinate::stringFromColumnIndex(count($headers));
-        $sheet->getStyle("A5:{$lastColLetter}5")->getFont()->setBold(true);
-        $sheet->getStyle("A5:{$lastColLetter}5")->getFill()
-            ->setFillType(Fill::FILL_SOLID)
-            ->getStartColor()->setARGB('FFE2E8F0');
-
         $students = $package->schoolClass->students->sortBy(function ($s) {
             return $s->user?->name ?? '';
         })->values();
 
-        $rowNum = 6;
+        $spreadsheet = new Spreadsheet;
 
-        foreach ($students as $idx => $student) {
-            $rowValues = [
-                $idx + 1,
-                $student->nis ?? '-',
-                $student->user?->name ?? '-',
-            ];
+        $rawSheet = $spreadsheet->getActiveSheet();
+        $rawSheet->setTitle('Nilai Asli');
+        $this->populateRecapSheet($rawSheet, $package, $activeAssessments, $students, false);
 
-            $scoresList = [];
-            foreach ($activeAssessments as $asm) {
-                $score = $asm->scores->firstWhere('student_id', $student->id)?->score;
-                if ($score !== null) {
-                    $rowValues[] = (float) $score;
-                    $scoresList[] = (float) $score;
-                } else {
-                    $rowValues[] = '-';
-                }
-            }
+        $katrolSheet = $spreadsheet->createSheet();
+        $katrolSheet->setTitle('Nilai Katrol');
+        $this->populateRecapSheet($katrolSheet, $package, $activeAssessments, $students, true);
 
-            $avg = count($scoresList) > 0 ? round(array_sum($scoresList) / count($scoresList), 2) : 0;
-            $rowValues[] = count($scoresList) > 0 ? $avg : '-';
-            $rowValues[] = ($avg >= $package->kktp_default && count($scoresList) > 0) ? 'Tuntas' : (count($scoresList) > 0 ? 'Remedial' : 'Belum Dinilai');
-
-            $sheet->fromArray($rowValues, null, "A{$rowNum}");
-            $rowNum++;
-        }
-
-        $lastDataRow = max(5, $rowNum - 1);
-        $sheet->getStyle("A5:{$lastColLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-
-        foreach (range(1, count($headers)) as $colIdx) {
-            $colLetter = Coordinate::stringFromColumnIndex($colIdx);
-            $sheet->getColumnDimension($colLetter)->setAutoSize(true);
-        }
+        $spreadsheet->setActiveSheetIndex(0);
 
         $typePrefix = match ($package->type) {
             'sts' => 'Rekap_STS_',
@@ -547,5 +496,95 @@ class AssessmentExcelService
         }, $fileName, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    /**
+     * Bangun isi satu worksheet rekap nilai (Nilai Asli atau Nilai Katrol).
+     */
+    private function populateRecapSheet(
+        Worksheet $sheet,
+        AssessmentPackage $package,
+        Collection $activeAssessments,
+        Collection $students,
+        bool $useKatrolSheet
+    ): void {
+        $baseTitle = match ($package->type) {
+            'sts' => 'REKAPITULASI ASESMEN SUMATIF TENGAH SEMESTER (STS)',
+            'sas' => 'REKAPITULASI ASESMEN SUMATIF AKHIR SEMESTER (SAS)',
+            default => 'REKAPITULASI PENILAIAN SUMATIF SISWA',
+        };
+        $sheetLabel = $useKatrolSheet ? 'NILAI KATROL (NILAI AKHIR)' : 'NILAI ASLI (MURNI)';
+
+        $sheet->setCellValue('A1', "{$baseTitle} — {$sheetLabel}");
+        $sheet->setCellValue('A2', 'Mata Pelajaran: '.$package->subject->name.' | Kelas: '.$package->schoolClass->name);
+        $sheet->setCellValue('A3', 'Tahun Ajaran: '.$package->academicYear->name.' ('.ucfirst($package->academicYear->semester).') | Guru: '.($package->teacher->user?->name ?? '-'));
+        $sheet->getStyle('A1:A3')->getFont()->setBold(true);
+
+        $headers = ['No', 'NIS', 'Nama Siswa'];
+        foreach ($activeAssessments as $asm) {
+            $headers[] = $asm->sheet_name ?: "SUM {$asm->sheet_number}";
+        }
+        $headers[] = $useKatrolSheet ? 'Rata-Rata Akhir' : 'Rata-Rata Asli';
+        $headers[] = $useKatrolSheet ? 'Status Akhir' : 'Status Asli';
+        if ($useKatrolSheet) {
+            $headers[] = 'Keterangan';
+        }
+
+        $sheet->fromArray($headers, null, 'A5');
+        $lastColLetter = Coordinate::stringFromColumnIndex(count($headers));
+        $sheet->getStyle("A5:{$lastColLetter}5")->getFont()->setBold(true);
+        $sheet->getStyle("A5:{$lastColLetter}5")->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setARGB($useKatrolSheet ? 'FFDBEAFE' : 'FFE2E8F0');
+
+        $rowNum = 6;
+
+        foreach ($students as $idx => $student) {
+            $rowValues = [
+                $idx + 1,
+                $student->nis ?? '-',
+                $student->user?->name ?? '-',
+            ];
+
+            $scoresList = [];
+            $studentHasKatrol = false;
+
+            foreach ($activeAssessments as $asm) {
+                $scoreObj = $asm->scores->firstWhere('student_id', $student->id);
+                $val = $useKatrolSheet
+                    ? $scoreObj?->score
+                    : ($scoreObj?->nilai_asli ?? $scoreObj?->score);
+
+                if ($useKatrolSheet && $scoreObj?->is_katrol) {
+                    $studentHasKatrol = true;
+                }
+
+                if ($val !== null) {
+                    $rowValues[] = (float) $val;
+                    $scoresList[] = (float) $val;
+                } else {
+                    $rowValues[] = '-';
+                }
+            }
+
+            $avg = count($scoresList) > 0 ? round(array_sum($scoresList) / count($scoresList), 2) : null;
+            $rowValues[] = $avg !== null ? $avg : '-';
+            $rowValues[] = ($avg !== null && $avg >= $package->kktp_default) ? 'Tuntas' : ($avg !== null ? 'Remedial' : 'Belum Dinilai');
+
+            if ($useKatrolSheet) {
+                $rowValues[] = count($scoresList) === 0 ? '-' : ($studentHasKatrol ? 'Terkatrol' : 'Murni');
+            }
+
+            $sheet->fromArray($rowValues, null, "A{$rowNum}");
+            $rowNum++;
+        }
+
+        $lastDataRow = max(5, $rowNum - 1);
+        $sheet->getStyle("A5:{$lastColLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+        foreach (range(1, count($headers)) as $colIdx) {
+            $colLetter = Coordinate::stringFromColumnIndex($colIdx);
+            $sheet->getColumnDimension($colLetter)->setAutoSize(true);
+        }
     }
 }

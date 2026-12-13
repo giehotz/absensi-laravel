@@ -55,9 +55,9 @@
                     <p class="text-slate-600">Mengangkat nilai rendah jauh lebih besar (36 → 60.00, 64 → 80.00) namun melandai mendekati 100.</p>
                 </div>
                 <div class="p-2.5 bg-slate-50 border border-slate-300 rounded space-y-1">
-                    <div class="font-black text-slate-900">4. Flooring KKTP (Batas Minimal)</div>
-                    <div class="font-mono text-[10px] text-indigo-800">Jika Nilai Asli &lt; Batas Minimal → Batas Minimal</div>
-                    <p class="text-slate-600">Hanya menaikkan nilai di bawah KKTP/batas minimal menjadi setara batas minimal; nilai tuntas tidak berubah.</p>
+                    <div class="font-black text-slate-900">4. Flooring KKTP Proporsional</div>
+                    <div class="font-mono text-[10px] text-indigo-800">Batas + ((100 − Batas) / (100 − Min_Asli)) × (Nilai Asli − Min_Asli)</div>
+                    <p class="text-slate-600">Mengangkat nilai terendah ke Batas Minimal KKTP dan mendorong nilai lain secara proporsional menuju 100 agar peringkat tetap adil (jika Min_Asli ≥ Batas, nilai tidak berubah).</p>
                 </div>
             </div>
         </details>
@@ -115,12 +115,17 @@
             }
 
             if (method === 'floor') {
-                const ex1 = 58 < floorVal ? floorVal : 58;
-                const ex2 = 85 < floorVal ? floorVal : 85;
-                titleEl.textContent = 'Flooring KKTP (Batas Minimal)';
-                descEl.textContent = 'Hanya menaikkan nilai siswa yang di bawah Batas Minimal; siswa yang sudah mencapai atau melebihi batas tetap menggunakan nilai aslinya.';
-                formulaEl.textContent = `Nilai Asli < ${floorVal} ? ${floorVal} : Nilai Asli`;
-                exampleEl.textContent = `Contoh (batas ${floorVal}): asli 58 → ${fmt(ex1)} · asli 85 → ${fmt(ex2)}`;
+                const sampleMin = 38;
+                const scale = (raw) => sampleMin >= floorVal
+                    ? raw
+                    : floorVal + ((100 - floorVal) / (100 - sampleMin)) * (raw - sampleMin);
+                const ex1 = clamp(scale(38), 0, 100);
+                const ex2 = clamp(scale(54), 0, 100);
+                const ex3 = clamp(scale(86), 0, 100);
+                titleEl.textContent = 'Flooring KKTP Proporsional';
+                descEl.textContent = 'Mengangkat nilai terendah kelas tepat ke Batas Minimal KKTP, lalu mendorong nilai di atasnya secara proporsional menuju 100 agar peringkat tetap terjaga.';
+                formulaEl.textContent = `Jika Min_Asli < ${floorVal}: ${floorVal} + ((100 − ${floorVal}) / (100 − Min_Asli)) × (Asli − Min_Asli)`;
+                exampleEl.textContent = `Contoh (Min_Asli=38, batas=${floorVal}): 38 → ${fmt(ex1)} · 54 → ${fmt(ex2)} · 86 → ${fmt(ex3)}`;
                 return;
             }
 

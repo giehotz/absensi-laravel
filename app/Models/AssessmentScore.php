@@ -14,6 +14,9 @@ class AssessmentScore extends Model
         'assessment_id',
         'student_id',
         'score',
+        'nilai_asli',
+        'is_katrol',
+        'katrol_meta',
         'status',
         'note',
     ];
@@ -22,7 +25,19 @@ class AssessmentScore extends Model
     {
         return [
             'score' => 'float',
+            'nilai_asli' => 'float',
+            'is_katrol' => 'boolean',
+            'katrol_meta' => 'array',
         ];
+    }
+
+    public static function resolveStatus(?float $score, float $kktp): string
+    {
+        if ($score === null) {
+            return 'belum_dinilai';
+        }
+
+        return $score >= $kktp ? 'tuntas' : 'remedial';
     }
 
     public function assessment(): BelongsTo

@@ -8,22 +8,27 @@ use App\Models\Cbt\CbtRecapScore;
 use App\Models\Cbt\CbtSchedule;
 use App\Models\Cbt\CbtStudentScore;
 use App\Models\User;
+use App\Services\Grading\ScoreKatrolService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class KatrolService
 {
-    public const METHOD_LINEAR = 'linear';
+    public const METHOD_LINEAR = ScoreKatrolService::METHOD_LINEAR;
 
-    public const METHOD_ADD = 'add';
+    public const METHOD_ADD = ScoreKatrolService::METHOD_ADD;
 
-    public const METHOD_SQRT = 'sqrt';
+    public const METHOD_SQRT = ScoreKatrolService::METHOD_SQRT;
 
-    public const METHOD_FLOOR = 'floor';
+    public const METHOD_FLOOR = ScoreKatrolService::METHOD_FLOOR;
+
+    public function __construct(
+        private readonly ScoreKatrolService $scoreKatrol = new ScoreKatrolService,
+    ) {}
 
     public function computeKatrolScore(float $totalScore, float $targetMin, float $targetMax): float
     {
-        return round((($targetMax - $targetMin) / 100.0) * $totalScore + $targetMin, 2);
+        return $this->scoreKatrol->computeLinear($totalScore, $targetMin, $targetMax);
     }
 
     /**
@@ -31,20 +36,7 @@ class KatrolService
      */
     public function computeByMethod(float $totalScore, string $method, array $params = []): float
     {
-        return match ($method) {
-            self::METHOD_ADD => round(min(100.0, max(0.0, $totalScore + (float) ($params['points'] ?? 0))), 2),
-            self::METHOD_SQRT => round(min(100.0, 10.0 * sqrt(max(0.0, $totalScore))), 2),
-            self::METHOD_FLOOR => (function () use ($totalScore, $params): float {
-                $floorMin = min(100.0, max(0.0, (float) ($params['floor_min'] ?? 75)));
-
-                return $totalScore < $floorMin ? round($floorMin, 2) : round($totalScore, 2);
-            })(),
-            default => $this->computeKatrolScore(
-                $totalScore,
-                (float) ($params['target_min'] ?? 75),
-                (float) ($params['target_max'] ?? 100)
-            ),
-        };
+        return $this->scoreKatrol->computeByMethod($totalScore, $method, $params);
     }
 
     /**
@@ -88,9 +80,14 @@ class KatrolService
         $beforePass = 0;
         $afterPass = 0;
 
+        $effectiveParams = $params;
+        if ($method === self::METHOD_FLOOR && ! array_key_exists('actual_min', $effectiveParams)) {
+            $effectiveParams['actual_min'] = round((float) $scores->min('total_score'), 2);
+        }
+
         foreach ($scores as $score) {
             $raw = round((float) $score->total_score, 2);
-            $after = $this->computeByMethod($raw, $method, $params);
+            $after = $this->computeByMethod($raw, $method, $effectiveParams);
             $beforeSum += $raw;
             $afterSum += $after;
             if ($raw >= $kkm) {
@@ -165,9 +162,14 @@ class KatrolService
                 ->where('cbt_schedule_id', $schedule->id)
                 ->get();
 
+            $effectiveParams = $mergedParams;
+            if ($method === self::METHOD_FLOOR && $scores->isNotEmpty() && ! array_key_exists('actual_min', $effectiveParams)) {
+                $effectiveParams['actual_min'] = round((float) $scores->min('total_score'), 2);
+            }
+
             foreach ($scores as $score) {
                 $score->update([
-                    'katrol_score' => $this->computeByMethod((float) $score->total_score, $method, $mergedParams),
+                    'katrol_score' => $this->computeByMethod((float) $score->total_score, $method, $effectiveParams),
                 ]);
             }
 
@@ -177,7 +179,7 @@ class KatrolService
                     'actor_id' => $actor->id,
                     'action' => 'katrol_applied',
                     'summary' => "Terapkan katrol metode {$method} pada {$scores->count()} peserta.",
-                    'payload' => ['method' => $method, 'params' => $mergedParams, 'count' => $scores->count()],
+                    'payload' => ['method' => $method, 'params' => $effectiveParams, 'count' => $scores->count()],
                 ]);
             }
 
