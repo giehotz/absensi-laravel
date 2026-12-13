@@ -30,8 +30,8 @@
 
     <!-- Table Card -->
     <div class="bg-white neo-box overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+        <div class="hidden md:block overflow-x-auto">
+            <table class="no-responsive-table w-full text-left text-sm">
                 <thead class="bg-[#FFF9DB] border-b-2 border-black text-xs font-black uppercase tracking-wider">
                     <tr>
                         <th class="p-3.5 border-r border-black">No</th>
@@ -46,7 +46,7 @@
                 <tbody class="divide-y-2 divide-black">
                     @forelse($classes as $index => $class)
                     <tr class="hover:bg-slate-50 font-medium">
-                        <td class="p-3.5 font-bold text-center border-r border-black">
+                        <td class="p-3.5 font-bold text-center border-r border-black tabular-nums">
                             {{ $classes->firstItem() + $index }}
                         </td>
                         <td class="p-3.5 font-bold text-black border-r border-black">
@@ -64,7 +64,7 @@
                             {{ $class->homeroomTeacher->user->name ?? 'Belum Ditentukan' }}
                         </td>
                         <td class="p-3.5 border-r border-black text-center font-bold">
-                            <span class="bg-[#D3F9D8] px-2.5 py-0.5 border border-black text-xs font-mono">
+                            <span class="bg-[#D3F9D8] px-2.5 py-0.5 border border-black text-xs font-mono tabular-nums">
                                 {{ $class->students->count() }}
                             </span>
                         </td>
@@ -145,6 +145,98 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <!-- Mobile Compact Card-Stack (< md) -->
+        <div class="md:hidden p-3 space-y-3" id="classesMobileList">
+            @forelse($classes as $index => $class)
+                <x-ui.mobile-card>
+                    <x-slot:header>
+                        <div class="flex items-start justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#FFF9DB] inline-flex items-center justify-center font-extrabold text-xs shrink-0 shadow-[1.5px_1.5px_0px_#000] text-slate-900">
+                                    {{ $class->level }}
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-extrabold text-sm text-slate-900 leading-tight truncate">
+                                        {{ $class->name }}
+                                    </div>
+                                    <div class="text-xs text-slate-600 font-mono truncate mt-0.5">
+                                        {{ $class->academicYear->name ?? '-' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span class="px-2 py-0.5 rounded border border-black bg-[#D3F9D8] text-emerald-950 font-extrabold text-[11px] tabular-nums shrink-0">
+                                {{ $class->students->count() }} Siswa
+                            </span>
+                        </div>
+                    </x-slot:header>
+
+                    <x-slot:meta>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Wali Kelas</div>
+                            <div class="text-xs font-bold text-slate-900 mt-0.5 truncate">
+                                {{ $class->homeroomTeacher->user->name ?? 'Belum Ditentukan' }}
+                            </div>
+                        </div>
+
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Jenjang &amp; Semester</div>
+                            <div class="text-xs font-bold text-slate-900 mt-0.5 truncate">
+                                {{ $class->level }} · {{ ucfirst($class->academicYear->semester ?? '-') }}
+                            </div>
+                        </div>
+                    </x-slot:meta>
+
+                    <x-slot:actions>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <a href="{{ route('admin.classes.students', $class) }}"
+                               class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                               title="Lihat & Kelola Siswa Kelas Ini">
+                                <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
+                                </svg>
+                                <span>Siswa</span>
+                            </a>
+
+                            <button type="button"
+                                    onclick="editClass(this)"
+                                    data-id="{{ $class->id }}"
+                                    data-name="{{ $class->name }}"
+                                    data-level="{{ $class->level }}"
+                                    data-academic-year-id="{{ $class->academic_year_id }}"
+                                    data-homeroom-teacher-id="{{ $class->homeroom_teacher_id ?? '' }}"
+                                    class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                    title="Edit Data Kelas">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                                </svg>
+                                <span>Edit</span>
+                            </button>
+
+                            <form action="{{ route('admin.classes.destroy', $class) }}"
+                                  method="POST"
+                                  onsubmit="return confirm('Menghapus kelas akan berdampak pada relasi siswa di dalamnya. Lanjutkan?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="w-full min-h-[44px] px-1.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-[11px] inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                                        title="Hapus Kelas">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                        </div>
+                    </x-slot:actions>
+                </x-ui.mobile-card>
+            @empty
+                <div class="p-6 text-center text-slate-500 font-semibold bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl">
+                    Belum ada data kelas yang terdaftar.
+                </div>
+            @endforelse
         </div>
 
         @if($classes->hasPages())

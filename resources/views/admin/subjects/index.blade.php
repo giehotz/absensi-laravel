@@ -27,8 +27,8 @@
 
     <!-- Table Card -->
     <div class="bg-white neo-box overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+        <div class="hidden md:block overflow-x-auto">
+            <table class="no-responsive-table w-full text-left text-sm">
                 <thead class="bg-[#FFF9DB] border-b-2 border-black text-xs font-black uppercase tracking-wider">
                     <tr>
                         <th class="p-3.5 border-r border-black w-16 text-center">No</th>
@@ -41,7 +41,7 @@
                 <tbody class="divide-y-2 divide-black">
                     @forelse($subjects as $index => $subject)
                     <tr class="hover:bg-slate-50 font-medium">
-                        <td class="p-3.5 font-bold text-center border-r border-black">
+                        <td class="p-3.5 font-bold text-center border-r border-black tabular-nums">
                             {{ $subjects->firstItem() + $index }}
                         </td>
                         <td class="p-3.5 border-r border-black text-center">
@@ -53,7 +53,7 @@
                             {{ $subject->name }}
                         </td>
                         <td class="p-3.5 border-r border-black text-center font-bold">
-                            <span class="bg-slate-100 border border-black px-2 py-0.5 text-xs font-mono">
+                            <span class="bg-slate-100 border border-black px-2 py-0.5 text-xs font-mono tabular-nums">
                                 {{ $subject->schedules_count }} Jadwal
                             </span>
                         </td>
@@ -90,6 +90,88 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <!-- Mobile Compact Card-Stack (< md) -->
+        <div class="md:hidden p-3 space-y-3" id="subjectsMobileList">
+            @forelse($subjects as $index => $subject)
+                <x-ui.mobile-card>
+                    <x-slot:header>
+                        <div class="flex items-start justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div class="w-10 h-10 rounded-lg border-2 border-black bg-[#E7F5FF] text-blue-950 inline-flex items-center justify-center font-mono font-extrabold text-[11px] shrink-0 shadow-[1.5px_1.5px_0px_#000] px-1 truncate">
+                                    {{ strtoupper(substr($subject->code ?? 'MP', 0, 4)) }}
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-extrabold text-sm text-slate-900 leading-tight truncate">
+                                        {{ $subject->name }}
+                                    </div>
+                                    <div class="text-xs text-slate-600 font-mono truncate mt-0.5">
+                                        Kode: {{ $subject->code }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span class="px-2 py-0.5 rounded border border-black bg-slate-100 text-slate-900 font-mono font-extrabold text-[11px] tabular-nums shrink-0">
+                                {{ $subject->schedules_count }} Jadwal
+                            </span>
+                        </div>
+                    </x-slot:header>
+
+                    <x-slot:meta>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Kode Mapel</div>
+                            <div class="font-mono text-xs font-bold text-slate-900 mt-0.5 truncate">
+                                {{ $subject->code }}
+                            </div>
+                        </div>
+
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Jadwal Terkait</div>
+                            <div class="font-mono text-xs font-bold text-slate-900 tabular-nums mt-0.5 truncate">
+                                {{ $subject->schedules_count }} Jadwal
+                            </div>
+                        </div>
+                    </x-slot:meta>
+
+                    <x-slot:actions>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button"
+                                    onclick="editSubject({{ json_encode([
+                                        'id' => $subject->id,
+                                        'name' => $subject->name,
+                                        'code' => $subject->code,
+                                    ]) }})"
+                                    class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                    title="Edit Mata Pelajaran">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
+                                <span>Edit</span>
+                            </button>
+
+                            <form action="{{ route('admin.subjects.destroy', $subject) }}"
+                                  method="POST"
+                                  onsubmit="return confirm('Hapus mata pelajaran ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                        title="Hapus Mata Pelajaran">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                        </div>
+                    </x-slot:actions>
+                </x-ui.mobile-card>
+            @empty
+                <div class="p-6 text-center text-slate-500 font-semibold bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl">
+                    Belum ada mata pelajaran. Klik tombol "+ Tambah Mapel Baru" untuk menambahkan.
+                </div>
+            @endforelse
         </div>
 
         @if($subjects->hasPages())

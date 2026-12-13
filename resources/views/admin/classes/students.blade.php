@@ -98,8 +98,8 @@
 
     <!-- Student Table -->
     <div class="bg-white neo-box overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+        <div class="hidden md:block overflow-x-auto">
+            <table class="no-responsive-table w-full text-left text-sm">
                 <thead class="bg-[#FFF9DB] border-b-2 border-black text-xs font-black uppercase tracking-wider">
                     <tr>
                         <th class="p-3.5 border-r border-black">No</th>
@@ -122,10 +122,10 @@
                 <tbody class="divide-y-2 divide-black">
                     @forelse($students as $index => $student)
                     <tr class="hover:bg-slate-50 font-medium">
-                        <td class="p-3.5 font-bold text-center border-r border-black">
+                        <td class="p-3.5 font-bold text-center border-r border-black tabular-nums">
                             {{ $loop->iteration }}
                         </td>
-                        <td class="p-3.5 border-r border-black font-mono text-xs">
+                        <td class="p-3.5 border-r border-black font-mono text-xs tabular-nums">
                             <span class="font-bold text-black">{{ $student->nis }}</span>
                             @if($student->nisn)
                                 <span class="text-slate-400 block text-[11px]">{{ $student->nisn }}</span>
@@ -153,7 +153,7 @@
                                 <span class="neo-badge bg-[#FCC2D7] text-rose-900 text-[10px]">Perempuan</span>
                             @endif
                         </td>
-                        <td class="p-3.5 border-r border-black font-mono text-xs">
+                        <td class="p-3.5 border-r border-black font-mono text-xs tabular-nums">
                             {{ $student->phone ?? '-' }}
                         </td>
                         <td class="p-3.5 border-r border-black">
@@ -214,6 +214,120 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <!-- Mobile Compact Card-Stack (< md) -->
+        <div class="md:hidden p-3 space-y-3" id="classStudentsMobileList">
+            @forelse($students as $index => $student)
+                @php
+                    $studentName = $student->user->name ?? '-';
+                    $studentEmail = $student->user->email ?? '-';
+                    $cardBackPayload = [
+                        'id' => $student->id,
+                        'name' => $studentName,
+                        'nis' => $student->nis,
+                        'class' => $class->name,
+                        'qr' => $student->qr_code_identifier,
+                        'qr_image' => $student->back_qr_data_uri,
+                        'card_url' => route('admin.students.card.single', $student),
+                    ];
+                @endphp
+
+                <x-ui.mobile-card>
+                    <x-slot:header>
+                        <div class="flex items-start justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div class="w-10 h-10 rounded-lg border-2 border-black bg-slate-100 inline-flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden shadow-[1.5px_1.5px_0px_#000]">
+                                    @if($student->photo)
+                                        <img src="{{ $student->photo_url }}" alt="{{ $studentName }}" class="w-full h-full object-cover">
+                                    @else
+                                        <span class="text-slate-700 font-mono leading-none">{{ strtoupper(substr($studentName, 0, 2)) }}</span>
+                                    @endif
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-extrabold text-sm text-slate-900 leading-tight truncate">
+                                        {{ $studentName }}
+                                    </div>
+                                    <div class="text-xs text-slate-600 truncate mt-0.5 font-mono">
+                                        {{ $studentEmail }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span class="px-2 py-0.5 rounded border border-black font-extrabold text-[11px] leading-tight shrink-0 {{ $student->gender === 'L' ? 'bg-[#D0EBFF] text-blue-950' : 'bg-[#FCC2D7] text-rose-950' }}">
+                                {{ $student->gender === 'L' ? 'L' : 'P' }}
+                            </span>
+                        </div>
+                    </x-slot:header>
+
+                    <x-slot:meta>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">NIS / NISN &amp; Kontak</div>
+                            <div class="font-mono text-xs font-bold text-slate-900 tabular-nums mt-0.5 truncate">{{ $student->nis }}</div>
+                            @if($student->nisn)
+                                <div class="text-[11px] text-slate-600 font-mono tabular-nums truncate">NISN: {{ $student->nisn }}</div>
+                            @endif
+                            <div class="text-[11px] text-slate-600 font-mono tabular-nums truncate">Telp: {{ $student->phone ?? '-' }}</div>
+                        </div>
+
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">QR PRESENSI</div>
+                            <div class="flex items-center gap-2 mt-0.5 min-w-0">
+                                <button type="button"
+                                        onclick="previewCardBack({{ json_encode($cardBackPayload) }})"
+                                        class="p-0.5 bg-white border border-black rounded shrink-0 cursor-pointer hover:bg-[#FFF9DB]"
+                                        title="Klik untuk melihat pratinjau QR kartu belakang"
+                                        aria-label="Pratinjau QR {{ $studentName }}">
+                                    <img src="{{ $student->back_qr_data_uri }}" alt="QR {{ $student->nis }}" class="w-7 h-7 object-contain block">
+                                </button>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 leading-tight">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 inline-block shrink-0"></span>
+                                        <span>Siap Scan</span>
+                                    </div>
+                                    <div class="font-mono text-[11px] font-bold text-slate-800 truncate">{{ $student->qr_code_identifier }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </x-slot:meta>
+
+                    <x-slot:actions>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button"
+                                    onclick="previewCardBack({{ json_encode($cardBackPayload) }})"
+                                    class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                    title="Lihat Pratinjau Kartu QR">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                                </svg>
+                                <span>Kartu QR</span>
+                            </button>
+
+                            <form action="{{ route('admin.students.destroy', $student) }}"
+                                  method="POST"
+                                  onsubmit="return confirm('Hapus siswa {{ $student->user->name ?? '' }} dari kelas dan sistem?')">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="redirect_to" value="{{ route('admin.classes.students', $class) }}">
+                                <button type="submit"
+                                        class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                        title="Hapus Siswa">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                        </div>
+                    </x-slot:actions>
+                </x-ui.mobile-card>
+            @empty
+                <div class="p-6 text-center text-slate-500 font-semibold space-y-2 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl">
+                    <div class="text-3xl">📭</div>
+                    <div class="font-bold text-black">Belum ada siswa di kelas {{ $class->name }}</div>
+                    <div class="text-xs text-slate-500">Silakan tambahkan siswa manual atau upload template file Excel.</div>
+                </div>
+            @endforelse
         </div>
 
 
