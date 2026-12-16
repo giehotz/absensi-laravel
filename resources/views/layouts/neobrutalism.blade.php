@@ -95,10 +95,14 @@
         @if(session('success'))
         <div id="flashAlertSuccess" class="mb-4 bg-[#D3F9D8] border-3 border-black p-3.5 sm:p-4 rounded-2xl shadow-[4px_4px_0px_0px_#000] flex items-center justify-between gap-3 text-emerald-950 font-bold transition-all duration-500">
             <div class="flex items-center gap-3">
-                <span class="w-8 h-8 rounded-xl bg-[#20C997] border-2 border-black flex items-center justify-center font-black text-black shrink-0 shadow-[1.5px_1.5px_0px_0px_#000]">✓</span>
+                <span class="w-8 h-8 rounded-xl bg-[#20C997] border-2 border-black flex items-center justify-center font-black text-black shrink-0 shadow-[1.5px_1.5px_0px_0px_#000]">
+                    @include('partials._sidebar-icon', ['name' => 'check', 'sidebarIconClass' => 'w-4 h-4'])
+                </span>
                 <span class="text-xs sm:text-sm font-black">{{ session('success') }}</span>
             </div>
-            <button type="button" onclick="dismissFlashAlert('flashAlertSuccess')" class="text-black font-black text-lg hover:opacity-75 cursor-pointer leading-none p-1">✕</button>
+            <button type="button" onclick="dismissFlashAlert('flashAlertSuccess')" aria-label="Tutup notifikasi" class="text-black hover:opacity-75 cursor-pointer leading-none p-1">
+                @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-4 h-4'])
+            </button>
         </div>
         <script>
             setTimeout(() => {
@@ -113,7 +117,9 @@
                 <span class="w-8 h-8 rounded-xl bg-[#FF6B6B] border-2 border-black flex items-center justify-center font-black text-white shrink-0 shadow-[1.5px_1.5px_0px_0px_#000]">!</span>
                 <span class="text-xs sm:text-sm font-black">{{ session('error') }}</span>
             </div>
-            <button type="button" onclick="dismissFlashAlert('flashAlertError')" class="text-black font-black text-lg hover:opacity-75 cursor-pointer leading-none p-1">✕</button>
+            <button type="button" onclick="dismissFlashAlert('flashAlertError')" aria-label="Tutup notifikasi" class="text-black hover:opacity-75 cursor-pointer leading-none p-1">
+                @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-4 h-4'])
+            </button>
         </div>
         <script>
             setTimeout(() => {

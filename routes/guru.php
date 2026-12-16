@@ -27,7 +27,10 @@ Route::post('/jurnal/import/publish', [TeachingJournalController::class, 'publis
 Route::patch('/jurnal/{teachingJournal}/toggle-share', [TeachingJournalController::class, 'toggleShare'])->name('teaching-journals.toggle-share');
 Route::get('/jurnal/cetak', [TeachingJournalController::class, 'print'])->name('teaching-journals.print');
 Route::get('/jurnal/check-attendance', [TeachingJournalController::class, 'checkAttendance'])->name('teaching-journals.check-attendance');
-Route::resource('/jurnal', TeachingJournalController::class)->names('teaching-journals');
+Route::get('/jurnal/latest-by-subject', [TeachingJournalController::class, 'latestBySubject'])->name('teaching-journals.latest');
+Route::resource('/jurnal', TeachingJournalController::class)
+    ->parameters(['jurnal' => 'teachingJournal'])
+    ->names('teaching-journals');
 
 // Kalender Pendidikan & Hari Libur Sekolah
 Route::get('/kalender', [CalendarController::class, 'index'])->name('calendar.index');

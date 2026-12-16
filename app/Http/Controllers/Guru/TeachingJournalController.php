@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -81,16 +82,24 @@ class TeachingJournalController extends Controller
             $query->whereDate('date', '<=', $endDate);
         }
 
+        $scope = $this->resolveTeachingScope($teacher);
+        $hasTeachingRestrictions = $scope['has_restrictions'];
+        $classes = $scope['classes'];
+
+        if ($hasTeachingRestrictions) {
+            $subjects = $scope['subjects'];
+            if ($subjectId && ! $subjects->contains('id', (int) $subjectId)) {
+                $query->whereRaw('1 = 0');
+            }
+        } else {
+            $scheduleSubjectIds = Schedule::where('teacher_id', $teacher->id)->pluck('subject_id');
+            $journalSubjectIds = TeachingJournal::where('teacher_id', $teacher->id)->pluck('subject_id');
+            $subjects = Subject::whereIn('id', $scheduleSubjectIds->merge($journalSubjectIds)->unique())
+                ->orderBy('name')
+                ->get();
+        }
+
         $journals = $query->paginate(15)->withQueryString();
-
-        // Data filter options: classes & subjects taught by this teacher
-        $classes = $teacher->getAccessibleClasses();
-
-        $scheduleSubjectIds = Schedule::where('teacher_id', $teacher->id)->pluck('subject_id');
-        $journalSubjectIds = TeachingJournal::where('teacher_id', $teacher->id)->pluck('subject_id');
-        $subjects = Subject::whereIn('id', $scheduleSubjectIds->merge($journalSubjectIds)->unique())
-            ->orderBy('name')
-            ->get();
 
         // KPI Metrics
         $totalJournals = TeachingJournal::where('teacher_id', $teacher->id)->count();
@@ -132,6 +141,26 @@ class TeachingJournalController extends Controller
             ->orderBy('start_time')
             ->get();
 
+        $scope = $this->resolveTeachingScope($teacher);
+        $hasTeachingRestrictions = $scope['has_restrictions'];
+        $assignmentMap = $scope['assignment_map'];
+        $classes = $scope['classes'];
+
+        if ($hasTeachingRestrictions) {
+            $schedules = $schedules
+                ->filter(fn (Schedule $sch): bool => $teacher->canTeach((int) $sch->subject_id, (int) $sch->school_class_id))
+                ->values();
+            $subjects = $scope['subjects'];
+        } else {
+            $subjects = Subject::whereIn('id', $schedules->pluck('subject_id')->unique())
+                ->orderBy('name')
+                ->get();
+
+            if ($subjects->isEmpty()) {
+                $subjects = Subject::orderBy('name')->get();
+            }
+        }
+
         // If schedule_id is provided, auto-fill class and subject
         if ($selectedScheduleId) {
             $schedule = $schedules->firstWhere('id', $selectedScheduleId);
@@ -141,15 +170,8 @@ class TeachingJournalController extends Controller
             }
         }
 
-        // Distinct classes and subjects taught by teacher
-        $classes = $teacher->getAccessibleClasses();
-
-        $subjects = Subject::whereIn('id', $schedules->pluck('subject_id')->unique())
-            ->orderBy('name')
-            ->get();
-
-        if ($subjects->isEmpty()) {
-            $subjects = Subject::orderBy('name')->get();
+        if ($hasTeachingRestrictions && $selectedClassId && $selectedSubjectId && ! $teacher->canTeach((int) $selectedSubjectId, (int) $selectedClassId)) {
+            $selectedSubjectId = null;
         }
 
         return view('guru.teaching-journals.create', compact(
@@ -159,7 +181,9 @@ class TeachingJournalController extends Controller
             'date',
             'selectedClassId',
             'selectedSubjectId',
-            'selectedScheduleId'
+            'selectedScheduleId',
+            'hasTeachingRestrictions',
+            'assignmentMap'
         ));
     }
 
@@ -184,6 +208,13 @@ class TeachingJournalController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Anda tidak memiliki hak akses ke kelas ini.',
+            ], 403);
+        }
+
+        if ($subjectId > 0 && ! $teacher->canTeach($subjectId, $classId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki penugasan mengajar untuk mata pelajaran dan kelas ini.',
             ], 403);
         }
 
@@ -246,6 +277,55 @@ class TeachingJournalController extends Controller
     }
 
     /**
+     * Ambil ringkasan jurnal terakhir milik guru login pada mapel tertentu (tanpa teaching_problem).
+     */
+    public function latestBySubject(Request $request): JsonResponse
+    {
+        $teacher = $this->getTeacher();
+        $subjectId = $request->integer('subject_id');
+        $excludeId = $request->integer('exclude_id');
+
+        if ($subjectId <= 0) {
+            return response()->json([
+                'found' => false,
+                'message' => 'Mata pelajaran wajib dipilih.',
+            ], 422);
+        }
+
+        if ($teacher->hasTeachingRestrictions() && ! $teacher->assignedSubjects()->where('subjects.id', $subjectId)->exists()) {
+            return response()->json([
+                'found' => false,
+                'message' => 'Mata pelajaran ini tidak termasuk penugasan mengajar Anda.',
+            ], 403);
+        }
+
+        $latest = TeachingJournal::query()
+            ->forTeacher($teacher->id)
+            ->where('subject_id', $subjectId)
+            ->when($excludeId > 0, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->first(['id', 'subject_id', 'date', 'meeting_number', 'learning_objective', 'teaching_activity']);
+
+        if (! $latest) {
+            return response()->json([
+                'found' => false,
+            ]);
+        }
+
+        return response()->json([
+            'found' => true,
+            'journal' => [
+                'id' => (int) $latest->id,
+                'date_formatted' => $latest->formatted_date,
+                'meeting_number' => (int) $latest->meeting_number,
+                'learning_objective' => (string) $latest->learning_objective,
+                'teaching_activity' => (string) $latest->teaching_activity,
+            ],
+        ]);
+    }
+
+    /**
      * Store a newly created journal in storage.
      */
     public function store(TeachingJournalRequest $request): RedirectResponse
@@ -256,8 +336,8 @@ class TeachingJournalController extends Controller
         $classId = (int) $validated['school_class_id'];
         $date = $validated['date'];
 
-        if (! $teacher->canAccessClass($classId)) {
-            abort(403, 'Anda tidak memiliki hak akses mencatat jurnal untuk kelas ini.');
+        if (! $teacher->canAccessClass($classId) || ! $teacher->canTeach((int) $validated['subject_id'], $classId)) {
+            abort(403, 'Anda tidak memiliki penugasan mengajar untuk mata pelajaran dan kelas ini.');
         }
 
         // Strict Prerequisite Check: Attendance must exist
@@ -327,18 +407,31 @@ class TeachingJournalController extends Controller
         $teacher = $this->getTeacher();
         abort_unless($teachingJournal->teacher_id === $teacher->id, 403);
 
+        $scope = $this->resolveTeachingScope($teacher);
+        $hasTeachingRestrictions = $scope['has_restrictions'];
+        $assignmentMap = $scope['assignment_map'];
+        $classes = $scope['classes'];
+
         $schedules = Schedule::with(['schoolClass', 'subject'])
             ->where('teacher_id', $teacher->id)
             ->get();
 
-        $classes = $teacher->getAccessibleClasses();
-        $subjects = Subject::orderBy('name')->get();
+        if ($hasTeachingRestrictions) {
+            $schedules = $schedules
+                ->filter(fn (Schedule $sch): bool => $teacher->canTeach((int) $sch->subject_id, (int) $sch->school_class_id))
+                ->values();
+            $subjects = $scope['subjects'];
+        } else {
+            $subjects = Subject::orderBy('name')->get();
+        }
 
         return view('guru.teaching-journals.edit', compact(
             'teachingJournal',
             'schedules',
             'classes',
-            'subjects'
+            'subjects',
+            'hasTeachingRestrictions',
+            'assignmentMap'
         ));
     }
 
@@ -354,8 +447,8 @@ class TeachingJournalController extends Controller
         $classId = (int) $validated['school_class_id'];
         $date = $validated['date'];
 
-        if (! $teacher->canAccessClass($classId)) {
-            abort(403, 'Anda tidak memiliki hak akses memperbarui jurnal untuk kelas ini.');
+        if (! $teacher->canAccessClass($classId) || ! $teacher->canTeach((int) $validated['subject_id'], $classId)) {
+            abort(403, 'Anda tidak memiliki penugasan mengajar untuk mata pelajaran dan kelas ini.');
         }
 
         // Re-check attendance
@@ -530,8 +623,11 @@ class TeachingJournalController extends Controller
         }
 
         $teacher = $this->getTeacher();
-        $classes = $teacher->getAccessibleClasses();
-        $subjects = Subject::orderBy('name')->get();
+        $scope = $this->resolveTeachingScope($teacher);
+        $classes = $scope['classes'];
+        $subjects = $scope['has_restrictions']
+            ? $scope['subjects']
+            : Subject::orderBy('name')->get();
 
         return view('guru.teaching-journals.preview-import', compact('rows', 'classes', 'subjects'));
     }
@@ -569,10 +665,10 @@ class TeachingJournalController extends Controller
                 continue;
             }
 
-            if (! $teacher->canAccessClass($classId)) {
+            if (! $teacher->canAccessClass($classId) || ! $teacher->canTeach($subjectId, $classId)) {
                 $skippedCount++;
                 $className = SchoolClass::find($classId)?->name ?? 'Kelas '.$classId;
-                $skippedReasons[] = "Kelas {$className} dilewati karena Anda tidak memiliki hak akses ke kelas ini.";
+                $skippedReasons[] = "Kelas {$className} dilewati karena mata pelajaran dan kelas tidak sesuai penugasan mengajar Anda.";
 
                 continue;
             }
@@ -640,6 +736,43 @@ class TeachingJournalController extends Controller
         }
 
         return redirect()->route('guru.teaching-journals.index')->with('success', $message);
+    }
+
+    /**
+     * Resolve allowed classes, subjects, and class->subjects map from teacher_assignments when restricted.
+     *
+     * @return array{
+     *   has_restrictions: bool,
+     *   classes: Collection<int, SchoolClass>,
+     *   subjects: Collection<int, Subject>,
+     *   assignment_map: array<int, array<int, int>>
+     * }
+     */
+    private function resolveTeachingScope(Teacher $teacher): array
+    {
+        $hasRestrictions = $teacher->hasTeachingRestrictions();
+
+        if (! $hasRestrictions) {
+            return [
+                'has_restrictions' => false,
+                'classes' => $teacher->getAccessibleClasses(),
+                'subjects' => collect(),
+                'assignment_map' => [],
+            ];
+        }
+
+        $assignmentMap = $teacher->assignments()
+            ->get(['school_class_id', 'subject_id'])
+            ->groupBy('school_class_id')
+            ->map(fn (Collection $items): array => $items->pluck('subject_id')->map(fn ($id): int => (int) $id)->unique()->values()->all())
+            ->all();
+
+        return [
+            'has_restrictions' => true,
+            'classes' => $teacher->assignedClasses()->ordered()->get(),
+            'subjects' => $teacher->assignedSubjects()->orderBy('name')->get(),
+            'assignment_map' => $assignmentMap,
+        ];
     }
 
     /**

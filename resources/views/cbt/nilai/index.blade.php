@@ -240,14 +240,14 @@
                         <div>
                             <label for="katrol_method" class="block text-[11px] font-black uppercase text-slate-700 mb-1">Metode Katrol</label>
                             <select id="katrol_method" name="method" onchange="toggleKatrolFields()" class="neo-input min-h-[40px] text-xs font-semibold bg-white cursor-pointer">
-                                <option value="linear">Linear (Min–Max)</option>
-                                <option value="add">Tambah Poin (+N)</option>
-                                <option value="sqrt">Akar Kuadrat (10×√nilai)</option>
-                                <option value="floor">Flooring KKTP Proporsional</option>
+                                <option value="floor" @selected(old('method', 'floor') === 'floor')>Flooring KKTP Proporsional (Default)</option>
+                                <option value="linear" @selected(old('method', 'floor') === 'linear')>Linear (Min–Max)</option>
+                                <option value="add" @selected(old('method', 'floor') === 'add')>Tambah Poin (+N)</option>
+                                <option value="sqrt" @selected(old('method', 'floor') === 'sqrt')>Akar Kuadrat (10×√nilai)</option>
                             </select>
                         </div>
 
-                        <div data-katrol-field="linear" class="flex items-end gap-2">
+                        <div data-katrol-field="linear" class="hidden flex items-end gap-2">
                             <div>
                                 <label for="target_min" class="block text-[11px] font-black uppercase text-slate-700 mb-1">Min Baru</label>
                                 <input id="target_min" type="number" step="0.01" min="0" max="100" name="target_min" value="{{ old('target_min', 75) }}" class="neo-input w-24 min-h-[40px] text-xs tabular-nums bg-white">
@@ -260,12 +260,12 @@
 
                         <div data-katrol-field="add" class="hidden">
                             <label for="katrol_points" class="block text-[11px] font-black uppercase text-slate-700 mb-1">Tambah (+N)</label>
-                            <input id="katrol_points" type="number" step="0.01" min="-100" max="100" name="points" value="10" class="neo-input w-24 min-h-[40px] text-xs tabular-nums bg-white">
+                            <input id="katrol_points" type="number" step="0.01" min="-100" max="100" name="points" value="{{ old('points', 10) }}" class="neo-input w-24 min-h-[40px] text-xs tabular-nums bg-white">
                         </div>
 
-                        <div data-katrol-field="floor" class="hidden">
+                        <div data-katrol-field="floor">
                             <label for="katrol_floor_min" class="block text-[11px] font-black uppercase text-slate-700 mb-1">Batas Minimal</label>
-                            <input id="katrol_floor_min" type="number" step="0.01" min="0" max="100" name="floor_min" value="{{ $kkm }}" class="neo-input w-24 min-h-[40px] text-xs tabular-nums bg-white">
+                            <input id="katrol_floor_min" type="number" step="0.01" min="0" max="100" name="floor_min" value="{{ old('floor_min', $kkm) }}" class="neo-input w-24 min-h-[40px] text-xs tabular-nums bg-white">
                         </div>
 
                         <button type="button" onclick="previewKatrol()" class="neo-btn bg-white hover:bg-slate-100 text-black text-xs font-bold px-3.5 min-h-[40px] cursor-pointer">
@@ -593,7 +593,7 @@
 @if($selectedSchedule)
 <script>
     function toggleKatrolFields() {
-        const method = document.getElementById('katrol_method')?.value || 'linear';
+        const method = document.getElementById('katrol_method')?.value || 'floor';
         document.querySelectorAll('[data-katrol-field]').forEach((el) => {
             el.classList.toggle('hidden', el.dataset.katrolField !== method);
         });

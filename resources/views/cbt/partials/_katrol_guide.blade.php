@@ -14,11 +14,13 @@
                     Cara Hitung Aktif
                 </span>
                 <strong id="katrolGuideTitle" class="text-xs font-black text-slate-900">
-                    Linear (Min–Max)
+                    {{ $guideMode === 'linear_only' ? 'Linear (Min–Max)' : 'Flooring KKTP Proporsional' }}
                 </strong>
             </div>
             <p id="katrolGuideDesc" class="text-[11px] font-medium text-slate-700 leading-relaxed">
-                Memetakan seluruh nilai dari skala 0–100 ke rentang target [Min Baru – Max Baru] secara proporsional sehingga urutan peringkat siswa tetap terjaga.
+                {{ $guideMode === 'linear_only'
+                    ? 'Memetakan seluruh nilai dari skala 0–100 ke rentang target [Min Baru – Max Baru] secara proporsional sehingga urutan peringkat siswa tetap terjaga.'
+                    : 'Mengangkat nilai terendah kelas tepat ke Batas Minimal KKTP, lalu mendorong nilai di atasnya secara proporsional menuju 100 agar peringkat tetap terjaga.' }}
             </p>
         </div>
 
@@ -81,7 +83,7 @@
             const methodEl = document.getElementById('katrol_method');
             const method = box.dataset.mode === 'linear_only'
                 ? 'linear'
-                : (methodEl ? methodEl.value : 'linear');
+                : (methodEl ? methodEl.value : 'floor');
 
             const minVal = parseFloat(document.getElementById('target_min')?.value ?? '75');
             const maxVal = parseFloat(document.getElementById('target_max')?.value ?? '95');

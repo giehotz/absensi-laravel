@@ -31,7 +31,7 @@
                 <svg class="w-4 h-4 text-black shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
                 </svg>
-                <span>+ Isi Jurnal Baru</span>
+                <span>Isi Jurnal Baru</span>
             </a>
 
             <div class="grid grid-cols-3 sm:flex sm:items-center gap-2">
@@ -219,7 +219,7 @@
                     Belum Ada Catatan Jurnal Mengajar
                 </div>
                 <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto font-medium">
-                    Belum ada rekaman KBM yang sesuai dengan kriteria. Klik tombol <strong>+ Isi Jurnal Baru</strong> atau <strong>Upload Excel</strong> untuk mencatat aktivitas mengajar Anda.
+                    Belum ada rekaman KBM yang sesuai dengan kriteria. Klik tombol <strong>Isi Jurnal Baru</strong> atau <strong>Upload Excel</strong> untuk mencatat aktivitas mengajar Anda.
                 </p>
                 <div class="pt-2">
                     <a href="{{ route('guru.teaching-journals.create') }}" 

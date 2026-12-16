@@ -151,7 +151,7 @@ class KatrolService
         CbtSchedule $schedule,
         float $targetMin,
         float $targetMax,
-        string $method = self::METHOD_LINEAR,
+        string $method = self::METHOD_FLOOR,
         array $params = [],
         ?User $actor = null
     ): int {

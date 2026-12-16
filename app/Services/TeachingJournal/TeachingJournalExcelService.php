@@ -114,6 +114,10 @@ class TeachingJournalExcelService
 
         if ($schedules->isNotEmpty()) {
             foreach ($schedules as $sch) {
+                if ($teacher->hasTeachingRestrictions() && ! $teacher->canTeach((int) $sch->subject_id, (int) $sch->school_class_id)) {
+                    continue;
+                }
+
                 $dayName = $this->daysMap[$sch->day_of_week] ?? ('Hari '.$sch->day_of_week);
                 $timeRange = substr($sch->start_time, 0, 5).' - '.substr($sch->end_time, 0, 5);
 
@@ -132,7 +136,33 @@ class TeachingJournalExcelService
                 $row++;
                 $no++;
             }
-        } else {
+        }
+
+        if ($row === 4 && $teacher->hasTeachingRestrictions()) {
+            $assignments = $teacher->assignments()
+                ->with(['schoolClass', 'subject'])
+                ->get()
+                ->sortBy(fn ($a): string => ($a->schoolClass?->name ?? '').'|'.($a->subject?->name ?? ''));
+
+            foreach ($assignments as $assignment) {
+                $sheet->setCellValue('A'.$row, $no);
+                $sheet->setCellValue('B'.$row, '');
+                $sheet->setCellValue('C'.$row, 'Senin');
+                $sheet->setCellValue('D'.$row, '07:30 - 09:00');
+                $sheet->setCellValue('E'.$row, $assignment->schoolClass?->name ?? '-');
+                $sheet->setCellValue('F'.$row, $assignment->subject?->name ?? '-');
+                $sheet->setCellValue('G'.$row, Carbon::today()->format('d/m/Y'));
+                $sheet->setCellValue('H'.$row, 1);
+                $sheet->setCellValue('I'.$row, 'Peserta didik memahami materi pokok pembelajaran.');
+                $sheet->setCellValue('J'.$row, '1. Pembukaan dan apersepsi. 2. Pembahasan materi & diskusi. 3. Evaluasi & penutup.');
+                $sheet->setCellValue('K'.$row, '');
+
+                $row++;
+                $no++;
+            }
+        }
+
+        if ($row === 4) {
             // Contoh baris default jika guru belum memiliki jadwal terdaftar
             $sheet->setCellValue('A'.$row, 1);
             $sheet->setCellValue('B'.$row, '');
@@ -272,6 +302,9 @@ class TeachingJournalExcelService
             }
             if (! $subjectId) {
                 $errors[] = 'Mata pelajaran "'.$subjectNameRaw.'" tidak ditemukan di sistem.';
+            }
+            if ($classId && $subjectId && ! $teacher->canTeach((int) $subjectId, (int) $classId)) {
+                $errors[] = 'Anda tidak memiliki penugasan mengajar untuk mata pelajaran dan kelas ini.';
             }
             if (empty($objectiveRaw)) {
                 $errors[] = 'Tujuan Pembelajaran wajib diisi.';

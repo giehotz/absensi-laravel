@@ -260,7 +260,7 @@ class NilaiController extends Controller
             return back()->with('error', 'Nilai jadwal ini sudah dikunci/direkap dan tidak dapat dikatrol.');
         }
 
-        $method = (string) $request->input('method', KatrolService::METHOD_LINEAR);
+        $method = (string) $request->input('method', KatrolService::METHOD_FLOOR);
         $validated = $request->validate([
             'method' => ['nullable', 'in:linear,add,sqrt,floor'],
             'target_min' => ['required_if:method,linear', 'nullable', 'numeric', 'min:0', 'max:100'],

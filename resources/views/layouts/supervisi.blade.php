@@ -57,7 +57,9 @@
                         <span class="text-[10px] font-bold text-[#FFD43B] uppercase tracking-wider block truncate">{{ $roleLabels[$activeRole] ?? ucfirst($activeRole) }}</span>
                     </div>
                 </a>
-                <button type="button" onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1" aria-label="Tutup Menu">✕</button>
+                <button type="button" onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1 cursor-pointer transition-colors" aria-label="Tutup Menu">
+                    @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-5 h-5'])
+                </button>
             </div>
 
             <!-- Role Switcher -->
@@ -190,7 +192,9 @@
     <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
         <header class="h-20 bg-white border-b-4 border-black px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-[0_4px_0_0_rgba(0,0,0,0.06)]">
             <div class="flex items-center gap-4">
-                <button type="button" onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg border-2 border-black bg-white shadow-[2px_2px_0px_0px_#000]" aria-label="Buka Menu">☰</button>
+                <button type="button" onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg border-2 border-black bg-white shadow-[2px_2px_0px_0px_#000] cursor-pointer hover:bg-slate-100 transition-colors" aria-label="Buka Menu">
+                    @include('partials._sidebar-icon', ['name' => 'bars-3', 'sidebarIconClass' => 'w-5 h-5'])
+                </button>
                 <div>
                     <h1 class="font-heading font-black text-base sm:text-lg text-slate-900 tracking-tight leading-tight">@yield('page_title', 'Modul Supervisi Guru')</h1>
                     <p class="text-[11px] font-semibold text-slate-500">{{ $schoolSetting?->school_name ?? config('app.name') }}</p>
@@ -205,13 +209,15 @@
 
         <main class="supervisi-portal flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-5">
             @if(session('success'))
-                <div role="status" aria-live="polite" class="p-3.5 bg-emerald-100 border-2 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-sm font-bold text-emerald-950 flex items-center justify-between">
-                    <span>✅ {{ session('success') }}</span>
+                <div role="status" aria-live="polite" class="p-3.5 bg-emerald-100 border-2 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-sm font-bold text-emerald-950 flex items-center gap-2.5">
+                    @include('partials._sidebar-icon', ['name' => 'check', 'sidebarIconClass' => 'w-5 h-5 text-emerald-800 shrink-0'])
+                    <span>{{ session('success') }}</span>
                 </div>
             @endif
             @if(session('error'))
-                <div role="alert" aria-live="assertive" class="p-3.5 bg-rose-100 border-2 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-sm font-bold text-rose-950">
-                    ⚠️ {{ session('error') }}
+                <div role="alert" aria-live="assertive" class="p-3.5 bg-rose-100 border-2 border-black rounded-xl shadow-[3px_3px_0px_0px_#000] text-sm font-bold text-rose-950 flex items-center gap-2.5">
+                    @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-5 h-5 text-rose-800 shrink-0'])
+                    <span>{{ session('error') }}</span>
                 </div>
             @endif
             @if($errors->any())

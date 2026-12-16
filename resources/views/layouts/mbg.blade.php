@@ -159,8 +159,8 @@
             <!-- Sidebar Footer -->
             <div class="p-3 border-t-4 border-black bg-[#1E293B] shrink-0 space-y-2.5">
                 <div class="flex items-center gap-2.5 p-2 bg-[#0F172A] border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000]">
-                    <div class="w-8 h-8 rounded-md bg-[#FFD43B] border-2 border-black flex items-center justify-center font-bold text-xs shrink-0 shadow-[1px_1px_0px_0px_#000]">
-                        🍱
+                    <div class="w-8 h-8 rounded-md bg-[#FFD43B] text-black border-2 border-black flex items-center justify-center font-bold text-xs shrink-0 shadow-[1px_1px_0px_0px_#000]">
+                        @include('partials._sidebar-icon', ['name' => 'food', 'sidebarIconClass' => 'w-4 h-4'])
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="text-xs font-bold text-white truncate">{{ Auth::user()->name }}</div>
@@ -202,7 +202,7 @@
             </div>
             <div class="flex items-center gap-3">
                 <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 border-black bg-slate-100 text-xs font-bold shadow-[2px_2px_0px_0px_#000]">
-                    <span>📅</span>
+                    @include('partials._sidebar-icon', ['name' => 'calendar', 'sidebarIconClass' => 'w-4 h-4 text-slate-700 shrink-0'])
                     <span>{{ \Carbon\Carbon::now()->translatedFormat('l, d F Y') }}</span>
                 </div>
             </div>
@@ -210,29 +210,33 @@
 
         <!-- Flash Messages -->
         @if(session('success'))
-            <div class="mx-4 sm:mx-8 mt-6 p-4 rounded-xl border-2 border-black bg-[#D1F2D9] text-[#0A5C28] font-bold text-xs sm:text-sm flex items-center justify-between shadow-[3px_3px_0px_0px_#000]">
+            <div class="mx-4 sm:mx-8 mt-6 p-4 rounded-xl border-2 border-black bg-[#D1F2D9] text-[#0A5C28] font-bold text-xs sm:text-sm flex items-center justify-between gap-3 shadow-[3px_3px_0px_0px_#000]">
                 <div class="flex items-center gap-2.5">
-                    <span class="text-lg">✅</span>
+                    @include('partials._sidebar-icon', ['name' => 'check', 'sidebarIconClass' => 'w-5 h-5 text-emerald-800 shrink-0'])
                     <span>{{ session('success') }}</span>
                 </div>
-                <button onclick="this.parentElement.remove()" class="text-slate-600 hover:text-black font-black">✕</button>
+                <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup notifikasi" class="p-1 rounded hover:bg-emerald-200/70 text-[#0A5C28] cursor-pointer transition-colors">
+                    @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-4 h-4'])
+                </button>
             </div>
         @endif
 
         @if(session('error'))
-            <div class="mx-4 sm:mx-8 mt-6 p-4 rounded-xl border-2 border-black bg-[#FFE3E3] text-[#A61E1E] font-bold text-xs sm:text-sm flex items-center justify-between shadow-[3px_3px_0px_0px_#000]">
+            <div class="mx-4 sm:mx-8 mt-6 p-4 rounded-xl border-2 border-black bg-[#FFE3E3] text-[#A61E1E] font-bold text-xs sm:text-sm flex items-center justify-between gap-3 shadow-[3px_3px_0px_0px_#000]">
                 <div class="flex items-center gap-2.5">
-                    <span class="text-lg">⚠️</span>
+                    @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-5 h-5 text-rose-800 shrink-0'])
                     <span>{{ session('error') }}</span>
                 </div>
-                <button onclick="this.parentElement.remove()" class="text-slate-600 hover:text-black font-black">✕</button>
+                <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup notifikasi" class="p-1 rounded hover:bg-rose-200/70 text-[#A61E1E] cursor-pointer transition-colors">
+                    @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-4 h-4'])
+                </button>
             </div>
         @endif
 
         @if($errors->any())
             <div class="mx-4 sm:mx-8 mt-6 p-4 rounded-xl border-2 border-black bg-[#FFE3E3] text-[#A61E1E] text-xs sm:text-sm shadow-[3px_3px_0px_0px_#000]">
                 <div class="font-black mb-1 flex items-center gap-2">
-                    <span>⚠️</span>
+                    @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-4 h-4 text-rose-800 shrink-0'])
                     <span>Terjadi beberapa kesalahan:</span>
                 </div>
                 <ul class="list-disc list-inside font-semibold space-y-0.5">

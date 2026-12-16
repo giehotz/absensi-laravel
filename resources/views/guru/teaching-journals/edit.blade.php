@@ -52,7 +52,7 @@
                     <label class="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
                         Kelas <span class="text-rose-600">*</span>
                     </label>
-                    <select name="school_class_id" required class="w-full neo-input px-3 py-2 text-xs bg-slate-50 font-bold focus:bg-white @error('school_class_id') border-rose-500 @enderror">
+                    <select id="classSelect" name="school_class_id" required class="w-full neo-input px-3 py-2 text-xs bg-slate-50 font-bold focus:bg-white @error('school_class_id') border-rose-500 @enderror">
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ (string)old('school_class_id', $teachingJournal->school_class_id) === (string)$c->id ? 'selected' : '' }}>
                                 {{ $c->name }}
@@ -65,13 +65,16 @@
                     <label class="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
                         Mata Pelajaran <span class="text-rose-600">*</span>
                     </label>
-                    <select name="subject_id" required class="w-full neo-input px-3 py-2 text-xs bg-slate-50 font-bold focus:bg-white @error('subject_id') border-rose-500 @enderror">
+                    <select id="subjectSelect" name="subject_id" required class="w-full neo-input px-3 py-2 text-xs bg-slate-50 font-bold focus:bg-white @error('subject_id') border-rose-500 @enderror">
                         @foreach($subjects as $s)
                             <option value="{{ $s->id }}" {{ (string)old('subject_id', $teachingJournal->subject_id) === (string)$s->id ? 'selected' : '' }}>
                                 {{ $s->name }}
                             </option>
                         @endforeach
                     </select>
+                    @if($hasTeachingRestrictions ?? false)
+                        <p class="text-[11px] font-semibold text-slate-600 mt-1">Hanya menampilkan mata pelajaran sesuai Penugasan Mengajar Anda.</p>
+                    @endif
                 </div>
             </div>
         </div>
@@ -142,42 +145,12 @@
                        class="w-full neo-input px-3 py-2 text-sm font-mono font-black bg-slate-50 focus:bg-white @error('meeting_number') border-rose-500 @enderror">
             </div>
 
-            <!-- Tujuan Pembelajaran -->
-            <div>
-                <label class="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
-                    Tujuan Pembelajaran <span class="text-rose-600">*</span>
-                </label>
-                <textarea name="learning_objective" 
-                          rows="3" 
-                          required 
-                          class="w-full neo-input px-3 py-2.5 text-xs font-medium bg-slate-50 focus:bg-white @error('learning_objective') border-rose-500 @enderror">{{ old('learning_objective', $teachingJournal->learning_objective) }}</textarea>
-            </div>
-
-            <!-- Kegiatan Belajar Mengajar -->
-            <div>
-                <label class="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
-                    Kegiatan Belajar Mengajar (KBM) <span class="text-rose-600">*</span>
-                </label>
-                <textarea name="teaching_activity" 
-                          rows="4" 
-                          required 
-                          class="w-full neo-input px-3 py-2.5 text-xs font-medium bg-slate-50 focus:bg-white @error('teaching_activity') border-rose-500 @enderror">{{ old('teaching_activity', $teachingJournal->teaching_activity) }}</textarea>
-            </div>
-
-            <!-- Permasalahan Dalam Proses KBM (Internal) -->
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="block text-xs font-bold text-black uppercase tracking-wider">
-                        Permasalahan Dalam Proses KBM (Opsional)
-                    </label>
-                    <span class="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 border border-amber-300 rounded">
-                        🔒 Internal (Hanya Anda & Admin)
-                    </span>
-                </div>
-                <textarea name="teaching_problem" 
-                          rows="3" 
-                          class="w-full neo-input px-3 py-2.5 text-xs font-medium bg-slate-50 focus:bg-white @error('teaching_problem') border-rose-500 @enderror">{{ old('teaching_problem', $teachingJournal->teaching_problem) }}</textarea>
-            </div>
+            @include('guru.teaching-journals.partials._kbm-structured-fields', [
+                'learningObjectiveValue' => old('learning_objective', $teachingJournal->learning_objective),
+                'teachingActivityValue' => old('teaching_activity', $teachingJournal->teaching_activity),
+                'teachingProblemValue' => old('teaching_problem', $teachingJournal->teaching_problem),
+                'excludeJournalId' => $teachingJournal->id,
+            ])
 
             <!-- Toggle Switch Visibilitas Siswa -->
             <div class="pt-3 border-t-2 border-black/10 flex items-center justify-between">
@@ -208,4 +181,5 @@
         </div>
     </form>
 </div>
+@include('guru.teaching-journals.partials._subject-assignment-script')
 @endsection

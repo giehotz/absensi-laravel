@@ -36,13 +36,16 @@
         @endif
     </div>
 
-    <form method="GET" action="{{ route('cbt.manage.monitoring.index') }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+    @php
+        $hasRuangFilter = $ruangList->isNotEmpty();
+    @endphp
+    <form method="GET" action="{{ route('cbt.manage.monitoring.index') }}" class="bg-white border-2 border-black rounded-lg shadow-[4px_4px_0px_0px_#000] p-4 grid grid-cols-1 sm:grid-cols-2 {{ $hasRuangFilter ? 'lg:grid-cols-6' : 'lg:grid-cols-5' }} gap-3">
         <div class="lg:col-span-2">
             <label for="cbt_schedule_id" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Jadwal CBT Aktif</label>
-            <select id="cbt_schedule_id" name="cbt_schedule_id" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white">
+            <select id="cbt_schedule_id" name="cbt_schedule_id" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white cursor-pointer">
                 @forelse($schedules as $sch)
                     <option value="{{ $sch->id }}" @selected((int) $selectedScheduleId === (int) $sch->id)>
-                        {{ $sch->questionBank?->subject?->name }} ({{ $sch->ujianJenis?->kode_jenis }}) — {{ $sch->start_date?->format('d/m H:i') }}
+                        {{ $sch->questionBank?->subject?->name }} — {{ $sch->questionBank?->bank_code ?? '-' }} ({{ $sch->ujianJenis?->kode_jenis }}) · {{ $sch->start_date?->format('d/m H:i') }}
                     </option>
                 @empty
                     <option value="">Belum ada jadwal CBT aktif</option>
@@ -51,18 +54,30 @@
         </div>
 
         <div>
-            <label for="ujian_ruang_id" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Ruang Ujian</label>
-            <select id="ujian_ruang_id" name="ujian_ruang_id" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white">
-                <option value="">Semua Ruang</option>
-                @foreach($ruangList as $ruang)
-                    <option value="{{ $ruang->id }}" @selected((int) $selectedRuangId === (int) $ruang->id)>{{ $ruang->nama_ruang }}</option>
+            <label for="school_class_id" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Kelas</label>
+            <select id="school_class_id" name="school_class_id" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white cursor-pointer">
+                <option value="">Semua Kelas</option>
+                @foreach($classList as $cls)
+                    <option value="{{ $cls->id }}" @selected((int) $selectedClassId === (int) $cls->id)>{{ $cls->name }}</option>
                 @endforeach
             </select>
         </div>
 
+        @if($hasRuangFilter)
+            <div>
+                <label for="ujian_ruang_id" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Ruang Ujian</label>
+                <select id="ujian_ruang_id" name="ujian_ruang_id" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white cursor-pointer">
+                    <option value="">Semua Ruang</option>
+                    @foreach($ruangList as $ruang)
+                        <option value="{{ $ruang->id }}" @selected((int) $selectedRuangId === (int) $ruang->id)>{{ $ruang->nama_ruang }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+
         <div>
             <label for="sesi" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Sesi</label>
-            <select id="sesi" name="sesi" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white">
+            <select id="sesi" name="sesi" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white cursor-pointer">
                 <option value="">Semua Sesi</option>
                 @foreach($sesiList as $s)
                     <option value="{{ $s->sesi_ke }}" @selected((int) $selectedSesi === (int) $s->sesi_ke)>{{ $s->nama_sesi }}</option>
@@ -72,7 +87,7 @@
 
         <div>
             <label for="status" class="block text-[11px] font-black uppercase text-slate-600 mb-1">Status</label>
-            <select id="status" name="status" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white">
+            <select id="status" name="status" onchange="this.form.submit()" class="neo-input w-full text-xs bg-white cursor-pointer">
                 <option value="all" @selected($selectedStatus === 'all')>Semua Status</option>
                 <option value="BELUM" @selected($selectedStatus === 'BELUM')>Belum Mulai</option>
                 <option value="SEDANG" @selected($selectedStatus === 'SEDANG')>Sedang Mengerjakan</option>

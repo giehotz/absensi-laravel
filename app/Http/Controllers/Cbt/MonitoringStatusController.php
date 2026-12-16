@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cbt;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\Cbt\CbtExamLog;
 use App\Models\Cbt\CbtSchedule;
 use App\Models\Cbt\CbtStudentDuration;
@@ -15,6 +16,9 @@ use App\Models\Ujian\UjianPeserta;
 use App\Models\Ujian\UjianRuang;
 use App\Models\Ujian\UjianSesi;
 use App\Services\Cbt\ExamTimerService;
+use App\Services\Ujian\ClassLabelResolver;
+use App\Services\Ujian\TingkatParser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,9 +30,7 @@ class MonitoringStatusController extends Controller
 {
     public function index(Request $request, ExamTimerService $timerService): View
     {
-        $schedules = CbtSchedule::query()
-            ->with(['questionBank.subject', 'ujianJenis', 'ujianPeriode'])
-            ->where('is_active', true)
+        $schedules = $this->accessibleMonitoringSchedulesQuery($request)
             ->orderByDesc('start_date')
             ->get();
 
@@ -40,9 +42,19 @@ class MonitoringStatusController extends Controller
             ? $schedules->firstWhere('id', $selectedScheduleId)
             : null;
 
-        $ruangList = UjianRuang::query()->orderBy('nama_ruang')->get();
+        if ($request->filled('cbt_schedule_id') && ! $selectedSchedule) {
+            $requestedSchedule = CbtSchedule::query()
+                ->with(['questionBank', 'ujianJadwal'])
+                ->find($selectedScheduleId);
+
+            if ($requestedSchedule && ! $this->canViewMonitoringSchedule($request, $requestedSchedule)) {
+                abort(403, 'Anda tidak memiliki hak akses untuk memantau jadwal CBT ini.');
+            }
+        }
+
+        $ruangList = collect();
         $sesiList = UjianSesi::query()->where('is_active', true)->orderBy('sesi_ke')->get();
-        $classList = SchoolClass::ordered()->get();
+        $classList = collect();
 
         $selectedRuangId = $request->filled('ujian_ruang_id') ? $request->integer('ujian_ruang_id') : null;
         $selectedSesi = $request->filled('sesi') ? $request->integer('sesi') : null;
@@ -52,17 +64,56 @@ class MonitoringStatusController extends Controller
         $rows = collect();
 
         if ($selectedSchedule) {
+            $targetClassIds = $this->resolveBankTargetClassIds($selectedSchedule);
+            $classList = empty($targetClassIds)
+                ? collect()
+                : SchoolClass::ordered()->whereIn('id', $targetClassIds)->get();
+
+            // Reset filter kelas lama bila berpindah ke jadwal dengan target kelas berbeda.
+            if ($selectedClassId !== null && ! in_array($selectedClassId, $targetClassIds, true)) {
+                $selectedClassId = null;
+            }
+
+            $ruangFilterClassIds = $selectedClassId ? [$selectedClassId] : $targetClassIds;
+            $plottedRuangIds = ($selectedSchedule->ujian_periode_id && ! empty($ruangFilterClassIds))
+                ? UjianPeserta::query()
+                    ->where('ujian_periode_id', $selectedSchedule->ujian_periode_id)
+                    ->whereIn('school_class_id', $ruangFilterClassIds)
+                    ->whereNotNull('ujian_ruang_id')
+                    ->distinct()
+                    ->pluck('ujian_ruang_id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->values()
+                    ->all()
+                : [];
+
             $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $selectedSchedule);
             if ($allowedRuangIds !== null) {
-                $ruangList = $ruangList->whereIn('id', $allowedRuangIds)->values();
+                $effectiveRuangIds = ! empty($plottedRuangIds)
+                    ? array_values(array_intersect($plottedRuangIds, $allowedRuangIds))
+                    : $allowedRuangIds;
+
+                $ruangList = empty($effectiveRuangIds)
+                    ? collect()
+                    : UjianRuang::query()->whereIn('id', $effectiveRuangIds)->orderBy('nama_ruang')->get();
+
                 if ($selectedRuangId === null || ! in_array($selectedRuangId, $allowedRuangIds, true)) {
                     $selectedRuangId = $allowedRuangIds[0] ?? -1;
+                }
+            } else {
+                $ruangList = empty($plottedRuangIds)
+                    ? collect()
+                    : UjianRuang::query()->whereIn('id', $plottedRuangIds)->orderBy('nama_ruang')->get();
+
+                if ($selectedRuangId !== null && ! in_array($selectedRuangId, $plottedRuangIds, true)) {
+                    $selectedRuangId = null;
                 }
             }
 
             $rows = $this->buildMonitoringRows(
                 $selectedSchedule,
                 $timerService,
+                $targetClassIds,
                 $selectedClassId,
                 $selectedRuangId,
                 $selectedSesi,
@@ -93,11 +144,21 @@ class MonitoringStatusController extends Controller
     public function live(Request $request, ExamTimerService $timerService): JsonResponse
     {
         $scheduleId = $request->integer('cbt_schedule_id');
-        $schedule = CbtSchedule::query()->with('questionBank')->findOrFail($scheduleId);
+        $schedule = CbtSchedule::query()->with(['questionBank', 'ujianJadwal'])->findOrFail($scheduleId);
 
+        abort_unless(
+            $this->canViewMonitoringSchedule($request, $schedule),
+            403,
+            'Anda tidak memiliki hak akses untuk memantau jadwal CBT ini.'
+        );
+
+        $targetClassIds = $this->resolveBankTargetClassIds($schedule);
         $selectedRuangId = $request->filled('ujian_ruang_id') ? $request->integer('ujian_ruang_id') : null;
         $selectedSesi = $request->filled('sesi') ? $request->integer('sesi') : null;
         $selectedClassId = $request->filled('school_class_id') ? $request->integer('school_class_id') : null;
+        if ($selectedClassId !== null && ! in_array($selectedClassId, $targetClassIds, true)) {
+            $selectedClassId = null;
+        }
         $selectedStatus = (string) $request->query('status', 'all');
 
         $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $schedule);
@@ -108,6 +169,7 @@ class MonitoringStatusController extends Controller
         $rows = $this->buildMonitoringRows(
             $schedule,
             $timerService,
+            $targetClassIds,
             $selectedClassId,
             $selectedRuangId,
             $selectedSesi,
@@ -132,22 +194,25 @@ class MonitoringStatusController extends Controller
     }
 
     /**
+     * @param  array<int, int>  $targetClassIds
      * @return Collection<int, array<string, mixed>>
      */
     private function buildMonitoringRows(
         CbtSchedule $schedule,
         ExamTimerService $timerService,
+        array $targetClassIds,
         ?int $selectedClassId,
         ?int $selectedRuangId,
         ?int $selectedSesi,
         string $selectedStatus
     ): Collection {
-        $bank = $schedule->questionBank;
-        $targetClassIds = array_map('intval', $bank?->target_class_ids ?? []);
+        if (empty($targetClassIds)) {
+            return collect();
+        }
 
         $students = Student::query()
             ->with(['user', 'schoolClass'])
-            ->when(! empty($targetClassIds), fn ($q) => $q->whereIn('school_class_id', $targetClassIds))
+            ->whereIn('school_class_id', $targetClassIds)
             ->when($selectedClassId, fn ($q) => $q->where('school_class_id', $selectedClassId))
             ->get()
             ->sortBy(fn (Student $s): string => $s->user?->name ?? '')
@@ -255,7 +320,26 @@ class MonitoringStatusController extends Controller
         $studentIds = array_values(array_unique(array_map('intval', $validated['student_ids'])));
         $action = $validated['action'];
 
-        $schedule = CbtSchedule::with('questionBank')->findOrFail($scheduleId);
+        $schedule = CbtSchedule::with(['questionBank', 'ujianJadwal'])->findOrFail($scheduleId);
+
+        abort_unless(
+            $this->canViewMonitoringSchedule($request, $schedule),
+            403,
+            'Anda tidak memiliki hak akses untuk mengelola jadwal CBT ini.'
+        );
+
+        $targetClassIds = $this->resolveBankTargetClassIds($schedule);
+        $inTargetCount = empty($targetClassIds)
+            ? 0
+            : Student::query()
+                ->whereIn('id', $studentIds)
+                ->whereIn('school_class_id', $targetClassIds)
+                ->count();
+
+        if ($inTargetCount !== count($studentIds)) {
+            abort(403, 'Sebagian peserta berada di luar kelas target Bank Soal pada jadwal ini.');
+        }
+
         $allowedRuangIds = $this->resolveAllowedRuangIdsForSchedule($request, $schedule);
         if ($allowedRuangIds !== null) {
             if (empty($allowedRuangIds) || ! $schedule->ujian_periode_id) {
@@ -403,6 +487,157 @@ class MonitoringStatusController extends Controller
         }
 
         return $user->isGuru() && $user->teacher !== null;
+    }
+
+    /**
+     * @return Builder<CbtSchedule>
+     */
+    private function accessibleMonitoringSchedulesQuery(Request $request): Builder
+    {
+        $query = CbtSchedule::query()
+            ->with(['questionBank.subject', 'ujianJenis', 'ujianPeriode', 'ujianJadwal'])
+            ->where('is_active', true);
+
+        $user = $request->user();
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->isAdmin() || $user->isPanitiaUjian() || $user->isKepala()) {
+            return $query;
+        }
+
+        $teacherId = $user->teacher?->id;
+        if (! $user->isGuru() || ! $teacherId) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $scope) use ($teacherId): void {
+            $scope->whereHas('questionBank', fn (Builder $bq) => $bq->where('teacher_id', $teacherId))
+                ->orWhere(function (Builder $pengawasScope) use ($teacherId): void {
+                    $pengawasScope->where(function (Builder $linked) use ($teacherId): void {
+                        $linked->whereNotNull('ujian_jadwal_id')
+                            ->whereHas('ujianJadwal.pengawas', function (Builder $pq) use ($teacherId): void {
+                                $pq->where('pengawas_1_id', $teacherId)
+                                    ->orWhere('pengawas_2_id', $teacherId);
+                            });
+                    })->orWhere(function (Builder $standalone) use ($teacherId): void {
+                        $standalone->whereNull('ujian_jadwal_id')
+                            ->whereNotNull('ujian_periode_id')
+                            ->whereExists(function ($sub) use ($teacherId): void {
+                                $sub->selectRaw('1')
+                                    ->from('ujian_jadwal_pengawas as ujp')
+                                    ->join('ujian_jadwal as uj', 'uj.id', '=', 'ujp.ujian_jadwal_id')
+                                    ->whereColumn('uj.ujian_periode_id', 'cbt_schedules.ujian_periode_id')
+                                    ->where(function ($w) use ($teacherId): void {
+                                        $w->where('ujp.pengawas_1_id', $teacherId)
+                                            ->orWhere('ujp.pengawas_2_id', $teacherId);
+                                    });
+                            });
+                    });
+                });
+        });
+    }
+
+    private function canViewMonitoringSchedule(Request $request, CbtSchedule $schedule): bool
+    {
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->isAdmin() || $user->isPanitiaUjian() || $user->isKepala()) {
+            return true;
+        }
+
+        if (! $user->isGuru() || ! $user->teacher) {
+            return false;
+        }
+
+        $schedule->loadMissing('questionBank');
+        if ($schedule->questionBank?->teacher_id === $user->teacher->id) {
+            return true;
+        }
+
+        return ! empty($this->resolveAllowedRuangIdsForSchedule($request, $schedule));
+    }
+
+    /**
+     * Tentukan daftar ID kelas yang relevan dengan Bank Soal (dan jadwal ujian terkait bila ada).
+     *
+     * @return array<int, int>
+     */
+    private function resolveBankTargetClassIds(CbtSchedule $schedule): array
+    {
+        $schedule->loadMissing(['questionBank', 'ujianJadwal']);
+        $bank = $schedule->questionBank;
+        if (! $bank) {
+            return [];
+        }
+
+        $academicYearId = $schedule->academic_year_id
+            ?: $bank->academic_year_id
+            ?: AcademicYear::activeSemester()?->id;
+
+        $bankTargetIds = array_values(array_unique(array_filter(array_map('intval', $bank->target_class_ids ?? []))));
+
+        if (! empty($bankTargetIds)) {
+            $classIds = SchoolClass::query()
+                ->whereIn('id', $bankTargetIds)
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+        } else {
+            $bankLevels = TingkatParser::parse((string) $bank->level);
+            $levels = ! empty($bankLevels)
+                ? $bankLevels
+                : ($schedule->ujianJadwal ? $schedule->ujianJadwal->getTargetLevels() : []);
+
+            if (empty($levels)) {
+                return [];
+            }
+
+            $classIds = $this->resolveClassIdsByLevels($levels, $academicYearId);
+        }
+
+        $ujianJadwal = $schedule->ujianJadwal;
+        if (! $ujianJadwal) {
+            return $classIds;
+        }
+
+        if ($ujianJadwal->school_class_id !== null) {
+            return array_values(array_intersect($classIds, [(int) $ujianJadwal->school_class_id]));
+        }
+
+        $jadwalLevels = $ujianJadwal->getTargetLevels();
+        if (empty($jadwalLevels)) {
+            return $classIds;
+        }
+
+        $jadwalClassIds = $this->resolveClassIdsByLevels($jadwalLevels, $academicYearId);
+
+        return array_values(array_intersect($classIds, $jadwalClassIds));
+    }
+
+    /**
+     * @param  array<int, string>  $levels
+     * @return array<int, int>
+     */
+    private function resolveClassIdsByLevels(array $levels, ?int $academicYearId): array
+    {
+        return SchoolClass::query()
+            ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))
+            ->get()
+            ->filter(function (SchoolClass $c) use ($levels): bool {
+                $lvl = ClassLabelResolver::levelFromName($c->name)
+                    ?? TingkatParser::parseSingle((string) $c->level);
+
+                return $lvl !== null && in_array($lvl, $levels, true);
+            })
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
     }
 
     /**

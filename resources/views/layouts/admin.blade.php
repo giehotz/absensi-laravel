@@ -75,7 +75,9 @@
                         </div>
                     </div>
                 </a>
-                <button onclick="toggleSidebar()" class="lg:hidden text-white font-black text-lg p-1.5 hover:bg-white/10 rounded border border-slate-600 transition-colors">✕</button>
+                <button type="button" onclick="toggleSidebar()" aria-label="Tutup Menu" class="lg:hidden text-white p-1.5 hover:bg-white/10 rounded border border-slate-600 cursor-pointer transition-colors">
+                    @include('partials._sidebar-icon', ['name' => 'x-mark', 'sidebarIconClass' => 'w-5 h-5'])
+                </button>
             </div>
 
             <!-- Navigation Links -->
@@ -234,7 +236,7 @@
                                 ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000000] translate-x-1'
                                 : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
                             <div class="flex items-center gap-3">
-                                <span class="text-sm">🎓</span>
+                                @include('partials._sidebar-icon', ['name' => 'academic-cap', 'sidebarIconClass' => 'w-4 h-4 shrink-0 ' . ((request()->routeIs('ujian.*') || request()->routeIs('cbt.manage.*')) ? 'text-black' : 'text-slate-400 group-hover:text-white')])
                                 <span class="font-heading">Portal Manajemen Ujian</span>
                             </div>
                             <span class="text-[9px] font-black {{ request()->routeIs('ujian.*') || request()->routeIs('cbt.manage.*') ? 'bg-black text-yellow-300' : 'bg-[#20C997] text-black' }} px-1.5 py-0.5 rounded border border-black shadow-[1px_1px_0px_0px_#000]">SAS+CBT</span>
@@ -247,7 +249,7 @@
                                 ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000000] translate-x-1'
                                 : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
                             <div class="flex items-center gap-3">
-                                <span class="text-sm">📋</span>
+                                @include('partials._sidebar-icon', ['name' => 'clipboard-check', 'sidebarIconClass' => 'w-4 h-4 shrink-0 ' . (request()->routeIs('supervisi.*') ? 'text-black' : 'text-slate-400 group-hover:text-white')])
                                 <span class="font-heading">Supervisi Guru</span>
                             </div>
                             <span class="text-[9px] font-black {{ request()->routeIs('supervisi.*') ? 'bg-black text-yellow-300' : 'bg-[#20C997] text-black' }} px-1.5 py-0.5 rounded border border-black shadow-[1px_1px_0px_0px_#000]">Modul</span>
@@ -382,7 +384,7 @@
                                     ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000000] translate-x-1' 
                                     : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
                                 <div class="flex items-center gap-3">
-                                    <span class="text-sm">🍱</span>
+                                    @include('partials._sidebar-icon', ['name' => 'food', 'sidebarIconClass' => 'w-4 h-4 shrink-0 ' . ((request()->routeIs('mbg.dashboard') || request()->routeIs('mbg.distributions.*')) ? 'text-black' : 'text-slate-400 group-hover:text-white')])
                                     <span>Distribusi & Catat</span>
                                 </div>
                                 <span class="text-[9px] font-black bg-[#20C997] text-black px-1.5 py-0.5 rounded border border-black shadow-[1px_1px_0px_0px_#000]">MBG</span>
@@ -395,7 +397,7 @@
                            {{ request()->routeIs('mbg.rekap.*') 
                                 ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000000] translate-x-1' 
                                 : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                            <span class="text-sm">📊</span>
+                            @include('partials._sidebar-icon', ['name' => 'chart', 'sidebarIconClass' => 'w-4 h-4 shrink-0 ' . (request()->routeIs('mbg.rekap.*') ? 'text-black' : 'text-slate-400 group-hover:text-white')])
                             <span>Rekapitulasi MBG</span>
                         </a>
 
@@ -406,7 +408,7 @@
                                {{ request()->routeIs('admin.petugas-mbg.*') 
                                     ? 'bg-[#FFD43B] text-black border-2 border-black font-black shadow-[3px_3px_0px_0px_#000000] translate-x-1' 
                                     : 'text-slate-300 border-2 border-transparent font-bold hover:bg-slate-800/90 hover:text-white hover:border-slate-700' }}">
-                                <span class="text-sm">👥</span>
+                                @include('partials._sidebar-icon', ['name' => 'users', 'sidebarIconClass' => 'w-4 h-4 shrink-0 ' . (request()->routeIs('admin.petugas-mbg.*') ? 'text-black' : 'text-slate-400 group-hover:text-white')])
                                 <span>Kelola Petugas MBG</span>
                             </a>
                         @endif
@@ -467,8 +469,8 @@
             <!-- Sidebar Footer: High Contrast User Profile Card -->
             <div class="p-3 border-t-4 border-black bg-[#1E293B] shrink-0 space-y-2.5">
                 <div class="flex items-center gap-2.5 p-2 bg-[#0F172A] border-2 border-black rounded-lg shadow-[2px_2px_0px_0px_#000]">
-                    <div class="w-8 h-8 rounded-md bg-[#FFD43B] border-2 border-black flex items-center justify-center font-bold text-xs shrink-0 shadow-[1px_1px_0px_0px_#000]">
-                        {{ $isKepalaUser ? '🏛️' : '👑' }}
+                    <div class="w-8 h-8 rounded-md bg-[#FFD43B] text-black border-2 border-black flex items-center justify-center font-bold text-xs shrink-0 shadow-[1px_1px_0px_0px_#000]">
+                        @include('partials._sidebar-icon', ['name' => $isKepalaUser ? 'building' : 'award', 'sidebarIconClass' => 'w-4 h-4'])
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="text-xs font-bold text-white truncate">{{ Auth::user()->name }}</div>
@@ -618,7 +620,8 @@
             @if($errors->any())
             <div class="mb-6 bg-[#FFE3E3] border-3 border-black p-4 neo-box text-rose-950 space-y-1">
                 <div class="font-black flex items-center gap-2 text-sm">
-                    <span>⚠</span> Terjadi kesalahan pengisian data:
+                    @include('partials._sidebar-icon', ['name' => 'alert-triangle', 'sidebarIconClass' => 'w-4 h-4 shrink-0 text-rose-800'])
+                    <span>Terjadi kesalahan pengisian data:</span>
                 </div>
                 <ul class="list-disc list-inside text-xs font-semibold pl-2">
                     @foreach($errors->all() as $error)
